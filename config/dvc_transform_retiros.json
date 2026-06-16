@@ -1,0 +1,32 @@
+{
+    "paths": {
+      "processed_dir": "data/processed",
+      "inputs_master_dir": "inputs/master",
+      "inputs_monthly_dir": "inputs/monthly"
+    },
+    "input": {
+      "retiros_stage_subdir": "retiros",
+      "retiros_filename_template": "retiros_licitacion_15min__{yyyymm}.csv",
+      "owners_master_subdir": "dvc",
+      "owners_master_filename": "propietarios_objetivo_licitacion_2025_02.csv",
+      "asignacion_dx_monthly_subdir": "dvc/asignacion_dx",
+      "asignacion_dx_filename_template": "Asignacion DX {yymm}Def.csv",
+      "delimiter": ";",
+      "encoding": "utf-8",
+      "suministrador_objetivo": "ENEL_GENERACION",
+      "codigo_cne_prefix": "2025/02"
+    },
+    "output": {
+      "domain_subdir": "dvc",
+      "stage_subdir_asignacion": "asignacion",
+      "stage_subdir_retiros_asignados_1h": "retiros_asignados_1h",
+      "factors_filename_template": "factores_asignacion_dx__{yyyymm}.csv",
+      "factors_summary_filename_template": "factores_asignacion_dx__{yyyymm}__resumen.json",
+      "factors_manifest_filename_template": "factores_asignacion_dx__{yyyymm}__manifest.json",
+      "z2_filename_template": "retiros_asignados_1h__z2__{yyyymm}.csv",
+      "z3_filename_template": "retiros_asignados_1h__z3__{yyyymm}.csv",
+      "incomplete_groups_filename_template": "retiros_asignados_1h__{yyyymm}__grupos_incompletos.csv",
+      "assigned_summary_filename_template": "retiros_asignados_1h__{yyyymm}__resumen.json",
+      "assigned_manifest_filename_template": "retiros_asignados_1h__{yyyymm}__manifest.json"
+    }
+  }

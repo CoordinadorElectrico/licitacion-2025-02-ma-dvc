@@ -1,0 +1,26 @@
+{
+    "paths": {
+      "processed_dir": "data/processed",
+      "reports_dir": "reports",
+      "inputs_monthly_dir": "inputs/monthly"
+    },
+    "input": {
+      "domain_subdir": "dvc",
+      "pto_compra_stage_subdir": "pto_compra_1h",
+      "energia_z2_filename_template": "energia_pto_compra_1h__z2__{yyyymm}.csv",
+      "energia_z3_filename_template": "energia_pto_compra_1h__z3__{yyyymm}.csv",
+      "ma_report_subdir": "ma",
+      "ma_report_filename_template": "MA_Licitacion2025_02__{yymm}.xlsx",
+      "ma_z2_sheet_template": "cmg{yymm}_1h__A.JAHUEL__220",
+      "ma_z3_sheet_template": "cmg{yymm}_1h__CHARRUA__220",
+      "modulacion_monthly_subdir": "dvc/modulacion",
+      "modulacion_filename_template": "modulacion_puntos_compra__{yyyymm}.csv",
+      "delimiter": ";",
+      "encoding": "utf-8"
+    },
+    "output": {
+      "reports_domain_subdir": "dvc",
+      "workbook_filename_template": "DVC_Licitacion2025_02__{yyyymm}.xlsx",
+      "manifest_filename_template": "DVC_Licitacion2025_02__{yyyymm}__manifest.json"
+    }
+  }

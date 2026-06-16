@@ -1,0 +1,9 @@
+[project]
+name = "licitacion-2025-02-ma-dvc"
+version = "0.1.0"
+description = "Automatización auditable del cálculo mensual MA y DVC de la Licitación 2025/02."
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"

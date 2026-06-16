@@ -1,0 +1,29 @@
+{
+    "paths": {
+      "raw_dir": "data/raw",
+      "processed_dir": "data/processed",
+      "inputs_master_dir": "inputs/master"
+    },
+    "input": {
+      "balance_subdir": "balance",
+      "owners_master_subdir": "dvc",
+      "owners_filename": "propietarios_objetivo_licitacion_2025_02.csv",
+      "source_files": [
+        "Medidas_Valorizadas_15min_Norte Distribución.csv",
+        "Medidas_Valorizadas_15min_Sur Distribución.csv"
+      ],
+      "delimiter": ";",
+      "encoding": "utf-8",
+      "tipo_values": ["R"]
+    },
+    "output": {
+      "domain_subdir": "dvc",
+      "stage_subdir_retiros": "retiros",
+      "dataset_name_template": "retiros_licitacion_15min__{yyyymm}.csv",
+      "keys_name_template": "retiros_licitacion_15min__{yyyymm}__claves.csv",
+      "summary_owner_name_template": "retiros_licitacion_15min__{yyyymm}__resumen_por_propietario.csv",
+      "summary_zone_name_template": "retiros_licitacion_15min__{yyyymm}__resumen_por_zona.csv",
+      "summary_json_name_template": "retiros_licitacion_15min__{yyyymm}__resumen.json",
+      "manifest_name_template": "retiros_licitacion_15min__{yyyymm}__manifest.json"
+    }
+  }

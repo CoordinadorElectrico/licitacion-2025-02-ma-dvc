@@ -1,0 +1,69 @@
+# ============================================================
+# Python
+# ============================================================
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# ============================================================
+# IDE / sistema operativo
+# ============================================================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ============================================================
+# Logs
+# ============================================================
+logs/*
+!logs/.gitkeep
+*.log
+
+# ============================================================
+# Datos operativos mensuales
+# No versionar archivos fuente, staging, procesados ni reportes generados.
+# ============================================================
+data/raw/**
+!data/raw/.gitkeep
+
+data/staging/**
+!data/staging/.gitkeep
+
+data/processed/**
+!data/processed/.gitkeep
+
+reports/**
+!reports/.gitkeep
+
+# ============================================================
+# Insumos mensuales operativos
+# Asignación DX, modulación mensual y otros insumos de operación mensual
+# se gestionan por carpeta de proceso/disco compartido, no por Git.
+# ============================================================
+inputs/monthly/**
+!inputs/monthly/.gitkeep
+
+# ============================================================
+# Archivos temporales de Excel / Office
+# ============================================================
+~$*.xlsx
+~$*.xlsm
+~$*.xls
+*.tmp
+
+# ============================================================
+# Paquetes comprimidos o entregables pesados
+# ============================================================
+*.zip
+*.7z
+*.rar
