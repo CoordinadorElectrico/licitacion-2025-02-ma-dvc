@@ -1,8 +1,8 @@
 # Licitación 2025/02 — MA y DVC
 
-Automatización técnica para el procesamiento mensual del **Mecanismo de Ajuste de Precios (MA)** y la **Diferencia de Valorización del Contrato (DVC)** asociados a la Licitación 2025/02.
+Automatización técnica para el procesamiento mensual del **Mecanismo Especial de Ajuste de Precios (MA)** y la **Diferencia de Valorización del Contrato (DVC)** asociados a la Licitación 2025/02.
 
-El proyecto permite procesar costos marginales, retiros regulados, asignación DX, factores de referenciación, pérdidas zonales, factores de modulación y reportes finales, manteniendo trazabilidad completa mediante archivos intermedios, manifests y salidas auditables.
+El proyecto permite procesar costos marginales, retiros regulados, asignación DX, factores de referenciación, pérdidas zonales, factores de modulación y reportes finales, manteniendo trazabilidad mediante archivos intermedios, salidas técnicas, resúmenes JSON y manifests de ejecución.
 
 > Repositorio privado de uso interno del Coordinador Eléctrico Nacional.
 
@@ -10,79 +10,126 @@ El proyecto permite procesar costos marginales, retiros regulados, asignación D
 
 ## 1. Resumen ejecutivo
 
-Este repositorio contiene el código, configuración, plantillas e insumos estructurales necesarios para ejecutar mensualmente el cálculo del MA y del DVC de la Licitación 2025/02.
+Este repositorio contiene el código, configuración, plantillas, documentación e insumos estructurales necesarios para ejecutar y auditar mensualmente el cálculo del MA y del DVC de la Licitación 2025/02.
 
-El flujo fue diseñado bajo los siguientes criterios:
+El sistema fue diseñado con los siguientes criterios:
 
 * reproducibilidad mensual;
-* separación entre código, insumos y resultados;
-* trazabilidad por etapa;
+* separación estricta entre código, insumos, resultados y reportes;
+* trazabilidad por etapa de cálculo;
 * validación mediante archivos intermedios;
-* generación de reportes oficiales en Excel;
+* generación de reportes Excel;
 * respaldo técnico mediante CSV, JSON y manifests;
-* operación simple desde consola;
-* preparación para versionamiento en GitHub.
+* operación desde consola;
+* versionamiento controlado en GitHub;
+* conservación de una línea base metodológica para comparación.
 
 El proceso se divide en dos bloques principales:
 
-1. **MA**: cálculo del vector horario `MAi` por zona.
-2. **DVC**: valorización horaria y mensual de la energía contractual con el `MAi` correspondiente.
+1. **MA**: cálculo del ajuste asociado al costo marginal y al precio contractual.
+2. **DVC**: valorización de la energía contractual equivalente con el ajuste correspondiente.
+
+La evolución metodológica definida para la versión `v0.2.0` establece que la granularidad fuente del cálculo debe ser **quinceminutal**. La salida horaria debe entenderse como una **consolidación posterior**, no como la granularidad base de valorización.
 
 ---
 
-## 2. Alcance funcional
+## 2. Decisión metodológica principal
 
-El proyecto implementa las siguientes capacidades:
+La línea base inicial del proyecto utilizaba una metodología horaria construida a partir del promedio de cuatro costos marginales quinceminutales. Esa aproximación permitió estructurar rápidamente el proceso, pero presenta una brecha metodológica: el MA no es una función lineal del CMg.
 
-### Bloque MA
-
-* Lectura del archivo mensual de costos marginales cada 15 minutos.
-* Extracción de las barras de oferta asociadas a la licitación:
-
-  * `A.JAHUEL 220`
-  * `CHARRUA 220`
-* Agregación de CMg desde resolución 15 minutos a resolución horaria.
-* Generación del reporte Excel mensual del MA.
-* Exportación técnica de vectores `MAi` por zona:
-
-  * Zona 2
-  * Zona 3
-
-### Bloque DVC
-
-* Extracción de retiros regulados desde balances valorizados Norte y Sur.
-* Filtrado por propietarios/grupos balance asociados a la Licitación 2025/02.
-* Cálculo de factores mensuales de asignación DX.
-* Construcción de retiros asignados horarios por zona.
-* Normalización de factores de referenciación semestrales.
-* Extracción mensual de factores de pérdidas por sistema.
-* Transformación de energía desde punto de retiro a punto de compra.
-* Aplicación de restricciones especiales CGE.
-* Aplicación de factores de modulación.
-* Cálculo del DVC horario por zona.
-* Consolidación mensual del DVC.
-* Generación de reporte final Excel y salidas técnicas.
-
----
-
-## 3. Principio de diseño
-
-El cálculo está separado en capas para evitar mezclar lógica contractual, transformación eléctrica y valorización económica.
+La metodología objetivo del proyecto es:
 
 ```text
-1. Extracción de datos
+CMg 15min
+→ MA 15min
+→ Energía equivalente 15min
+→ DVC 15min
+→ DVC horario consolidado
+→ DVC mensual
+```
+
+La agregación a hora debe realizarse **después** de la valorización económica, no antes.
+
+La documentación técnica de esta decisión se encuentra en:
+
+```text
+docs/NOTA_METODOLOGICA_GRANULARIDAD_15MIN.md
+```
+
+La comparación entre la metodología horaria legacy y la metodología quinceminutal objetivo se documenta en:
+
+```text
+docs/COMPARACION_METODOLOGIAS.md
+```
+
+---
+
+## 3. Alcance funcional
+
+### 3.1 Bloque MA
+
+El bloque MA considera:
+
+* lectura del archivo mensual de CMg en resolución 15 minutos;
+* extracción de barras de oferta asociadas a la licitación;
+* cálculo del MA por zona;
+* generación de reporte Excel;
+* generación de salidas técnicas para alimentar el DVC;
+* conservación de salidas legacy para comparación metodológica.
+
+Barras de oferta consideradas:
+
+```text
+A.JAHUEL 220
+CHARRUA 220
+```
+
+En la metodología objetivo, el MA debe calcularse a nivel quinceminutal. La vista horaria, cuando exista, debe ser una consolidación o variable equivalente derivada, no el insumo económico principal del DVC.
+
+### 3.2 Bloque DVC
+
+El bloque DVC considera:
+
+* extracción de retiros regulados desde balances valorizados Norte y Sur;
+* filtrado por propietarios asociados a la Licitación 2025/02;
+* cálculo de factores de asignación DX;
+* construcción de retiros asignados por zona;
+* normalización de factores de referenciación semestrales;
+* extracción mensual de factores de pérdidas;
+* construcción de energía equivalente en punto de compra;
+* aplicación de restricciones CGE;
+* aplicación de factores de modulación;
+* cálculo de DVC;
+* consolidación horaria y mensual;
+* generación de reporte Excel;
+* generación de salidas técnicas y manifests.
+
+En la metodología objetivo, la energía equivalente debe construirse a nivel quinceminutal y valorizarse contra el MA quinceminutal correspondiente.
+
+---
+
+## 4. Principio de diseño
+
+El cálculo se separa en capas para evitar mezclar lógica contractual, transformación eléctrica, referenciación, pérdidas, modulación y valorización económica.
+
+```text
+1. Lectura y extracción de datos fuente
 2. Asignación contractual
-3. Referenciación y pérdidas
-4. Modulación
-5. Valorización económica
-6. Reporte y auditoría
+3. Referenciación a punto de compra
+4. Aplicación de pérdidas
+5. Aplicación de modulación
+6. Cálculo MA
+7. Valorización DVC
+8. Consolidación horaria y mensual
+9. Reporte y auditoría
+10. Comparación metodológica
 ```
 
 Esta separación permite revisar cada etapa en forma independiente antes de consolidar el resultado final.
 
 ---
 
-## 4. Estructura del repositorio
+## 5. Estructura del repositorio
 
 ```text
 .
@@ -98,12 +145,17 @@ Esta separación permite revisar cada etapa en forma independiente antes de cons
 │   ├── staging
 │   └── processed
 │
+├── docs
+│   ├── NOTA_METODOLOGICA_GRANULARIDAD_15MIN.md
+│   └── COMPARACION_METODOLOGIAS.md
+│
 ├── inputs
 │   ├── master
 │   ├── annual
 │   ├── semester
 │   └── monthly
 │
+├── logs
 ├── reports
 │   ├── ma
 │   └── dvc
@@ -116,8 +168,6 @@ Esta separación permite revisar cada etapa en forma independiente antes de cons
 ├── templates
 │   └── ma
 │
-├── docs
-├── logs
 ├── README.md
 ├── requirements.txt
 ├── pyproject.toml
@@ -127,93 +177,73 @@ Esta separación permite revisar cada etapa en forma independiente antes de cons
 
 ---
 
-## 5. Política de versionamiento
+## 6. Política de versionamiento
 
 Este repositorio debe versionar el **sistema de cálculo**, no las corridas mensuales completas.
 
-### Se versiona
+### 6.1 Se versiona
 
-* Código fuente.
-* Archivos de configuración.
-* Plantillas Excel.
-* Maestros estructurales.
-* Insumos anuales y semestrales controlados, cuando corresponda.
-* Documentación técnica.
-* Archivos base de estructura, como `.gitkeep`.
+* código fuente;
+* archivos de configuración;
+* plantillas Excel;
+* maestros estructurales;
+* insumos anuales y semestrales controlados, cuando corresponda;
+* documentación técnica;
+* archivos base de estructura, como `.gitkeep`.
 
-### No se versiona
+### 6.2 No se versiona
 
-* Archivos fuente mensuales pesados.
-* Balances mensuales.
-* Archivos procesados.
-* Archivos staging.
-* Reportes mensuales generados.
-* Insumos mensuales operativos.
-* Ambientes virtuales.
-* Cachés de Python.
-* Archivos temporales de Excel.
+* archivos fuente mensuales pesados;
+* balances mensuales;
+* archivos procesados;
+* archivos staging;
+* reportes mensuales generados;
+* insumos mensuales operativos;
+* ambientes virtuales;
+* cachés de Python;
+* archivos temporales de Excel;
+* carpetas locales de comparación.
 
-En particular, deben quedar fuera de Git:
+Deben quedar fuera de Git:
 
 ```text
+.venv/
 data/raw/
 data/staging/
 data/processed/
 reports/
 inputs/monthly/
-.venv/
+_comparaciones/
+_runs/
 __pycache__/
 ```
 
 ---
 
-## 6. Requisitos técnicos
+## 7. Requisitos técnicos
 
-### Software requerido
+### 7.1 Software requerido
 
 * Python 3.12 o superior.
 * Git.
 * Microsoft Excel para revisión de reportes generados.
 * Acceso al repositorio privado en GitHub.
 
-### Dependencias Python
+### 7.2 Dependencias Python
 
 El proyecto utiliza principalmente biblioteca estándar de Python y `openpyxl` para manipulación de archivos Excel.
 
-Instalación recomendada:
+Instalación recomendada desde la raíz del proyecto:
 
 ```bat
-py -3.12 -m venv .venv
+cd /d "C:\Trabajo\licitacion-2025-02-ma-dvc"
+python -m venv .venv
 .venv\Scripts\activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
----
-
-## 7. Configuración inicial del entorno
-
-Desde la raíz del proyecto:
-
-```bat
-cd "Licitación 2025_02"
-```
-
-Crear y activar ambiente virtual:
-
-```bat
-py -3.12 -m venv .venv
-.venv\Scripts\activate
-```
-
-Instalar dependencias:
-
-```bat
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-Verificar instalación:
+Verificación:
 
 ```bat
 python --version
@@ -242,8 +272,6 @@ propietarios_objetivo_licitacion_2025_02.csv
 
 Este archivo define el universo de propietarios o grupos balance asociados a la licitación, su zona contractual y el método de asignación aplicable.
 
----
-
 ### 8.2 Insumos anuales
 
 Ubicación:
@@ -262,11 +290,9 @@ restricciones_cge/restricciones_puntos_compra_cge__2026.csv
 Uso:
 
 * `2026-ART-Perdidas Zonales.xlsx`: contiene los factores de pérdidas por mes y sistema.
-* `restricciones_puntos_compra_cge__2026.csv`: define las barras de punto de compra permitidas para CGE por zona.
+* `restricciones_puntos_compra_cge__2026.csv`: define restricciones aplicables a barras de punto de compra CGE por zona.
 
 Antes de ejecutar el DVC de un mes, se debe verificar que el archivo de pérdidas contenga la información del mes a procesar.
-
----
 
 ### 8.3 Insumos semestrales
 
@@ -292,11 +318,9 @@ puntos_compra/puntos_compra_licitacion_2025_02__2026S1.csv
 
 Uso:
 
-* `FR_Tablas_1erSem2026.xlsx`: tablas oficiales de factores de referenciación.
+* `FR_Tablas_1erSem2026.xlsx`: tablas de factores de referenciación.
 * `diccionario_barras_retiro_fr__2026S1.csv`: homologación entre barras del balance y barras de las tablas FR.
-* `puntos_compra_licitacion_2025_02__2026S1.csv`: universo de barras de punto de compra consideradas en el proceso.
-
----
+* `puntos_compra_licitacion_2025_02__2026S1.csv`: universo de barras de punto de compra consideradas.
 
 ### 8.4 Insumos mensuales
 
@@ -306,7 +330,7 @@ Ubicación:
 inputs/monthly/YYYYMM/dvc/
 ```
 
-Para febrero de 2026:
+Ejemplo febrero 2026:
 
 ```text
 inputs/monthly/202602/dvc/
@@ -322,7 +346,9 @@ modulacion/modulacion_puntos_compra__202602.csv
 Uso:
 
 * `Asignacion DX YYMMDef.csv`: permite calcular el porcentaje de asignación contractual aplicable a la Licitación 2025/02 para propietarios no-CGE.
-* `modulacion_puntos_compra__YYYYMM.csv`: contiene los factores de modulación `fm` por barra de punto de compra, conforme al decreto vigente para el período de facturación.
+* `modulacion_puntos_compra__YYYYMM.csv`: contiene factores de modulación `fm` por barra de punto de compra, conforme al decreto vigente para el período de facturación.
+
+Los insumos mensuales no se versionan en Git.
 
 ---
 
@@ -334,19 +360,19 @@ Los archivos fuente del mes se almacenan en:
 data/raw/YYYYMM/
 ```
 
-Para febrero de 2026:
+Ejemplo febrero 2026:
 
 ```text
 data/raw/202602/
 ```
 
-### CMg mensual
+### 9.1 CMg mensual
 
 ```text
 data/raw/202602/cmg/cmg2602_15min_formateado.csv
 ```
 
-### Balances valorizados
+### 9.2 Balances valorizados
 
 ```text
 data/raw/202602/balance/Medidas_Valorizadas_15min_Norte Distribución.csv
@@ -357,24 +383,31 @@ Estos archivos no deben versionarse en Git.
 
 ---
 
-## 10. Flujo mensual completo
+## 10. Flujo mensual objetivo
 
-El flujo mensual debe ejecutarse en este orden:
+El flujo mensual objetivo para la metodología quinceminutal es:
 
 ```text
-1. Validar plantilla MA e índices CNE.
-2. Ejecutar MA.
-3. Validar salidas MAi.
-4. Preparar insumos mensuales DVC.
-5. Ejecutar extracción de retiros.
-6. Calcular factores de asignación DX.
-7. Construir retiros asignados horarios.
-8. Normalizar FR semestrales.
-9. Extraer pérdidas mensuales.
-10. Construir energía en punto de compra.
-11. Generar reporte final DVC.
-12. Revisar reportes y manifests.
+1. Verificar insumos CMg 15min.
+2. Verificar plantilla MA e índices CNE.
+3. Extraer CMg 15min de barras de oferta.
+4. Calcular MAi 15min por zona.
+5. Generar reporte MA y salidas técnicas.
+6. Verificar balances valorizados del mes.
+7. Extraer retiros de la licitación en 15min.
+8. Calcular factores de asignación DX.
+9. Construir retiros asignados 15min.
+10. Normalizar FR semestrales.
+11. Extraer factores de pérdidas mensuales.
+12. Construir energía equivalente en punto de compra 15min.
+13. Calcular DVC 15min.
+14. Consolidar DVC horario y mensual.
+15. Generar reporte DVC.
+16. Ejecutar comparación metodológica contra baseline, cuando corresponda.
+17. Revisar manifests, resúmenes y archivos de auditoría.
 ```
+
+Mientras la refactorización esté en desarrollo, los scripts con sufijo `1h` deben entenderse como línea base legacy o soporte de comparación, no como la metodología objetivo definitiva.
 
 ---
 
@@ -394,21 +427,20 @@ Validar especialmente:
 * existencia del índice `Index_2_CPI` aplicable;
 * hoja `Precio`;
 * fórmulas de precio indexado;
-* hoja base `cmgYYMM_1h__BARRA`.
+* parámetros del mecanismo;
+* consistencia de las hojas base usadas por el reporte.
 
 Si el índice no está actualizado, el precio contractual indexado puede quedar incorrecto y afectar el cálculo del `MAi`.
 
----
+### 11.2 Pipeline MA legacy
 
-### 11.2 Ejecutar pipeline MA
-
-Desde la raíz del proyecto:
+La línea base inicial ejecuta:
 
 ```bat
 python src\licitacion_2025_02\pipelines\procesar_cmg_pipeline.py --periodo 2026-02
 ```
 
-El pipeline ejecuta:
+Flujo legacy:
 
 ```text
 1. extraer_cmg_barras.py
@@ -416,28 +448,25 @@ El pipeline ejecuta:
 3. generar_reporte_ma_excel.py
 ```
 
----
+Este flujo se conserva como referencia de comparación contra `v0.1.0`.
 
-### 11.3 Salidas MA
+### 11.3 Pipeline MA objetivo
 
-Para febrero 2026:
-
-```text
-data/processed/202602/ma/15min/
-data/processed/202602/ma/1h/
-data/processed/202602/ma/mai/
-reports/ma/202602/
-```
-
-Archivos principales:
+La metodología objetivo debe evolucionar hacia:
 
 ```text
-data/processed/202602/ma/mai/mai_1h__z2__202602.csv
-data/processed/202602/ma/mai/mai_1h__z3__202602.csv
-reports/ma/202602/MA_Licitacion2025_02__2602.xlsx
+1. extraer_cmg_barras.py
+2. calcular_mai_15min.py
+3. generar_reporte_ma_excel.py
 ```
 
-Los archivos `mai_1h__z2__YYYYMM.csv` y `mai_1h__z3__YYYYMM.csv` son insumos técnicos del DVC.
+Salidas objetivo esperadas:
+
+```text
+data/processed/YYYYMM/ma/15min/
+data/processed/YYYYMM/ma/mai_15min/
+reports/ma/YYYYMM/
+```
 
 ---
 
@@ -457,18 +486,6 @@ Salida principal:
 data/processed/202602/dvc/retiros/retiros_licitacion_15min__202602.csv
 ```
 
-Salidas de control:
-
-```text
-retiros_licitacion_15min__202602__claves.csv
-retiros_licitacion_15min__202602__resumen.json
-retiros_licitacion_15min__202602__resumen_por_propietario.csv
-retiros_licitacion_15min__202602__resumen_por_zona.csv
-retiros_licitacion_15min__202602__manifest.json
-```
-
----
-
 ### 12.2 Paso 2 — Calcular factores de asignación DX
 
 ```bat
@@ -481,24 +498,27 @@ Salida principal:
 data/processed/202602/dvc/asignacion/factores_asignacion_dx__202602.csv
 ```
 
----
-
-### 12.3 Paso 3 — Construir retiros asignados horarios
+### 12.3 Paso 3 legacy — Construir retiros asignados horarios
 
 ```bat
 python src\licitacion_2025_02\steps\construir_retiros_asignados_1h.py --periodo 2026-02
 ```
 
-Salidas principales:
+Salida legacy:
 
 ```text
-data/processed/202602/dvc/retiros_asignados_1h/retiros_asignados_1h__z2__202602.csv
-data/processed/202602/dvc/retiros_asignados_1h/retiros_asignados_1h__z3__202602.csv
+data/processed/202602/dvc/retiros_asignados_1h/
 ```
 
----
+### 12.4 Paso 3 objetivo — Construir retiros asignados quinceminutales
 
-### 12.4 Paso 4 — Normalizar tablas FR semestrales
+Salida objetivo esperada:
+
+```text
+data/processed/YYYYMM/dvc/retiros_asignados_15min/
+```
+
+### 12.5 Paso 4 — Normalizar tablas FR semestrales
 
 ```bat
 python src\licitacion_2025_02\steps\normalizar_tablas_fr_semestrales.py --periodo 2026-02
@@ -510,9 +530,7 @@ Salida principal:
 data/staging/202602/dvc/reference/fr_normalizados__2026S1.csv
 ```
 
----
-
-### 12.5 Paso 5 — Extraer factores de pérdidas mensuales
+### 12.6 Paso 5 — Extraer factores de pérdidas mensuales
 
 Antes de ejecutar este paso, verificar que el archivo anual de pérdidas tenga cargado el mes correspondiente.
 
@@ -526,53 +544,49 @@ Salida principal:
 data/staging/202602/dvc/reference/factores_perdidas__202602.csv
 ```
 
----
-
-### 12.6 Paso 6 — Construir energía en punto de compra
+### 12.7 Paso 6 legacy — Construir energía en punto de compra horario
 
 ```bat
 python src\licitacion_2025_02\steps\construir_energia_punto_compra_1h.py --periodo 2026-02
 ```
 
-Salidas principales:
+Salida legacy:
 
 ```text
-data/processed/202602/dvc/pto_compra_1h/energia_pto_compra_1h__z2__202602.csv
-data/processed/202602/dvc/pto_compra_1h/energia_pto_compra_1h__z3__202602.csv
+data/processed/202602/dvc/pto_compra_1h/
 ```
 
-Salidas de auditoría:
+### 12.8 Paso 6 objetivo — Construir energía en punto de compra quinceminutal
+
+Salida objetivo esperada:
 
 ```text
-energia_pto_compra_1h__202602__detalle_auditoria.csv
-energia_pto_compra_1h__202602__fr_ajustados_cge.csv
-energia_pto_compra_1h__202602__barras_retiro_sin_fr.csv
-energia_pto_compra_1h__202602__resumen.json
-energia_pto_compra_1h__202602__manifest.json
+data/processed/YYYYMM/dvc/pto_compra_15min/
 ```
 
----
-
-### 12.7 Paso 7 — Generar reporte final DVC
+### 12.9 Paso 7 — Generar reporte final DVC
 
 ```bat
 python src\licitacion_2025_02\steps\generar_reporte_dvc_excel.py --periodo 2026-02
 ```
 
-Salidas finales:
+Salidas finales esperadas:
 
 ```text
-reports/dvc/202602/DVC_Licitacion2025_02__202602.xlsx
-reports/dvc/202602/dvc_horario__202602.csv
-reports/dvc/202602/dvc_resumen__202602.json
-reports/dvc/202602/DVC_Licitacion2025_02__202602__manifest.json
+reports/dvc/YYYYMM/DVC_Licitacion2025_02__YYYYMM.xlsx
+reports/dvc/YYYYMM/dvc_15min__YYYYMM.csv
+reports/dvc/YYYYMM/dvc_horario__YYYYMM.csv
+reports/dvc/YYYYMM/dvc_resumen__YYYYMM.json
+reports/dvc/YYYYMM/DVC_Licitacion2025_02__YYYYMM__manifest.json
 ```
+
+En la metodología objetivo, `dvc_horario__YYYYMM.csv` debe representar la consolidación de cuatro intervalos quinceminutales valorizados previamente.
 
 ---
 
 ## 13. Reportes finales
 
-### Reporte MA
+### 13.1 Reporte MA
 
 ```text
 reports/ma/YYYYMM/MA_Licitacion2025_02__YYMM.xlsx
@@ -584,7 +598,7 @@ Ejemplo:
 reports/ma/202602/MA_Licitacion2025_02__2602.xlsx
 ```
 
-### Reporte DVC
+### 13.2 Reporte DVC
 
 ```text
 reports/dvc/YYYYMM/DVC_Licitacion2025_02__YYYYMM.xlsx
@@ -596,33 +610,39 @@ Ejemplo:
 reports/dvc/202602/DVC_Licitacion2025_02__202602.xlsx
 ```
 
+### 13.3 Reportes de validación metodológica
+
+```text
+reports/validation/YYYYMM/comparacion_metodologias__YYYYMM.xlsx
+reports/validation/YYYYMM/comparacion_metodologias__YYYYMM.csv
+reports/validation/YYYYMM/comparacion_metodologias__YYYYMM__resumen.json
+```
+
 ---
 
 ## 14. Archivos técnicos relevantes
 
-### Vectores MAi
+### 14.1 Línea base legacy
 
 ```text
 data/processed/YYYYMM/ma/mai/mai_1h__z2__YYYYMM.csv
 data/processed/YYYYMM/ma/mai/mai_1h__z3__YYYYMM.csv
+
+data/processed/YYYYMM/dvc/retiros_asignados_1h/
+data/processed/YYYYMM/dvc/pto_compra_1h/
 ```
 
-### Energía en punto de compra
+### 14.2 Metodología objetivo
 
 ```text
-data/processed/YYYYMM/dvc/pto_compra_1h/energia_pto_compra_1h__z2__YYYYMM.csv
-data/processed/YYYYMM/dvc/pto_compra_1h/energia_pto_compra_1h__z3__YYYYMM.csv
-```
+data/processed/YYYYMM/ma/mai_15min/mai_15min__z2__YYYYMM.csv
+data/processed/YYYYMM/ma/mai_15min/mai_15min__z3__YYYYMM.csv
 
-### DVC horario consolidado
+data/processed/YYYYMM/dvc/retiros_asignados_15min/
+data/processed/YYYYMM/dvc/pto_compra_15min/
 
-```text
+reports/dvc/YYYYMM/dvc_15min__YYYYMM.csv
 reports/dvc/YYYYMM/dvc_horario__YYYYMM.csv
-```
-
-### Resumen mensual DVC
-
-```text
 reports/dvc/YYYYMM/dvc_resumen__YYYYMM.json
 ```
 
@@ -630,86 +650,129 @@ reports/dvc/YYYYMM/dvc_resumen__YYYYMM.json
 
 ## 15. Scripts del proyecto
 
-### Pipeline
+### 15.1 Pipeline
 
-| Script                                                      | Función                           |
-| ----------------------------------------------------------- | --------------------------------- |
-| `src/licitacion_2025_02/pipelines/procesar_cmg_pipeline.py` | Ejecuta el flujo completo del MA. |
+| Script                                                      | Función                                                                                        |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `src/licitacion_2025_02/pipelines/procesar_cmg_pipeline.py` | Ejecuta el flujo MA. Debe evolucionar desde el flujo horario legacy hacia el cálculo MA 15min. |
 
-### Steps MA
+### 15.2 Steps MA
 
-| Script                        | Función                                       |
-| ----------------------------- | --------------------------------------------- |
-| `extraer_cmg_barras.py`       | Extrae barras de oferta desde CMg 15 minutos. |
-| `agregar_cmg_a_horario.py`    | Agrega CMg 15 minutos a resolución horaria.   |
-| `generar_reporte_ma_excel.py` | Genera reporte MA y exporta vectores MAi.     |
+| Script                        |         Estado | Función                                                              |
+| ----------------------------- | -------------: | -------------------------------------------------------------------- |
+| `extraer_cmg_barras.py`       |        Vigente | Extrae barras de oferta desde CMg 15 minutos.                        |
+| `agregar_cmg_a_horario.py`    |         Legacy | Agrega CMg 15min a resolución horaria. Se conserva para comparación. |
+| `calcular_mai_15min.py`       |       Objetivo | Calcula MAi con granularidad quinceminutal.                          |
+| `generar_reporte_ma_excel.py` | A refactorizar | Genera reporte MA y salidas técnicas.                                |
 
-### Steps DVC
+### 15.3 Steps DVC
 
-| Script                                 | Función                                                            |
-| -------------------------------------- | ------------------------------------------------------------------ |
-| `extraer_retiros_licitacion_15min.py`  | Extrae retiros regulados asociados a la licitación.                |
-| `calcular_factores_asignacion_dx.py`   | Calcula factores de asignación contractual mediante Asignación DX. |
-| `construir_retiros_asignados_1h.py`    | Construye retiros asignados horarios por zona.                     |
-| `normalizar_tablas_fr_semestrales.py`  | Normaliza factores de referenciación semestrales.                  |
-| `extraer_factor_perdidas_mensual.py`   | Extrae factores de pérdidas del mes.                               |
-| `construir_energia_punto_compra_1h.py` | Construye energía horaria en punto de compra.                      |
-| `generar_reporte_dvc_excel.py`         | Genera reporte final DVC.                                          |
+| Script                                    |         Estado | Función                                                                     |
+| ----------------------------------------- | -------------: | --------------------------------------------------------------------------- |
+| `extraer_retiros_licitacion_15min.py`     |        Vigente | Extrae retiros regulados 15min asociados a la licitación.                   |
+| `calcular_factores_asignacion_dx.py`      |        Vigente | Calcula factores de asignación contractual.                                 |
+| `construir_retiros_asignados_1h.py`       |         Legacy | Construye retiros asignados horarios. Se conserva para comparación.         |
+| `construir_retiros_asignados_15min.py`    |       Objetivo | Construye retiros asignados quinceminutales.                                |
+| `normalizar_tablas_fr_semestrales.py`     |        Vigente | Normaliza factores de referenciación semestrales.                           |
+| `extraer_factor_perdidas_mensual.py`      |        Vigente | Extrae factores de pérdidas del mes.                                        |
+| `construir_energia_punto_compra_1h.py`    |         Legacy | Construye energía horaria en punto de compra. Se conserva para comparación. |
+| `construir_energia_punto_compra_15min.py` |       Objetivo | Construye energía quinceminutal en punto de compra.                         |
+| `generar_reporte_dvc_excel.py`            | A refactorizar | Genera reporte final DVC, CSV técnico, resumen y manifest.                  |
+
+### 15.4 Validación
+
+| Script                                                              |   Estado | Función                                                              |
+| ------------------------------------------------------------------- | -------: | -------------------------------------------------------------------- |
+| `src/licitacion_2025_02/validation/comparar_metodologias_ma_dvc.py` | Objetivo | Compara metodología legacy horaria contra metodología quinceminutal. |
 
 ---
 
 ## 16. Validaciones recomendadas
 
-Después del MA:
+### 16.1 Después del MA
 
-* Verificar que existan los archivos `mai_1h__z2__YYYYMM.csv` y `mai_1h__z3__YYYYMM.csv`.
-* Verificar que ambos tengan la cantidad de horas esperada del mes.
-* Revisar que el reporte Excel MA haya sido generado.
+* Verificar existencia de salidas MA.
+* Verificar cantidad esperada de intervalos.
+* Revisar reporte Excel MA.
+* Validar que la metodología usada esté declarada en el manifest.
+* Identificar horas con cambios de banda intrahora, cuando corresponda.
 
-Después de extracción de retiros:
+### 16.2 Después de extracción de retiros
 
 * Revisar número de claves únicas.
 * Revisar resumen por propietario.
 * Revisar resumen por zona.
 * Validar propietarios sin registros.
+* Verificar que la granularidad 15min se mantiene.
 
-Después de asignación DX:
+### 16.3 Después de asignación DX
 
 * Revisar propietarios con denominador cero.
 * Revisar factores iguales a cero.
-* Revisar que los propietarios CGE directos tengan factor 1.
+* Revisar factores superiores a uno.
+* Revisar que los propietarios directos tengan factor 1 cuando corresponda.
 
-Después de referenciación:
+### 16.4 Después de referenciación y pérdidas
 
-* Revisar `barras_retiro_sin_fr`.
-* Revisar `fr_ajustados_cge`.
-* Revisar que no existan incidencias críticas.
+* Revisar barras de retiro sin FR.
+* Revisar ajustes CGE.
 * Revisar cantidad de barras de punto de compra por zona.
+* Revisar energía equivalente por zona.
+* Validar conservación de granularidad 15min en la metodología objetivo.
 
-Después del reporte DVC:
+### 16.5 Después del reporte DVC
 
 * Revisar `dvc_resumen__YYYYMM.json`.
 * Revisar signo y orden de magnitud del DVC.
 * Revisar Excel final.
-* Comparar con mes anterior cuando aplique.
+* Revisar manifest de metodología.
+* Ejecutar comparación contra baseline cuando exista.
 
 ---
 
-## 17. Comandos frecuentes
+## 17. Comparación metodológica
 
-### Activar ambiente virtual
+La carpeta local de comparación se usa para conservar resultados generados con la línea base `v0.1.0`:
+
+```text
+_comparaciones/baseline_v0.1.0/
+```
+
+Esta carpeta no se versiona.
+
+La comparación debe permitir responder:
+
+* cuánto cambia el DVC mensual;
+* cuánto cambia por zona;
+* qué horas concentran la diferencia;
+* si las diferencias se explican por cambios de banda intrahora;
+* si existen efectos relevantes por ponderación de energía;
+* cuál es el MA horario equivalente resultante bajo la metodología 15min.
+
+La metodología de comparación se documenta en:
+
+```text
+docs/COMPARACION_METODOLOGIAS.md
+```
+
+---
+
+## 18. Comandos frecuentes
+
+### 18.1 Activar ambiente virtual
 
 ```bat
+cd /d "C:\Trabajo\licitacion-2025-02-ma-dvc"
 .venv\Scripts\activate
 ```
 
-### Ejecutar MA
+### 18.2 Ejecutar MA legacy
 
 ```bat
 python src\licitacion_2025_02\pipelines\procesar_cmg_pipeline.py --periodo 2026-02
 ```
 
-### Ejecutar DVC completo por etapas
+### 18.3 Ejecutar DVC legacy por etapas
 
 ```bat
 python src\licitacion_2025_02\steps\extraer_retiros_licitacion_15min.py --periodo 2026-02
@@ -721,13 +784,13 @@ python src\licitacion_2025_02\steps\construir_energia_punto_compra_1h.py --perio
 python src\licitacion_2025_02\steps\generar_reporte_dvc_excel.py --periodo 2026-02
 ```
 
-### Revisar estado Git
+### 18.4 Revisar estado Git
 
 ```bat
 git status
 ```
 
-### Ver archivos ignorados
+### 18.5 Ver archivos ignorados
 
 ```bat
 git status --ignored
@@ -735,7 +798,7 @@ git status --ignored
 
 ---
 
-## 18. Convención de períodos
+## 19. Convención de períodos
 
 Los scripts aceptan períodos en formato:
 
@@ -753,7 +816,7 @@ Ejemplos válidos:
 --yymm 2602
 ```
 
-La convención principal recomendada para operación mensual es:
+La convención recomendada para operación mensual es:
 
 ```bat
 --periodo YYYY-MM
@@ -761,7 +824,7 @@ La convención principal recomendada para operación mensual es:
 
 ---
 
-## 19. Convención de salidas
+## 20. Convención de salidas
 
 Las salidas mensuales usan dos identificadores:
 
@@ -779,11 +842,14 @@ reports/dvc/202602/DVC_Licitacion2025_02__202602.xlsx
 
 ---
 
-## 20. Trazabilidad
+## 21. Trazabilidad
 
-Cada etapa genera archivos de control, normalmente en formato JSON, con información de:
+Cada etapa debe generar archivos de control, normalmente en formato JSON, con información de:
 
 * fecha de creación;
+* metodología de cálculo;
+* granularidad fuente;
+* granularidad de reporte;
 * rutas de entrada;
 * rutas de salida;
 * cantidad de filas leídas;
@@ -796,27 +862,29 @@ Estos archivos permiten reconstruir y auditar la ejecución mensual sin depender
 
 ---
 
-## 21. Flujo Git recomendado
+## 22. Flujo Git recomendado
 
-La rama `main` debe representar versiones estables del proyecto.
+La rama `main` representa versiones estables.
 
-La rama `dev` debe usarse para integración y mejoras.
+La rama `dev` se utiliza para integración.
+
+Las mejoras se desarrollan en ramas específicas desde `dev`.
 
 Flujo recomendado:
 
 ```bat
 git checkout dev
-git pull
-git checkout -b feature/nombre-corto-del-cambio
+git pull origin dev
+git checkout -b feat/granularidad-15min-ma-dvc
 ```
 
 Luego de modificar y probar:
 
 ```bat
 git status
-git add src config docs templates inputs\master inputs\annual inputs\semester
-git commit -m "feat: descripcion breve del cambio"
-git push -u origin feature/nombre-corto-del-cambio
+git add README.md docs config src
+git commit -m "docs: documenta cambio metodológico a granularidad quinceminutal"
+git push -u origin feat/granularidad-15min-ma-dvc
 ```
 
 Posteriormente se debe abrir Pull Request hacia `dev`.
@@ -825,7 +893,7 @@ Cuando `dev` esté validada, se debe abrir Pull Request hacia `main`.
 
 ---
 
-## 22. Buenas prácticas operativas
+## 23. Buenas prácticas operativas
 
 * Ejecutar siempre desde la raíz del proyecto.
 * No modificar manualmente archivos generados en `data/processed`.
@@ -833,27 +901,33 @@ Cuando `dev` esté validada, se debe abrir Pull Request hacia `main`.
 * Validar la plantilla MA antes de ejecutar el MA.
 * Validar la existencia de factores de pérdidas antes de ejecutar el paso correspondiente.
 * Mantener los nombres de archivos exactamente como los espera la configuración.
-* Revisar los manifests ante cualquier diferencia relevante.
+* Revisar manifests ante cualquier diferencia relevante.
 * No subir archivos pesados al repositorio.
 * No versionar datos mensuales operativos.
 * Documentar cualquier cambio metodológico en `docs/`.
+* Conservar baseline antes de refactorizaciones metodológicas.
+* Comparar resultados antes/después mediante herramienta reproducible, no mediante inspección manual aislada.
 
 ---
 
-## 23. Estado actual
+## 24. Estado del proyecto
 
-El proyecto cuenta con flujo implementado para:
+El repositorio cuenta con una línea base inicial `v0.1.0` y una ruta de evolución metodológica hacia `v0.2.0`.
 
-* cálculo MA;
-* cálculo DVC;
-* generación de reportes Excel;
-* generación de archivos técnicos CSV;
-* generación de manifests y resúmenes JSON;
-* estructura mensual por período;
-* separación entre código, insumos y resultados.
+La línea base `v0.1.0` conserva la implementación horaria inicial.
+
+La versión objetivo `v0.2.0` debe incorporar:
+
+* cálculo MA quinceminutal;
+* energía equivalente quinceminutal;
+* DVC quinceminutal;
+* consolidación horaria posterior;
+* MA horario equivalente;
+* comparación auditada contra la metodología legacy;
+* documentación metodológica formal.
 
 ---
 
-## 24. Contacto interno
+## 25. Contacto interno
 
 Repositorio desarrollado para uso interno del Coordinador Eléctrico Nacional en el contexto del procesamiento mensual de la Licitación 2025/02.
