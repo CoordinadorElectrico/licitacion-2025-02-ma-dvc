@@ -1,6 +1,24 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+"""
+LEGACY / DIAGNÓSTICO
+
+Este script construye energía en punto de compra con granularidad horaria.
+
+A partir de la metodología objetivo v0.2.0, esta salida NO debe alimentar
+el cálculo productivo de DVC, porque opera sobre retiros asignados 1h y mantiene
+una consolidación temporal previa a la valorización quinceminutal.
+
+Uso permitido:
+- reproducir la línea base v0.1.0;
+- generar comparación metodológica;
+- revisar diferencias contra la metodología quinceminutal;
+- diagnóstico operativo.
+
+La metodología productiva debe usar construir_energia_punto_compra_15min.py.
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -17,6 +35,12 @@ from typing import Any, Dict, List, Set, Tuple
 
 
 LOGGER = logging.getLogger("dvc_pto_compra")
+
+LEGACY_NOTICE = (
+    "Ejecución legacy: construir_energia_punto_compra_1h.py construye energía "
+    "en punto de compra a resolución horaria. Esta salida no debe alimentar "
+    "la metodología productiva DVC v0.2.0."
+)
 
 PERIOD_RE = re.compile(r"^(?P<y>\d{4})[-_/]?(?P<m>\d{2})$")
 YYYYMM_RE = re.compile(r"^(?P<y>\d{4})(?P<m>\d{2})$")
@@ -553,6 +577,8 @@ def main() -> None:
         level=getattr(logging, args.log_level.upper(), logging.INFO),
         format="%(asctime)s | %(levelname)s | %(message)s",
     )
+
+    LOGGER.warning(LEGACY_NOTICE)
 
     periodo_input = args.yymm.strip() if args.yymm else args.periodo.strip()
     yyyymm, _, year, month = period_ids(periodo_input)
