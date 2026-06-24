@@ -54,7 +54,7 @@
       "description": "Metodología inicial basada en agregación horaria previa del CMg quinceminutal. Se conserva para comparar contra la metodología quinceminutal.",
       "baseline_tag": "v0.1.0",
       "baseline_dir": "_comparaciones/baseline_v0.1.0",
-      "generate_legacy_outputs": true,
+      "generate_legacy_outputs": false,
       "legacy_outputs_are_productive": false
     },
     "comparison": {
