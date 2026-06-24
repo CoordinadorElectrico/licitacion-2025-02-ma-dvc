@@ -1,26 +1,88 @@
 {
-    "paths": {
-      "processed_dir": "data/processed",
-      "reports_dir": "reports",
-      "inputs_monthly_dir": "inputs/monthly"
-    },
-    "input": {
-      "domain_subdir": "dvc",
-      "pto_compra_stage_subdir": "pto_compra_1h",
-      "energia_z2_filename_template": "energia_pto_compra_1h__z2__{yyyymm}.csv",
-      "energia_z3_filename_template": "energia_pto_compra_1h__z3__{yyyymm}.csv",
-      "ma_report_subdir": "ma",
-      "ma_report_filename_template": "MA_Licitacion2025_02__{yymm}.xlsx",
-      "ma_z2_sheet_template": "cmg{yymm}_1h__A.JAHUEL__220",
-      "ma_z3_sheet_template": "cmg{yymm}_1h__CHARRUA__220",
-      "modulacion_monthly_subdir": "dvc/modulacion",
-      "modulacion_filename_template": "modulacion_puntos_compra__{yyyymm}.csv",
-      "delimiter": ";",
-      "encoding": "utf-8"
-    },
-    "output": {
-      "reports_domain_subdir": "dvc",
-      "workbook_filename_template": "DVC_Licitacion2025_02__{yyyymm}.xlsx",
-      "manifest_filename_template": "DVC_Licitacion2025_02__{yyyymm}__manifest.json"
+  "methodology": {
+    "source_granularity": "15min",
+    "productive_calculation_granularity": "15min",
+    "report_granularity": "1h",
+    "monthly_granularity": "month",
+    "valuation_rule": "DVC_15min = MA_15min * energia_equivalente_15min",
+    "hourly_consolidation_rule": "DVC_1h = suma_DVC_15min",
+    "hourly_equivalent_ma_rule": "MAeq_1h = DVC_1h / energia_equivalente_1h",
+    "description": "El reporte DVC debe construirse desde MA 15min, energía equivalente 15min y DVC 15min. La salida horaria corresponde a consolidación posterior de intervalos valorizados."
+  },
+  "paths": {
+    "processed_dir": "data/processed",
+    "reports_dir": "reports",
+    "inputs_monthly_dir": "inputs/monthly"
+  },
+  "input": {
+    "domain_subdir": "dvc",
+    "pto_compra_15min_stage_subdir": "pto_compra_15min",
+    "energia_15min_z2_filename_template": "energia_pto_compra_15min__z2__{yyyymm}.csv",
+    "energia_15min_z3_filename_template": "energia_pto_compra_15min__z3__{yyyymm}.csv",
+    "ma_15min_stage_subdir": "mai_15min",
+    "ma_15min_z2_filename_template": "mai_15min__z2__{yyyymm}.csv",
+    "ma_15min_z3_filename_template": "mai_15min__z3__{yyyymm}.csv",
+    "ma_processed_domain_subdir": "ma",
+    "pto_compra_stage_subdir": "pto_compra_1h",
+    "energia_z2_filename_template": "energia_pto_compra_1h__z2__{yyyymm}.csv",
+    "energia_z3_filename_template": "energia_pto_compra_1h__z3__{yyyymm}.csv",
+    "ma_report_subdir": "ma",
+    "ma_report_filename_template": "MA_Licitacion2025_02__{yymm}.xlsx",
+    "ma_z2_sheet_template": "cmg{yymm}_1h__A.JAHUEL__220",
+    "ma_z3_sheet_template": "cmg{yymm}_1h__CHARRUA__220",
+    "modulacion_monthly_subdir": "dvc/modulacion",
+    "modulacion_filename_template": "modulacion_puntos_compra__{yyyymm}.csv",
+    "delimiter": ";",
+    "encoding": "utf-8"
+  },
+  "output": {
+    "reports_domain_subdir": "dvc",
+    "workbook_filename_template": "DVC_Licitacion2025_02__{yyyymm}.xlsx",
+    "dvc_15min_filename_template": "dvc_15min__{yyyymm}.csv",
+    "dvc_hourly_filename_template": "dvc_horario__{yyyymm}.csv",
+    "summary_filename_template": "dvc_resumen__{yyyymm}.json",
+    "manifest_filename_template": "DVC_Licitacion2025_02__{yyyymm}__manifest.json",
+    "sheet_names": {
+      "summary": "Resumen_DVC",
+      "dvc_hourly": "DVC_Horario",
+      "maeq_hourly": "MAeq_Horario",
+      "dvc_15min_z2": "DVC_15min_Z2",
+      "dvc_15min_z3": "DVC_15min_Z3",
+      "energy_15min_z2": "Energia_15min_Z2",
+      "energy_15min_z3": "Energia_15min_Z3",
+      "mai_15min_z2": "MAi_15min_Z2",
+      "mai_15min_z3": "MAi_15min_Z3",
+      "modulation": "Modulacion",
+      "validations": "Validaciones"
     }
+  },
+  "legacy": {
+    "enabled": true,
+    "pto_compra_stage_subdir": "pto_compra_1h",
+    "energia_z2_filename_template": "energia_pto_compra_1h__z2__{yyyymm}.csv",
+    "energia_z3_filename_template": "energia_pto_compra_1h__z3__{yyyymm}.csv",
+    "ma_report_filename_template": "MA_Licitacion2025_02__{yymm}.xlsx",
+    "ma_z2_sheet_template": "cmg{yymm}_1h__A.JAHUEL__220",
+    "ma_z3_sheet_template": "cmg{yymm}_1h__CHARRUA__220",
+    "role": "comparacion_metodologica"
+  },
+  "units": {
+    "ma": "US$/MWh",
+    "energy": "MWh",
+    "dvc": "US$"
+  },
+  "zero_energy_rule": {
+    "if_hourly_equivalent_energy_is_zero": "MAeq_1h_null",
+    "report_value": null,
+    "record_count_in_summary": true
+  },
+  "validation": {
+    "expected_source_granularity": "15min",
+    "expected_report_granularity": "1h",
+    "expected_intervals_per_hour": 4,
+    "require_mai_15min": true,
+    "require_energy_15min": true,
+    "require_modulation": true,
+    "write_manifest": true
   }
+}

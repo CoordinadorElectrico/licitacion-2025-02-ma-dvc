@@ -13,6 +13,27 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+"""
+LEGACY / DIAGNÓSTICO
+
+Este script agrega CMg quinceminutal a resolución horaria mediante promedio simple.
+
+A partir de la metodología objetivo v0.2.0, esta salida NO debe alimentar
+el cálculo productivo del MA ni de la DVC.
+
+Uso permitido:
+- reproducir la línea base v0.1.0;
+- generar comparación metodológica;
+- revisar diferencias entre CMg horario promedio y cálculo quinceminutal;
+- diagnóstico operativo.
+
+La metodología productiva debe calcular MA y DVC a nivel 15 minutos y
+consolidar a hora solo después de valorizar.
+"""
+
+
+
+
 
 LOGGER = logging.getLogger("cmg_hourly")
 
@@ -258,6 +279,11 @@ def main() -> None:
     logging.basicConfig(
         level=getattr(logging, args.log_level.upper(), logging.INFO),
         format="%(asctime)s | %(levelname)s | %(message)s",
+    )
+    
+    LOGGER.warning(
+    "Ejecución legacy: agregar_cmg_a_horario.py genera CMg horario promedio. "
+    "Esta salida no debe alimentar la metodología productiva MA/DVC v0.2.0."
     )
 
     strict = True
