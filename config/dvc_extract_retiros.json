@@ -1,29 +1,69 @@
 {
-    "paths": {
-      "raw_dir": "data/raw",
-      "processed_dir": "data/processed",
-      "inputs_master_dir": "inputs/master"
-    },
-    "input": {
-      "balance_subdir": "balance",
-      "owners_master_subdir": "dvc",
-      "owners_filename": "propietarios_objetivo_licitacion_2025_02.csv",
-      "source_files": [
-        "Medidas_Valorizadas_15min_Norte Distribución.csv",
-        "Medidas_Valorizadas_15min_Sur Distribución.csv"
-      ],
-      "delimiter": ";",
-      "encoding": "utf-8",
-      "tipo_values": ["R"]
-    },
-    "output": {
-      "domain_subdir": "dvc",
-      "stage_subdir_retiros": "retiros",
-      "dataset_name_template": "retiros_licitacion_15min__{yyyymm}.csv",
-      "keys_name_template": "retiros_licitacion_15min__{yyyymm}__claves.csv",
-      "summary_owner_name_template": "retiros_licitacion_15min__{yyyymm}__resumen_por_propietario.csv",
-      "summary_zone_name_template": "retiros_licitacion_15min__{yyyymm}__resumen_por_zona.csv",
-      "summary_json_name_template": "retiros_licitacion_15min__{yyyymm}__resumen.json",
-      "manifest_name_template": "retiros_licitacion_15min__{yyyymm}__manifest.json"
-    }
+  "methodology": {
+    "source_granularity": "15min",
+    "productive_output_granularity": "15min",
+    "role": "extraccion_fuente_dvc",
+    "is_legacy": false,
+    "description": "Extrae retiros regulados asociados a la Licitación 2025/02 desde balances valorizados quinceminutales. Este paso mantiene la granularidad 15min y alimenta tanto la metodología objetivo quinceminutal como las salidas legacy de comparación."
+  },
+  "paths": {
+    "raw_dir": "data/raw",
+    "processed_dir": "data/processed",
+    "inputs_master_dir": "inputs/master"
+  },
+  "input": {
+    "balance_subdir": "balance",
+    "owners_master_subdir": "dvc",
+    "owners_filename": "propietarios_objetivo_licitacion_2025_02.csv",
+    "source_files": [
+      "Medidas_Valorizadas_15min_Norte Distribución.csv",
+      "Medidas_Valorizadas_15min_Sur Distribución.csv"
+    ],
+    "source_granularity": "15min",
+    "delimiter": ";",
+    "encoding": "utf-8",
+    "tipo_values": [
+      "R"
+    ]
+  },
+  "output": {
+    "domain_subdir": "dvc",
+    "stage_subdir_retiros": "retiros",
+    "dataset_name_template": "retiros_licitacion_15min__{yyyymm}.csv",
+    "keys_name_template": "retiros_licitacion_15min__{yyyymm}__claves.csv",
+    "summary_owner_name_template": "retiros_licitacion_15min__{yyyymm}__resumen_por_propietario.csv",
+    "summary_zone_name_template": "retiros_licitacion_15min__{yyyymm}__resumen_por_zona.csv",
+    "summary_json_name_template": "retiros_licitacion_15min__{yyyymm}__resumen.json",
+    "manifest_name_template": "retiros_licitacion_15min__{yyyymm}__manifest.json"
+  },
+  "validation": {
+    "expected_source_granularity": "15min",
+    "expected_output_granularity": "15min",
+    "expected_intervals_per_hour": 4,
+    "required_columns": [
+      "nombre_barra",
+      "tension",
+      "clave",
+      "Cuarto de Hora",
+      "Fecha_Medicion",
+      "descripcion",
+      "medida_3",
+      "Zona",
+      "Nombre_Corto",
+      "tipo"
+    ],
+    "owner_filter_column": "Nombre_Corto",
+    "type_filter_column": "tipo",
+    "record_keys": true,
+    "record_summary_by_owner": true,
+    "record_summary_by_zone": true,
+    "write_manifest": true
+  },
+  "downstream": {
+    "target_methodology": "15min_valoriza_luego_agrega",
+    "feeds": [
+      "construir_retiros_asignados_15min",
+      "construir_retiros_asignados_1h_legacy"
+    ]
   }
+}
