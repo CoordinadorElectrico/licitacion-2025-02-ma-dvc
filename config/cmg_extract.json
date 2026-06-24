@@ -1,4 +1,12 @@
 {
+  "methodology": {
+    "source_granularity": "15min",
+    "primary_source": "CMg_15min",
+    "productive_ma_granularity": "15min",
+    "report_granularity": "1h",
+    "hourly_cmg_role": "legacy_diagnostic",
+    "description": "Los CMg quinceminutales son la fuente primaria del cálculo. La agregación horaria de CMg se conserva solo para trazabilidad, reporte legacy y comparación metodológica."
+  },
   "paths": {
     "raw_dir": "data/raw",
     "processed_dir": "data/processed",
@@ -9,20 +17,46 @@
     "raw_subdir_cmg": "cmg",
     "pattern": "cmg{yymm}_15min_formateado.csv",
     "delimiter": ";",
-    "encoding": "utf-8"
+    "encoding": "utf-8",
+    "source_granularity": "15min"
   },
   "output": {
     "domain_subdir": "ma",
     "stage_subdir_15min": "15min",
     "stage_subdir_1h": "1h",
+    "stage_subdir_mai_15min": "mai_15min",
+    "stage_subdir_mai_1h_legacy": "mai",
     "reports_subdir_ma": "ma",
     "template_15min": "{base}__{barra}__{tension}.csv",
     "template_1h": "cmg{yymm}_1h__{barra}__{tension}.csv",
+    "template_mai_15min_z2": "mai_15min__z2__{yyyymm}.csv",
+    "template_mai_15min_z3": "mai_15min__z3__{yyyymm}.csv",
+    "template_mai_15min_summary": "mai_15min__{yyyymm}__resumen.json",
+    "template_mai_15min_manifest": "mai_15min__{yyyymm}__manifest.json",
     "drop_empty": false,
     "write_manifest": true
   },
+  "legacy": {
+    "enabled": true,
+    "stage_subdir_1h": "1h",
+    "stage_subdir_mai_1h": "mai",
+    "template_1h": "cmg{yymm}_1h__{barra}__{tension}.csv",
+    "template_mai_1h_z2": "mai_1h__z2__{yyyymm}.csv",
+    "template_mai_1h_z3": "mai_1h__z3__{yyyymm}.csv",
+    "role": "comparacion_metodologica"
+  },
   "targets": [
-    { "barra": "A.JAHUEL", "tension": 220 },
-    { "barra": "CHARRUA", "tension": 220 }
+    {
+      "barra": "A.JAHUEL",
+      "tension": 220,
+      "zona": "z2",
+      "role": "barra_oferta"
+    },
+    {
+      "barra": "CHARRUA",
+      "tension": 220,
+      "zona": "z3",
+      "role": "barra_oferta"
+    }
   ]
 }

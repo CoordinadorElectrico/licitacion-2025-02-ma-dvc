@@ -1,0 +1,94 @@
+{
+    "methodology": {
+      "methodology_id": "ma_dvc_15min_valoriza_luego_agrega",
+      "version_target": "v0.2.0",
+      "status": "target",
+      "description": "Metodología objetivo para calcular MA y DVC con granularidad quinceminutal, valorizando primero cada intervalo de 15 minutos y consolidando posteriormente a nivel horario y mensual.",
+      "source_granularity": "15min",
+      "report_granularity": "1h",
+      "monthly_granularity": "month",
+      "hourly_consolidation_rule": "posterior_a_valorizacion",
+      "productive_methodology": "15min",
+      "legacy_methodology": "1h_promedio_cmg"
+    },
+    "ma": {
+      "calculation_granularity": "15min",
+      "source_variable": "CMg_15min",
+      "calculation_rule": "aplicar_funcion_ma_por_intervalo",
+      "hourly_output_rule": "variable_derivada_o_consolidada",
+      "do_not_use_as_productive_source": [
+        "CMg_1h_promedio_simple",
+        "MA_1h_calculado_desde_CMg_1h_promedio"
+      ],
+      "expected_outputs": {
+        "mai_15min_z2": "data/processed/{yyyymm}/ma/mai_15min/mai_15min__z2__{yyyymm}.csv",
+        "mai_15min_z3": "data/processed/{yyyymm}/ma/mai_15min/mai_15min__z3__{yyyymm}.csv",
+        "summary": "data/processed/{yyyymm}/ma/mai_15min/mai_15min__{yyyymm}__resumen.json",
+        "manifest": "data/processed/{yyyymm}/ma/mai_15min/mai_15min__{yyyymm}__manifest.json"
+      }
+    },
+    "dvc": {
+      "calculation_granularity": "15min",
+      "energy_granularity": "15min",
+      "valuation_rule": "DVC_15min = MA_15min * energia_equivalente_15min",
+      "hourly_consolidation_rule": "DVC_1h = suma_de_los_4_intervalos_15min_valorizados",
+      "monthly_consolidation_rule": "DVC_mes = suma_DVC_1h",
+      "hourly_equivalent_ma_rule": "MAeq_1h = DVC_1h / energia_equivalente_1h",
+      "zero_energy_rule": {
+        "if_hourly_equivalent_energy_is_zero": "MAeq_1h_null",
+        "report_value": null,
+        "record_count_in_summary": true
+      },
+      "expected_outputs": {
+        "dvc_15min": "reports/dvc/{yyyymm}/dvc_15min__{yyyymm}.csv",
+        "dvc_hourly": "reports/dvc/{yyyymm}/dvc_horario__{yyyymm}.csv",
+        "dvc_summary": "reports/dvc/{yyyymm}/dvc_resumen__{yyyymm}.json",
+        "dvc_workbook": "reports/dvc/{yyyymm}/DVC_Licitacion2025_02__{yyyymm}.xlsx",
+        "manifest": "reports/dvc/{yyyymm}/DVC_Licitacion2025_02__{yyyymm}__manifest.json"
+      }
+    },
+    "legacy": {
+      "enabled": true,
+      "purpose": "comparacion_metodologica_y_trazabilidad",
+      "methodology_id": "ma_dvc_1h_promedio_cmg",
+      "description": "Metodología inicial basada en agregación horaria previa del CMg quinceminutal. Se conserva para comparar contra la metodología quinceminutal.",
+      "baseline_tag": "v0.1.0",
+      "baseline_dir": "_comparaciones/baseline_v0.1.0",
+      "generate_legacy_outputs": true,
+      "legacy_outputs_are_productive": false
+    },
+    "comparison": {
+      "enabled": true,
+      "baseline_dir": "_comparaciones/baseline_v0.1.0",
+      "actual_root_dir": ".",
+      "output_dir_template": "reports/validation/{yyyymm}",
+      "workbook_filename_template": "comparacion_metodologias__{yyyymm}.xlsx",
+      "csv_filename_template": "comparacion_metodologias__{yyyymm}.csv",
+      "summary_filename_template": "comparacion_metodologias__{yyyymm}__resumen.json",
+      "manifest_filename_template": "comparacion_metodologias__{yyyymm}__manifest.json",
+      "bands_diagnostic_filename_template": "diagnostico_bandas_intrahora__{yyyymm}.csv",
+      "tolerances": {
+        "hourly_delta_material_abs_usd": 100.0,
+        "monthly_delta_material_abs_usd": 1000.0,
+        "monthly_delta_material_pct": 0.0001,
+        "energy_zero_tolerance_mwh": 0.000000001,
+        "numeric_rounding_decimals": 6
+      },
+      "metrics": {
+        "compare_monthly_total": true,
+        "compare_by_zone": true,
+        "compare_by_day": true,
+        "compare_by_hour": true,
+        "identify_top_hourly_deltas": true,
+        "identify_intrahour_band_changes": true,
+        "identify_zero_equivalent_energy_hours": true
+      }
+    },
+    "manifest": {
+      "include_methodology_id": true,
+      "include_source_granularity": true,
+      "include_report_granularity": true,
+      "include_legacy_reference": true,
+      "include_git_reference_when_available": true
+    }
+  }
