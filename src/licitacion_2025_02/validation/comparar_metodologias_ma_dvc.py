@@ -10,9 +10,9 @@ import logging
 import re
 import unicodedata
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -28,12 +28,21 @@ YYMM_RE = re.compile(r"^(?P<yy>\d{2})(?P<mm>\d{2})$")
 EPS = 1e-9
 
 BASELINE_METHOD = "v0.1.0_horaria_legacy"
-NEW_METHOD = "v0.2.0_15min_valoriza_luego_agrega"
+NEW_METHOD = "v0.3.0_15min_valoriza_luego_agrega_calendario_operacional"
+
+HourKey = Tuple[str, int]
 
 COMPARISON_FIELDS = [
     "fecha",
-    "fecha_hora",
+    "fecha_operacional",
+    "hora_operacional",
+    "hora_mes_operacional",
     "hora",
+    "fecha_hora",
+    "timestamp_referencia_hora",
+    "timestamp_referencia_ambigua",
+    "legacy_missing",
+    "nuevo_missing",
     "legacy_energia_z2_mwh",
     "legacy_energia_z3_mwh",
     "legacy_energia_total_mwh",
@@ -75,6 +84,8 @@ ZONE_FIELDS = [
 
 DAY_FIELDS = [
     "fecha",
+    "operational_hour_count",
+    "day_profile",
     "legacy_dvc_z2_usd",
     "legacy_dvc_z3_usd",
     "legacy_dvc_total_usd",
@@ -89,8 +100,11 @@ DAY_FIELDS = [
 
 MA_COMPARISON_FIELDS = [
     "fecha",
-    "fecha_hora",
+    "fecha_operacional",
+    "hora_operacional",
+    "hora_mes_operacional",
     "hora",
+    "fecha_hora",
     "zona",
     "mai_legacy_usd_mwh",
     "mai_eq_nuevo_usd_mwh",
@@ -100,6 +114,9 @@ MA_COMPARISON_FIELDS = [
 
 BAND_DIAGNOSTIC_FIELDS = [
     "fecha",
+    "fecha_operacional",
+    "hora_operacional",
+    "hora_mes_operacional",
     "hora",
     "zona",
     "cmg_q1",
@@ -122,6 +139,21 @@ BAND_DIAGNOSTIC_FIELDS = [
     "delta_dvc",
     "bandas_distintas",
     "cambio_banda_intrahora",
+    "cuartos_observados",
+]
+
+CALENDAR_DIAGNOSTIC_FIELDS = [
+    "scope_name",
+    "unique_operational_hours",
+    "unique_operational_15min_intervals",
+    "day_count",
+    "day_hour_distribution",
+    "day_profile_counts",
+    "missing_quarter_count",
+    "expected_operational_hours",
+    "expected_15min_intervals",
+    "validation_status",
+    "validation_issues",
 ]
 
 VALIDATION_FIELDS = [
@@ -144,6 +176,22 @@ def find_project_root(start: Path) -> Path:
             return path
 
     return start.parent
+
+
+def load_json(path: Path) -> Dict[str, Any]:
+    if not path.exists():
+        raise FileNotFoundError(f"No existe archivo JSON: {path}")
+
+    text = path.read_text(encoding="utf-8").strip()
+    if not text:
+        raise ValueError(f"El archivo JSON está vacío: {path}")
+
+    data = json.loads(text)
+
+    if not isinstance(data, dict):
+        raise ValueError(f"El JSON debe tener un objeto raíz: {path}")
+
+    return data
 
 
 def period_ids(period: str) -> tuple[str, str, int, int]:
@@ -178,29 +226,6 @@ def period_ids(period: str) -> tuple[str, str, int, int]:
     )
 
 
-def hours_in_month(year: int, month: int) -> List[Dict[str, Any]]:
-    dt = datetime(year, month, 1, 0, 0)
-
-    if month == 12:
-        dt_end = datetime(year + 1, 1, 1, 0, 0)
-    else:
-        dt_end = datetime(year, month + 1, 1, 0, 0)
-
-    rows: List[Dict[str, Any]] = []
-
-    while dt < dt_end:
-        rows.append(
-            {
-                "fecha": dt.strftime("%Y-%m-%d"),
-                "fecha_hora": dt.isoformat(timespec="minutes"),
-                "hora": ((dt.day - 1) * 24) + dt.hour + 1,
-            }
-        )
-        dt += timedelta(hours=1)
-
-    return rows
-
-
 def normalize_header(value: Any) -> str:
     text = str(value).replace("\ufeff", "").strip()
     text = unicodedata.normalize("NFKD", text)
@@ -208,15 +233,6 @@ def normalize_header(value: Any) -> str:
     text = text.lower()
     text = re.sub(r"[^a-z0-9]+", "_", text)
     text = re.sub(r"_+", "_", text).strip("_")
-    return text
-
-
-def normalize_text(value: Any) -> str:
-    text = str(value).strip()
-    text = unicodedata.normalize("NFKD", text)
-    text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    text = text.upper()
-    text = re.sub(r"\s+", " ", text).strip()
     return text
 
 
@@ -255,9 +271,14 @@ def parse_optional_int(value: Any) -> Optional[int]:
         return None
 
     try:
-        return int(float(text))
+        number = float(text)
     except ValueError:
         return None
+
+    if not number.is_integer():
+        return None
+
+    return int(number)
 
 
 def parse_datetime_flexible(value: Any) -> datetime:
@@ -267,27 +288,25 @@ def parse_datetime_flexible(value: Any) -> datetime:
         raise ValueError("Fecha/timestamp vacío.")
 
     try:
-        return datetime.fromisoformat(text.replace("Z", ""))
+        return datetime.fromisoformat(text.replace("Z", "").replace("T", " "))
     except ValueError:
         pass
 
     formats = [
         "%Y%m%d",
         "%d%m%Y",
-        "%Y-%m-%dT%H:%M:%S",
-        "%Y-%m-%dT%H:%M",
         "%Y-%m-%d %H:%M:%S",
         "%Y-%m-%d %H:%M",
+        "%Y/%m/%d %H:%M:%S",
+        "%Y/%m/%d %H:%M",
         "%d-%m-%Y %H:%M:%S",
         "%d-%m-%Y %H:%M",
         "%d/%m/%Y %H:%M:%S",
         "%d/%m/%Y %H:%M",
-        "%Y/%m/%d %H:%M:%S",
-        "%Y/%m/%d %H:%M",
         "%Y-%m-%d",
+        "%Y/%m/%d",
         "%d-%m-%Y",
         "%d/%m/%Y",
-        "%Y/%m/%d",
     ]
 
     for fmt in formats:
@@ -299,75 +318,22 @@ def parse_datetime_flexible(value: Any) -> datetime:
     raise ValueError(f"No se pudo parsear fecha/timestamp: {value}")
 
 
-def value_has_time_component(value: Any) -> bool:
-    text = str(value).strip()
-    return bool(text) and (":" in text or "T" in text.upper())
+def parse_date_flexible(value: Any) -> date:
+    dt = parse_datetime_flexible(value)
+    return dt.date()
 
 
-def canonical_interval(
-    *,
-    timestamp: Any = "",
-    fecha: Any = "",
-    fecha_medicion: Any = "",
-    hora: Any = "",
-    cuarto_hora: Any = "",
-) -> Dict[str, Any]:
-    timestamp_value = str(timestamp).strip()
-    hora_value = parse_optional_int(hora)
-    qh_value = parse_optional_int(cuarto_hora)
+def month_start(year: int, month: int) -> datetime:
+    return datetime(year, month, 1, 0, 0)
 
-    if qh_value not in {1, 2, 3, 4}:
-        qh_value = None
 
-    if timestamp_value:
-        raw_value = timestamp_value
-        source_has_time = value_has_time_component(timestamp_value)
-    else:
-        if str(fecha).strip():
-            raw_value = str(fecha).strip()
-            source_has_time = value_has_time_component(raw_value)
-        else:
-            raw_value = str(fecha_medicion).strip()
-            source_has_time = value_has_time_component(raw_value)
+def timestamp_reference_hour(fecha_operacional: str, hora_operacional: int) -> Tuple[str, str]:
+    if hora_operacional > 24:
+        return "", "SI"
 
-    dt = parse_datetime_flexible(raw_value)
-
-    if timestamp_value and source_has_time:
-        dt = dt.replace(second=0, microsecond=0)
-        if qh_value is None:
-            qh_value = (dt.minute // 15) + 1
-    else:
-        if hora_value is not None:
-            if hora_value < 1:
-                raise ValueError(f"Hora correlativa inválida: {hora}")
-
-            base_day = datetime(dt.year, dt.month, dt.day, 0, 0)
-            dt = base_day + timedelta(hours=hora_value - 1)
-        elif not source_has_time:
-            dt = datetime(dt.year, dt.month, dt.day, 0, 0)
-
-        if qh_value is not None:
-            dt = dt.replace(minute=(qh_value - 1) * 15, second=0, microsecond=0)
-        else:
-            if dt.minute in {0, 15, 30, 45}:
-                qh_value = (dt.minute // 15) + 1
-            else:
-                dt = dt.replace(minute=0, second=0, microsecond=0)
-                qh_value = 1
-
-    if dt.minute not in {0, 15, 30, 45}:
-        raise ValueError(f"Timestamp no cae en cuarto de hora: {dt.isoformat()}")
-
-    qh = (dt.minute // 15) + 1
-    hora_correlativa = ((dt.day - 1) * 24) + dt.hour + 1
-
-    return {
-        "fecha": dt.strftime("%Y-%m-%d"),
-        "fecha_hora": dt.replace(minute=0).isoformat(timespec="minutes"),
-        "hora": hora_correlativa,
-        "cuarto_hora": qh,
-        "timestamp_intervalo": dt.isoformat(timespec="minutes"),
-    }
+    op_date = parse_date_flexible(fecha_operacional)
+    dt = datetime(op_date.year, op_date.month, op_date.day) + timedelta(hours=hora_operacional - 1)
+    return dt.isoformat(timespec="minutes"), "NO"
 
 
 def read_csv_normalized(
@@ -423,7 +389,7 @@ def write_csv(
             writer.writerow(row)
 
 
-def get_first(row: Dict[str, Any], candidates: List[str], default: Any = "") -> Any:
+def get_first(row: Mapping[str, Any], candidates: Sequence[str], default: Any = "") -> Any:
     for candidate in candidates:
         key = normalize_header(candidate)
 
@@ -455,7 +421,7 @@ def require_file(path: Optional[Path], description: str, candidates: List[str]) 
 
 def pct_delta(new: float, old: float) -> Any:
     if abs(old) <= EPS:
-        return "" if abs(new) <= EPS else ""
+        return ""
     return (new - old) / old
 
 
@@ -482,6 +448,368 @@ def fmt_float(value: Any, decimals: int = 12) -> str:
     return f"{float(value):.{decimals}f}"
 
 
+def normalize_bool_si(value: Any) -> str:
+    text = str(value).strip().upper()
+    return "SI" if text in {"SI", "SÍ", "TRUE", "1", "YES"} else "NO"
+
+
+def infer_hourly_meta(
+    row: Mapping[str, Any],
+    *,
+    year: int,
+    month: int,
+    source_name: str,
+) -> Dict[str, Any]:
+    fecha_operacional_raw = get_first(row, ["fecha_operacional"], "")
+    hora_operacional_raw = get_first(row, ["hora_operacional"], "")
+
+    if fecha_operacional_raw and hora_operacional_raw:
+        fecha_operacional = parse_date_flexible(fecha_operacional_raw).isoformat()
+        hora_operacional = parse_optional_int(hora_operacional_raw)
+
+        if hora_operacional is None:
+            raise ValueError(f"hora_operacional inválida en {source_name}: {hora_operacional_raw!r}")
+
+        hora_mes = parse_optional_int(get_first(row, ["hora_mes_operacional", "hora"], ""))
+        fecha_hora = get_first(
+            row,
+            ["fecha_hora", "timestamp_referencia_hora", "timestamp_referencia", "timestamp_intervalo"],
+            "",
+        )
+        ts_ambigua = normalize_bool_si(get_first(row, ["timestamp_referencia_ambigua"], ""))
+
+        if not fecha_hora:
+            fecha_hora, ts_ambigua = timestamp_reference_hour(fecha_operacional, hora_operacional)
+
+        return {
+            "fecha": fecha_operacional,
+            "fecha_operacional": fecha_operacional,
+            "hora_operacional": int(hora_operacional),
+            "hora_mes_operacional": hora_mes,
+            "hora": hora_mes,
+            "fecha_hora": fecha_hora,
+            "timestamp_referencia_hora": fecha_hora,
+            "timestamp_referencia_ambigua": ts_ambigua,
+        }
+
+    fecha_hora_raw = get_first(
+        row,
+        ["fecha_hora", "Fecha_Medicion", "fecha_medicion", "timestamp_referencia_hora", "timestamp_intervalo"],
+        "",
+    )
+
+    if fecha_hora_raw:
+        dt = parse_datetime_flexible(fecha_hora_raw).replace(minute=0, second=0, microsecond=0)
+        hora_mes = parse_optional_int(get_first(row, ["hora_mes_operacional", "hora"], ""))
+
+        return {
+            "fecha": dt.date().isoformat(),
+            "fecha_operacional": dt.date().isoformat(),
+            "hora_operacional": dt.hour + 1,
+            "hora_mes_operacional": hora_mes,
+            "hora": hora_mes,
+            "fecha_hora": dt.isoformat(timespec="minutes"),
+            "timestamp_referencia_hora": dt.isoformat(timespec="minutes"),
+            "timestamp_referencia_ambigua": "NO",
+        }
+
+    hora_raw = get_first(row, ["hora_mes_operacional", "hora", "Hora"], "")
+    hora_mes = parse_optional_int(hora_raw)
+
+    if hora_mes is None:
+        raise ValueError(f"Fila sin hora reconocible en {source_name}")
+
+    dt = month_start(year, month) + timedelta(hours=hora_mes - 1)
+
+    return {
+        "fecha": dt.date().isoformat(),
+        "fecha_operacional": dt.date().isoformat(),
+        "hora_operacional": dt.hour + 1,
+        "hora_mes_operacional": hora_mes,
+        "hora": hora_mes,
+        "fecha_hora": dt.isoformat(timespec="minutes"),
+        "timestamp_referencia_hora": dt.isoformat(timespec="minutes"),
+        "timestamp_referencia_ambigua": "NO",
+    }
+
+
+def infer_15min_meta(
+    row: Mapping[str, Any],
+    *,
+    year: int,
+    month: int,
+    source_name: str,
+) -> Dict[str, Any]:
+    fecha_operacional_raw = get_first(row, ["fecha_operacional"], "")
+    hora_operacional_raw = get_first(row, ["hora_operacional"], "")
+    cuarto_hora_raw = get_first(row, ["cuarto_hora", "Cuarto de Hora", "qh"], "")
+
+    if fecha_operacional_raw and hora_operacional_raw:
+        fecha_operacional = parse_date_flexible(fecha_operacional_raw).isoformat()
+        hora_operacional = parse_optional_int(hora_operacional_raw)
+        cuarto_hora = parse_optional_int(cuarto_hora_raw)
+
+        if hora_operacional is None:
+            raise ValueError(f"hora_operacional inválida en {source_name}: {hora_operacional_raw!r}")
+        if cuarto_hora not in {1, 2, 3, 4}:
+            raise ValueError(f"cuarto_hora inválido en {source_name}: {cuarto_hora_raw!r}")
+
+        intervalo_operacional = get_first(row, ["intervalo_operacional"], "")
+        if not intervalo_operacional:
+            fecha_compacta = fecha_operacional.replace("-", "")
+            intervalo_operacional = f"{fecha_compacta}_{hora_operacional:02d}_{cuarto_hora}"
+
+        timestamp_intervalo = get_first(row, ["timestamp_intervalo", "timestamp_referencia"], "")
+        ts_ambigua = normalize_bool_si(get_first(row, ["timestamp_referencia_ambigua"], ""))
+
+        if not timestamp_intervalo:
+            timestamp_intervalo, ts_ambigua = timestamp_reference_15min(
+                fecha_operacional,
+                hora_operacional,
+                cuarto_hora,
+            )
+
+        hora_mes = parse_optional_int(get_first(row, ["hora_mes_operacional", "hora"], ""))
+
+        return {
+            "fecha": fecha_operacional,
+            "fecha_operacional": fecha_operacional,
+            "hora_operacional": int(hora_operacional),
+            "hora_mes_operacional": hora_mes,
+            "hora": hora_mes,
+            "cuarto_hora": int(cuarto_hora),
+            "intervalo_operacional": intervalo_operacional,
+            "timestamp_intervalo": timestamp_intervalo,
+            "fecha_hora": timestamp_intervalo[:16] if timestamp_intervalo else "",
+            "timestamp_referencia_ambigua": ts_ambigua,
+        }
+
+    timestamp_raw = get_first(row, ["timestamp_intervalo", "timestamp", "datetime", "Fecha_Medicion", "fecha_medicion"], "")
+    if timestamp_raw:
+        dt = parse_datetime_flexible(timestamp_raw).replace(second=0, microsecond=0)
+        cuarto_hora = (dt.minute // 15) + 1
+        hora_mes = parse_optional_int(get_first(row, ["hora"], ""))
+        fecha_operacional = dt.date().isoformat()
+        hora_operacional = dt.hour + 1
+        fecha_compacta = fecha_operacional.replace("-", "")
+
+        return {
+            "fecha": fecha_operacional,
+            "fecha_operacional": fecha_operacional,
+            "hora_operacional": hora_operacional,
+            "hora_mes_operacional": hora_mes,
+            "hora": hora_mes,
+            "cuarto_hora": cuarto_hora,
+            "intervalo_operacional": f"{fecha_compacta}_{hora_operacional:02d}_{cuarto_hora}",
+            "timestamp_intervalo": dt.isoformat(timespec="minutes"),
+            "fecha_hora": dt.replace(minute=0).isoformat(timespec="minutes"),
+            "timestamp_referencia_ambigua": "NO",
+        }
+
+    raise ValueError(f"No se pudo inferir intervalo 15min en {source_name}")
+
+
+def timestamp_reference_15min(
+    fecha_operacional: str,
+    hora_operacional: int,
+    cuarto_hora: int,
+) -> Tuple[str, str]:
+    if hora_operacional > 24:
+        return "", "SI"
+
+    op_date = parse_date_flexible(fecha_operacional)
+    dt = datetime(op_date.year, op_date.month, op_date.day) + timedelta(
+        hours=hora_operacional - 1,
+        minutes=(cuarto_hora - 1) * 15,
+    )
+    return dt.isoformat(timespec="minutes"), "NO"
+
+
+def calendar_metrics_from_hour_keys(
+    keys: Iterable[HourKey],
+    *,
+    scope_name: str,
+    expected_profile: Optional[Mapping[str, Any]],
+) -> Dict[str, Any]:
+    hours_by_day: Dict[str, Set[int]] = defaultdict(set)
+
+    for fecha_operacional, hora_operacional in keys:
+        hours_by_day[str(fecha_operacional)].add(int(hora_operacional))
+
+    day_profile_counts: Counter[str] = Counter()
+    day_hour_distribution: Counter[str] = Counter()
+    day_profiles: List[Dict[str, Any]] = []
+
+    for day in sorted(hours_by_day):
+        hours = sorted(hours_by_day[day])
+        count = len(hours)
+
+        if count == 23:
+            profile = "23h_day"
+        elif count == 24:
+            profile = "24h_day"
+        elif count == 25:
+            profile = "25h_day"
+        else:
+            profile = "non_standard_day"
+
+        day_profile_counts[profile] += 1
+        day_hour_distribution[str(count)] += 1
+
+        day_profiles.append(
+            {
+                "fecha_operacional": day,
+                "operational_hours": hours,
+                "operational_hour_count": count,
+                "profile": profile,
+            }
+        )
+
+    metrics = {
+        "scope_name": scope_name,
+        "unique_operational_hours": sum(len(v) for v in hours_by_day.values()),
+        "unique_operational_15min_intervals": "",
+        "day_count": len(hours_by_day),
+        "day_hour_distribution": dict(sorted(day_hour_distribution.items())),
+        "day_profile_counts": dict(sorted(day_profile_counts.items())),
+        "missing_quarter_count": "",
+        "day_profiles": day_profiles,
+    }
+
+    if expected_profile:
+        metrics["expected_month_profile"] = dict(expected_profile)
+        expected_hours = expected_profile.get("expected_operational_hours")
+        metrics["expected_operational_hours"] = expected_hours
+        metrics["expected_15min_intervals"] = (
+            expected_profile.get("expected_15min_intervals_per_zone")
+            or expected_profile.get("expected_15min_intervals")
+        )
+        issues = []
+        if expected_hours is not None and int(metrics["unique_operational_hours"]) != int(expected_hours):
+            issues.append(
+                {
+                    "severity": "WARNING",
+                    "code": "EXPECTED_OPERATIONAL_HOUR_COUNT_MISMATCH",
+                    "message": (
+                        f"Horas operacionales observadas={metrics['unique_operational_hours']} "
+                        f"esperadas={expected_hours}."
+                    ),
+                }
+            )
+        metrics["validation_issues"] = issues
+    else:
+        metrics["expected_month_profile"] = None
+        metrics["expected_operational_hours"] = ""
+        metrics["expected_15min_intervals"] = ""
+        metrics["validation_issues"] = []
+
+    return metrics
+
+
+def calendar_metrics_from_15min_keys(
+    keys: Iterable[Tuple[str, int, int]],
+    *,
+    scope_name: str,
+    expected_profile: Optional[Mapping[str, Any]],
+) -> Dict[str, Any]:
+    quarters_by_hour: Dict[HourKey, Set[int]] = defaultdict(set)
+
+    for fecha_operacional, hora_operacional, cuarto_hora in keys:
+        quarters_by_hour[(str(fecha_operacional), int(hora_operacional))].add(int(cuarto_hora))
+
+    hour_keys = set(quarters_by_hour.keys())
+    base_metrics = calendar_metrics_from_hour_keys(
+        hour_keys,
+        scope_name=scope_name,
+        expected_profile=expected_profile,
+    )
+
+    missing_quarter_count = 0
+    for hour_key, quarters in quarters_by_hour.items():
+        missing_quarter_count += len({1, 2, 3, 4} - quarters)
+
+    base_metrics["unique_operational_15min_intervals"] = sum(len(q) for q in quarters_by_hour.values())
+    base_metrics["missing_quarter_count"] = missing_quarter_count
+
+    issues = list(base_metrics.get("validation_issues", []))
+    expected_profile_payload = base_metrics.get("expected_month_profile")
+    if isinstance(expected_profile_payload, Mapping):
+        expected_intervals = (
+            expected_profile_payload.get("expected_15min_intervals_per_zone")
+            or expected_profile_payload.get("expected_15min_intervals")
+        )
+        if expected_intervals is not None and int(base_metrics["unique_operational_15min_intervals"]) != int(expected_intervals):
+            issues.append(
+                {
+                    "severity": "WARNING",
+                    "code": "EXPECTED_15MIN_INTERVAL_COUNT_MISMATCH",
+                    "message": (
+                        f"Intervalos 15min observados={base_metrics['unique_operational_15min_intervals']} "
+                        f"esperados={expected_intervals}."
+                    ),
+                }
+            )
+
+    if missing_quarter_count > 0:
+        issues.append(
+            {
+                "severity": "WARNING",
+                "code": "MISSING_QUARTERS",
+                "message": f"Faltan cuartos de hora: {missing_quarter_count}.",
+            }
+        )
+
+    base_metrics["validation_issues"] = issues
+
+    return base_metrics
+
+
+def calendar_validation_row(metrics: Mapping[str, Any]) -> Dict[str, Any]:
+    issues = list(metrics.get("validation_issues", []))
+
+    return {
+        "scope_name": metrics.get("scope_name", ""),
+        "unique_operational_hours": metrics.get("unique_operational_hours", ""),
+        "unique_operational_15min_intervals": metrics.get("unique_operational_15min_intervals", ""),
+        "day_count": metrics.get("day_count", ""),
+        "day_hour_distribution": json.dumps(metrics.get("day_hour_distribution", {}), ensure_ascii=False),
+        "day_profile_counts": json.dumps(metrics.get("day_profile_counts", {}), ensure_ascii=False),
+        "missing_quarter_count": metrics.get("missing_quarter_count", ""),
+        "expected_operational_hours": metrics.get("expected_operational_hours", ""),
+        "expected_15min_intervals": metrics.get("expected_15min_intervals", ""),
+        "validation_status": "OK" if not issues else "WARNING",
+        "validation_issues": json.dumps(issues, ensure_ascii=False),
+    }
+
+
+def load_calendar_config(root: Path) -> Tuple[Optional[Path], Dict[str, Any]]:
+    candidates = [
+        root / "config" / "calendario_operacional.json",
+        root.parent / "config" / "calendario_operacional.json",
+    ]
+
+    for path in candidates:
+        path = path.resolve()
+        if path.exists():
+            return path, load_json(path)
+
+    return None, {}
+
+
+def expected_profile_for_period(calendar_cfg: Mapping[str, Any], yyyymm: str) -> Optional[Dict[str, Any]]:
+    profiles = calendar_cfg.get("expected_month_profiles", {})
+    if isinstance(profiles, Mapping) and isinstance(profiles.get(yyyymm), Mapping):
+        return dict(profiles[yyyymm])
+
+    calendar_model = calendar_cfg.get("calendar_model", {})
+    if isinstance(calendar_model, Mapping):
+        profiles = calendar_model.get("expected_month_profiles", {})
+        if isinstance(profiles, Mapping) and isinstance(profiles.get(yyyymm), Mapping):
+            return dict(profiles[yyyymm])
+
+    return None
+
+
 def load_hourly_dvc(
     path: Path,
     *,
@@ -489,29 +817,13 @@ def load_hourly_dvc(
     month: int,
     delimiter: str = ";",
     encoding: str = "utf-8",
-) -> Dict[int, Dict[str, Any]]:
+) -> Dict[HourKey, Dict[str, Any]]:
     rows = read_csv_normalized(path, delimiter=delimiter, encoding=encoding)
-
-    hour_lookup = {item["hora"]: item for item in hours_in_month(year, month)}
-    out: Dict[int, Dict[str, Any]] = {}
+    out: Dict[HourKey, Dict[str, Any]] = {}
 
     for row in rows:
-        hour = parse_optional_int(get_first(row, ["hora", "Hora"]))
-        if hour is None:
-            raise ValueError(f"Fila sin hora reconocible en {path}")
-
-        fecha_hora = get_first(row, ["fecha_hora", "Fecha_Medicion", "fecha_medicion"])
-        if fecha_hora:
-            try:
-                dt = parse_datetime_flexible(fecha_hora)
-                fecha_hora_str = dt.replace(minute=0, second=0, microsecond=0).isoformat(timespec="minutes")
-                fecha_str = dt.strftime("%Y-%m-%d")
-            except ValueError:
-                fecha_hora_str = hour_lookup.get(hour, {}).get("fecha_hora", "")
-                fecha_str = hour_lookup.get(hour, {}).get("fecha", "")
-        else:
-            fecha_hora_str = hour_lookup.get(hour, {}).get("fecha_hora", "")
-            fecha_str = hour_lookup.get(hour, {}).get("fecha", "")
+        meta = infer_hourly_meta(row, year=year, month=month, source_name=str(path))
+        key = (str(meta["fecha_operacional"]), int(meta["hora_operacional"]))
 
         energia_z2 = parse_float(
             get_first(
@@ -591,10 +903,11 @@ def load_hourly_dvc(
             "",
         )
 
-        out[hour] = {
-            "fecha": fecha_str,
-            "fecha_hora": fecha_hora_str,
-            "hora": hour,
+        if key in out:
+            raise ValueError(f"DVC horario duplicado para clave operacional {key}: {path}")
+
+        out[key] = {
+            **meta,
             "energia_z2_mwh": energia_z2,
             "energia_z3_mwh": energia_z3,
             "energia_total_mwh": energia_z2 + energia_z3,
@@ -612,42 +925,59 @@ def load_mai_legacy_1h(
     path: Optional[Path],
     *,
     zona: str,
+    year: int,
+    month: int,
     delimiter: str = ";",
     encoding: str = "utf-8",
-) -> Dict[int, Dict[str, Any]]:
+) -> Dict[HourKey, Dict[str, Any]]:
     if path is None or not path.exists():
         LOGGER.warning("No se encontró MA legacy 1h para %s. Se continuará con blancos.", zona)
         return {}
 
     rows = read_csv_normalized(path, delimiter=delimiter, encoding=encoding)
-    bucket: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
+    bucket: Dict[HourKey, List[Dict[str, Any]]] = defaultdict(list)
 
     for row in rows:
-        hour = parse_optional_int(get_first(row, ["hora_correlativo", "Hora", "hora"]))
-        if hour is None:
-            continue
+        try:
+            meta = infer_hourly_meta(row, year=year, month=month, source_name=str(path))
+        except Exception:
+            hour = parse_optional_int(get_first(row, ["hora_correlativo", "Hora", "hora"]))
+            if hour is None:
+                continue
+            dt = month_start(year, month) + timedelta(hours=hour - 1)
+            meta = {
+                "fecha_operacional": dt.date().isoformat(),
+                "hora_operacional": dt.hour + 1,
+                "hora_mes_operacional": hour,
+                "hora": hour,
+            }
+
+        key = (str(meta["fecha_operacional"]), int(meta["hora_operacional"]))
 
         mai = parse_float(get_first(row, ["mai_usd_mwh", "MAi", "mai"]))
         cmg_value = get_first(row, ["cmg_usd_mwh", "CMg", "cmg"], "")
         cmg = parse_float(cmg_value) if cmg_value not in ("", None) else ""
         banda = get_first(row, ["banda_ma", "banda"], "")
 
-        bucket[hour].append(
+        bucket[key].append(
             {
                 "mai": mai,
                 "cmg": cmg,
                 "banda": banda,
+                "meta": meta,
             }
         )
 
-    out: Dict[int, Dict[str, Any]] = {}
+    out: Dict[HourKey, Dict[str, Any]] = {}
 
-    for hour, values in bucket.items():
+    for key, values in bucket.items():
         mai_values = [float(item["mai"]) for item in values]
         cmg_values = [float(item["cmg"]) for item in values if item["cmg"] not in ("", None)]
         bandas = [str(item["banda"]) for item in values if str(item["banda"]).strip()]
+        meta = values[0]["meta"]
 
-        out[hour] = {
+        out[key] = {
+            **meta,
             "mai": sum(mai_values) / len(mai_values) if mai_values else "",
             "cmg": sum(cmg_values) / len(cmg_values) if cmg_values else "",
             "banda": bandas[0] if bandas else "",
@@ -661,37 +991,28 @@ def load_mai_15min(
     path: Path,
     *,
     zona: str,
+    year: int,
+    month: int,
     delimiter: str = ";",
     encoding: str = "utf-8",
-) -> Dict[int, Dict[int, Dict[str, Any]]]:
+) -> Dict[HourKey, Dict[int, Dict[str, Any]]]:
     rows = read_csv_normalized(path, delimiter=delimiter, encoding=encoding)
 
     if not rows:
         raise ValueError(f"MAi 15min sin filas: {path}")
 
-    out: Dict[int, Dict[int, Dict[str, Any]]] = defaultdict(dict)
+    out: Dict[HourKey, Dict[int, Dict[str, Any]]] = defaultdict(dict)
 
     for row in rows:
-        interval = canonical_interval(
-            timestamp=get_first(row, ["timestamp_intervalo", "timestamp", "datetime"]),
-            fecha=get_first(row, ["fecha"]),
-            fecha_medicion=get_first(row, ["Fecha_Medicion", "fecha_medicion"]),
-            hora=get_first(row, ["hora", "hora_correlativo", "Hora"]),
-            cuarto_hora=get_first(row, ["cuarto_hora", "Cuarto de Hora", "qh"]),
-        )
-
-        hour = int(interval["hora"])
+        interval = infer_15min_meta(row, year=year, month=month, source_name=str(path))
+        key = (str(interval["fecha_operacional"]), int(interval["hora_operacional"]))
         qh = int(interval["cuarto_hora"])
 
-        if qh in out[hour]:
-            raise ValueError(f"MAi 15min duplicado para {zona}, hora={hour}, qh={qh}: {path}")
+        if qh in out[key]:
+            raise ValueError(f"MAi 15min duplicado para {zona}, key={key}, qh={qh}: {path}")
 
-        out[hour][qh] = {
-            "fecha": interval["fecha"],
-            "fecha_hora": interval["fecha_hora"],
-            "hora": hour,
-            "cuarto_hora": qh,
-            "timestamp_intervalo": interval["timestamp_intervalo"],
+        out[key][qh] = {
+            **interval,
             "cmg": parse_float(get_first(row, ["cmg_usd_mwh", "CMg", "cmg"])),
             "banda": get_first(row, ["banda_ma", "banda"], ""),
             "mai": parse_float(get_first(row, ["mai_usd_mwh", "MAi", "mai"])),
@@ -703,18 +1024,20 @@ def load_mai_15min(
 
 def build_comparison_rows(
     *,
-    year: int,
-    month: int,
-    legacy_hourly: Dict[int, Dict[str, Any]],
-    new_hourly: Dict[int, Dict[str, Any]],
+    legacy_hourly: Dict[HourKey, Dict[str, Any]],
+    new_hourly: Dict[HourKey, Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
+    all_keys = sorted(set(legacy_hourly.keys()) | set(new_hourly.keys()), key=lambda item: (item[0], item[1]))
+    hora_mes_map = {key: idx for idx, key in enumerate(all_keys, start=1)}
 
-    for hour_item in hours_in_month(year, month):
-        hour = int(hour_item["hora"])
+    for key in all_keys:
+        fecha_operacional, hora_operacional = key
+        legacy = legacy_hourly.get(key, {})
+        new = new_hourly.get(key, {})
 
-        legacy = legacy_hourly.get(hour, {})
-        new = new_hourly.get(hour, {})
+        fecha_hora, ts_ambigua = timestamp_reference_hour(fecha_operacional, hora_operacional)
+        hora_mes = hora_mes_map[key]
 
         legacy_e_z2 = float(legacy.get("energia_z2_mwh", 0.0))
         legacy_e_z3 = float(legacy.get("energia_z3_mwh", 0.0))
@@ -734,9 +1057,16 @@ def build_comparison_rows(
 
         rows.append(
             {
-                "fecha": hour_item["fecha"],
-                "fecha_hora": hour_item["fecha_hora"],
-                "hora": hour,
+                "fecha": fecha_operacional,
+                "fecha_operacional": fecha_operacional,
+                "hora_operacional": hora_operacional,
+                "hora_mes_operacional": hora_mes,
+                "hora": hora_mes,
+                "fecha_hora": fecha_hora,
+                "timestamp_referencia_hora": fecha_hora,
+                "timestamp_referencia_ambigua": ts_ambigua,
+                "legacy_missing": "SI" if key not in legacy_hourly else "NO",
+                "nuevo_missing": "SI" if key not in new_hourly else "NO",
                 "legacy_energia_z2_mwh": f"{legacy_e_z2:.12f}",
                 "legacy_energia_z3_mwh": f"{legacy_e_z3:.12f}",
                 "legacy_energia_total_mwh": f"{(legacy_e_z2 + legacy_e_z3):.12f}",
@@ -770,18 +1100,8 @@ def build_comparison_rows(
 
 def build_zone_rows(comparison_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     totals = {
-        "Z2": {
-            "legacy_dvc": 0.0,
-            "new_dvc": 0.0,
-            "legacy_energy": 0.0,
-            "new_energy": 0.0,
-        },
-        "Z3": {
-            "legacy_dvc": 0.0,
-            "new_dvc": 0.0,
-            "legacy_energy": 0.0,
-            "new_energy": 0.0,
-        },
+        "Z2": {"legacy_dvc": 0.0, "new_dvc": 0.0, "legacy_energy": 0.0, "new_energy": 0.0},
+        "Z3": {"legacy_dvc": 0.0, "new_dvc": 0.0, "legacy_energy": 0.0, "new_energy": 0.0},
     }
 
     for row in comparison_rows:
@@ -823,16 +1143,13 @@ def build_zone_rows(comparison_rows: List[Dict[str, Any]]) -> List[Dict[str, Any
 
 def build_day_rows(comparison_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     acc: Dict[str, Dict[str, float]] = defaultdict(
-        lambda: {
-            "legacy_z2": 0.0,
-            "legacy_z3": 0.0,
-            "new_z2": 0.0,
-            "new_z3": 0.0,
-        }
+        lambda: {"legacy_z2": 0.0, "legacy_z3": 0.0, "new_z2": 0.0, "new_z3": 0.0}
     )
+    hours_by_day: Dict[str, Set[int]] = defaultdict(set)
 
     for row in comparison_rows:
-        date_key = str(row["fecha"])
+        date_key = str(row["fecha_operacional"])
+        hours_by_day[date_key].add(int(row["hora_operacional"]))
 
         acc[date_key]["legacy_z2"] += parse_float(row["legacy_dvc_z2_usd"])
         acc[date_key]["legacy_z3"] += parse_float(row["legacy_dvc_z3_usd"])
@@ -853,9 +1170,21 @@ def build_day_rows(comparison_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]
         delta_z3 = new_z3 - legacy_z3
         delta_total = new_total - legacy_total
 
+        hour_count = len(hours_by_day[date_key])
+        if hour_count == 23:
+            day_profile = "23h_day"
+        elif hour_count == 24:
+            day_profile = "24h_day"
+        elif hour_count == 25:
+            day_profile = "25h_day"
+        else:
+            day_profile = "non_standard_day"
+
         rows.append(
             {
                 "fecha": date_key,
+                "operational_hour_count": hour_count,
+                "day_profile": day_profile,
                 "legacy_dvc_z2_usd": f"{legacy_z2:.12f}",
                 "legacy_dvc_z3_usd": f"{legacy_z3:.12f}",
                 "legacy_dvc_total_usd": f"{legacy_total:.12f}",
@@ -895,8 +1224,11 @@ def build_ma_comparison_rows(comparison_rows: List[Dict[str, Any]]) -> List[Dict
             rows.append(
                 {
                     "fecha": row["fecha"],
-                    "fecha_hora": row["fecha_hora"],
+                    "fecha_operacional": row["fecha_operacional"],
+                    "hora_operacional": row["hora_operacional"],
+                    "hora_mes_operacional": row["hora_mes_operacional"],
                     "hora": row["hora"],
+                    "fecha_hora": row["fecha_hora"],
                     "zona": zone,
                     "mai_legacy_usd_mwh": legacy,
                     "mai_eq_nuevo_usd_mwh": new,
@@ -911,28 +1243,36 @@ def build_ma_comparison_rows(comparison_rows: List[Dict[str, Any]]) -> List[Dict
 def build_band_diagnostic_rows(
     *,
     comparison_rows: List[Dict[str, Any]],
-    mai_15min_z2: Dict[int, Dict[int, Dict[str, Any]]],
-    mai_15min_z3: Dict[int, Dict[int, Dict[str, Any]]],
-    legacy_mai_z2: Dict[int, Dict[str, Any]],
-    legacy_mai_z3: Dict[int, Dict[str, Any]],
+    mai_15min_z2: Dict[HourKey, Dict[int, Dict[str, Any]]],
+    mai_15min_z3: Dict[HourKey, Dict[int, Dict[str, Any]]],
+    legacy_mai_z2: Dict[HourKey, Dict[str, Any]],
+    legacy_mai_z3: Dict[HourKey, Dict[str, Any]],
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    comparison_by_hour = {int(row["hora"]): row for row in comparison_rows}
     rows: List[Dict[str, Any]] = []
     change_count = 0
     incomplete_quarters = 0
 
-    for zone in ["Z2", "Z3"]:
-        if zone == "Z2":
-            mai_15 = mai_15min_z2
-            legacy_mai = legacy_mai_z2
-        else:
-            mai_15 = mai_15min_z3
-            legacy_mai = legacy_mai_z3
+    for comp in comparison_rows:
+        key = (str(comp["fecha_operacional"]), int(comp["hora_operacional"]))
 
-        for hour in sorted(comparison_by_hour):
-            comp = comparison_by_hour[hour]
-            q_rows = mai_15.get(hour, {})
-            legacy = legacy_mai.get(hour, {})
+        for zone in ["Z2", "Z3"]:
+            if zone == "Z2":
+                mai_15 = mai_15min_z2
+                legacy_mai = legacy_mai_z2
+                mai_eq_new = comp["mai_eq_nuevo_z2_usd_mwh"]
+                dvc_legacy = comp["legacy_dvc_z2_usd"]
+                dvc_new = comp["nuevo_dvc_z2_usd"]
+                delta_dvc = comp["delta_dvc_z2_usd"]
+            else:
+                mai_15 = mai_15min_z3
+                legacy_mai = legacy_mai_z3
+                mai_eq_new = comp["mai_eq_nuevo_z3_usd_mwh"]
+                dvc_legacy = comp["legacy_dvc_z3_usd"]
+                dvc_new = comp["nuevo_dvc_z3_usd"]
+                delta_dvc = comp["delta_dvc_z3_usd"]
+
+            q_rows = mai_15.get(key, {})
+            legacy = legacy_mai.get(key, {})
 
             if len(q_rows) != 4:
                 incomplete_quarters += 1
@@ -947,11 +1287,7 @@ def build_band_diagnostic_rows(
                 band_values[qh] = item.get("banda", "")
                 mai_values[qh] = item.get("mai", "")
 
-            bands_present = [
-                str(value)
-                for value in band_values.values()
-                if str(value).strip()
-            ]
+            bands_present = [str(value) for value in band_values.values() if str(value).strip()]
             distinct_bands = sorted(set(bands_present))
             band_change = len(distinct_bands) > 1
 
@@ -970,21 +1306,13 @@ def build_band_diagnostic_rows(
             else:
                 cmg_promedio_legacy = cmg_avg_from_q
 
-            if zone == "Z2":
-                mai_eq_new = comp["mai_eq_nuevo_z2_usd_mwh"]
-                dvc_legacy = comp["legacy_dvc_z2_usd"]
-                dvc_new = comp["nuevo_dvc_z2_usd"]
-                delta_dvc = comp["delta_dvc_z2_usd"]
-            else:
-                mai_eq_new = comp["mai_eq_nuevo_z3_usd_mwh"]
-                dvc_legacy = comp["legacy_dvc_z3_usd"]
-                dvc_new = comp["nuevo_dvc_z3_usd"]
-                delta_dvc = comp["delta_dvc_z3_usd"]
-
             rows.append(
                 {
                     "fecha": comp["fecha"],
-                    "hora": hour,
+                    "fecha_operacional": comp["fecha_operacional"],
+                    "hora_operacional": comp["hora_operacional"],
+                    "hora_mes_operacional": comp["hora_mes_operacional"],
+                    "hora": comp["hora"],
                     "zona": zone,
                     "cmg_q1": fmt_float(cmg_values[1], 12),
                     "cmg_q2": fmt_float(cmg_values[2], 12),
@@ -1006,6 +1334,7 @@ def build_band_diagnostic_rows(
                     "delta_dvc": delta_dvc,
                     "bandas_distintas": "|".join(distinct_bands),
                     "cambio_banda_intrahora": "SI" if band_change else "NO",
+                    "cuartos_observados": len(q_rows),
                 }
             )
 
@@ -1027,6 +1356,7 @@ def build_summary(
     day_rows: List[Dict[str, Any]],
     band_metrics: Dict[str, Any],
     input_paths: Dict[str, Optional[Path]],
+    calendar_metrics: Dict[str, Any],
 ) -> Dict[str, Any]:
     legacy_total = sum(parse_float(row["legacy_dvc_total_usd"]) for row in comparison_rows)
     new_total = sum(parse_float(row["nuevo_dvc_total_usd"]) for row in comparison_rows)
@@ -1046,6 +1376,9 @@ def build_summary(
         if row["zero_energy_z2"] == "SI" or row["zero_energy_z3"] == "SI"
     )
 
+    legacy_missing_hours = sum(1 for row in comparison_rows if row["legacy_missing"] == "SI")
+    nuevo_missing_hours = sum(1 for row in comparison_rows if row["nuevo_missing"] == "SI")
+
     return {
         "created_at_utc": _utc_now_iso(),
         "yyyymm": yyyymm,
@@ -1055,6 +1388,10 @@ def build_summary(
             "baseline": BASELINE_METHOD,
             "actual": NEW_METHOD,
             "comparison_role": "validacion_formal_antes_despues",
+            "calendar_model": "operational_calendar",
+            "hourly_join_key": ["fecha_operacional", "hora_operacional"],
+            "does_not_assume_24h_days": True,
+            "does_not_assume_720h_months": True,
         },
         "inputs": {
             key: str(path) if path is not None else None
@@ -1069,12 +1406,15 @@ def build_summary(
             "percentil_95_diferencia_horaria_absoluta_usd": percentile(abs_hourly_deltas, 0.95),
             "numero_horas_con_diferencia_distinta_de_cero": nonzero_hours,
             "numero_horas_total": len(comparison_rows),
+            "numero_horas_legacy_faltantes": legacy_missing_hours,
+            "numero_horas_nuevo_faltantes": nuevo_missing_hours,
             "numero_horas_con_cambio_banda_intrahora": band_metrics["zona_horas_con_cambio_banda_intrahora"],
             "numero_horas_con_energia_equivalente_cero_z2": zero_energy_z2,
             "numero_horas_con_energia_equivalente_cero_z3": zero_energy_z3,
             "numero_horas_con_energia_equivalente_cero_en_alguna_zona": zero_energy_any,
             "zona_horas_con_cuartos_incompletos": band_metrics["zona_horas_con_cuartos_incompletos"],
         },
+        "operational_calendar": calendar_metrics,
         "by_zone": zone_rows,
         "by_day": day_rows,
     }
@@ -1085,6 +1425,7 @@ def build_validation_rows(
     paths: Dict[str, Optional[Path]],
     comparison_rows: List[Dict[str, Any]],
     band_metrics: Dict[str, Any],
+    calendar_metrics_rows: List[Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
     validations: List[Dict[str, Any]] = []
 
@@ -1101,9 +1442,29 @@ def build_validation_rows(
     validations.append(
         {
             "categoria": "comparacion",
-            "validacion": "filas_horarias",
+            "validacion": "filas_horarias_operacionales",
             "resultado": "OK" if comparison_rows else "ERROR",
             "detalle": f"filas={len(comparison_rows)}",
+        }
+    )
+
+    legacy_missing = sum(1 for row in comparison_rows if row["legacy_missing"] == "SI")
+    nuevo_missing = sum(1 for row in comparison_rows if row["nuevo_missing"] == "SI")
+
+    validations.append(
+        {
+            "categoria": "comparacion",
+            "validacion": "horas_faltantes_legacy",
+            "resultado": "INFO" if legacy_missing else "OK",
+            "detalle": str(legacy_missing),
+        }
+    )
+    validations.append(
+        {
+            "categoria": "comparacion",
+            "validacion": "horas_faltantes_nuevo",
+            "resultado": "OK" if nuevo_missing == 0 else "WARNING",
+            "detalle": str(nuevo_missing),
         }
     )
     validations.append(
@@ -1123,6 +1484,20 @@ def build_validation_rows(
         }
     )
 
+    for row in calendar_metrics_rows:
+        validations.append(
+            {
+                "categoria": "calendario_operacional",
+                "validacion": str(row["scope_name"]),
+                "resultado": str(row["validation_status"]),
+                "detalle": (
+                    f"horas={row['unique_operational_hours']}; "
+                    f"intervalos={row['unique_operational_15min_intervals']}; "
+                    f"distribucion={row['day_hour_distribution']}"
+                ),
+            }
+        )
+
     return validations
 
 
@@ -1131,12 +1506,6 @@ def style_header(cell) -> None:
     cell.fill = PatternFill("solid", fgColor="1F4E78")
     cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
     cell.border = Border(bottom=Side(style="thin", color="D9E2F3"))
-
-
-def style_title(cell) -> None:
-    cell.font = Font(bold=True, color="FFFFFF", size=12)
-    cell.fill = PatternFill("solid", fgColor="404040")
-    cell.alignment = Alignment(horizontal="left", vertical="center")
 
 
 def autofit(ws, max_width: int = 42) -> None:
@@ -1174,12 +1543,14 @@ def flatten_summary(summary: Dict[str, Any]) -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
 
     for key, value in summary["metrics"].items():
-        rows.append(
-            {
-                "campo": key,
-                "valor": value,
-            }
-        )
+        rows.append({"campo": key, "valor": value})
+
+    calendar = summary.get("operational_calendar", {})
+    if isinstance(calendar, Mapping):
+        for key, value in calendar.items():
+            if key == "metrics":
+                continue
+            rows.append({"campo": f"calendar_{key}", "valor": json.dumps(value, ensure_ascii=False)})
 
     return rows
 
@@ -1193,6 +1564,7 @@ def write_excel(
     day_rows: List[Dict[str, Any]],
     ma_rows: List[Dict[str, Any]],
     diagnostic_rows: List[Dict[str, Any]],
+    calendar_rows: List[Dict[str, Any]],
     validation_rows: List[Dict[str, Any]],
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -1208,6 +1580,7 @@ def write_excel(
     write_table(wb.create_sheet("Diferencias_Dia"), DAY_FIELDS, day_rows)
     write_table(wb.create_sheet("MA_Comparacion"), MA_COMPARISON_FIELDS, ma_rows)
     write_table(wb.create_sheet("Diagnostico_Bandas"), BAND_DIAGNOSTIC_FIELDS, diagnostic_rows)
+    write_table(wb.create_sheet("Calendario"), CALENDAR_DIAGNOSTIC_FIELDS, calendar_rows)
     write_table(wb.create_sheet("Validaciones"), VALIDATION_FIELDS, validation_rows)
 
     wb.save(path)
@@ -1288,7 +1661,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "Compara metodología legacy horaria v0.1.0 contra metodología "
-            "quinceminutal v0.2.0 para MA/DVC."
+            "quinceminutal v0.3.0 para MA/DVC usando calendario operacional."
         )
     )
 
@@ -1306,7 +1679,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--actual",
         type=str,
         default=".",
-        help="Raíz de la corrida actual v0.2.0. Default: .",
+        help="Raíz de la corrida actual v0.3.0. Default: .",
     )
     parser.add_argument(
         "--delimiter",
@@ -1356,9 +1729,13 @@ def main() -> None:
     if not actual_root.exists():
         raise FileNotFoundError(f"No existe carpeta actual: {actual_root}")
 
+    calendar_config_path, calendar_config = load_calendar_config(actual_root)
+    expected_profile = expected_profile_for_period(calendar_config, yyyymm) if calendar_config else None
+
     LOGGER.info("Periodo: %s", yyyymm)
     LOGGER.info("Baseline root: %s", baseline_root)
     LOGGER.info("Actual root: %s", actual_root)
+    LOGGER.info("Calendario operacional: %s", calendar_config_path)
 
     paths = discover_inputs(
         yyyymm=yyyymm,
@@ -1387,12 +1764,16 @@ def main() -> None:
     legacy_mai_z2 = load_mai_legacy_1h(
         paths.get("baseline_mai_1h_z2"),
         zona="Z2",
+        year=year,
+        month=month,
         delimiter=args.delimiter,
         encoding=args.encoding,
     )
     legacy_mai_z3 = load_mai_legacy_1h(
         paths.get("baseline_mai_1h_z3"),
         zona="Z3",
+        year=year,
+        month=month,
         delimiter=args.delimiter,
         encoding=args.encoding,
     )
@@ -1400,19 +1781,21 @@ def main() -> None:
     mai_15min_z2 = load_mai_15min(
         paths["actual_mai_15min_z2"],
         zona="Z2",
+        year=year,
+        month=month,
         delimiter=args.delimiter,
         encoding=args.encoding,
     )
     mai_15min_z3 = load_mai_15min(
         paths["actual_mai_15min_z3"],
         zona="Z3",
+        year=year,
+        month=month,
         delimiter=args.delimiter,
         encoding=args.encoding,
     )
 
     comparison_rows = build_comparison_rows(
-        year=year,
-        month=month,
         legacy_hourly=legacy_hourly,
         new_hourly=new_hourly,
     )
@@ -1429,6 +1812,55 @@ def main() -> None:
         legacy_mai_z3=legacy_mai_z3,
     )
 
+    actual_15min_keys_z2 = {
+        (date_key, hour_key, qh)
+        for (date_key, hour_key), qdict in mai_15min_z2.items()
+        for qh in qdict
+    }
+    actual_15min_keys_z3 = {
+        (date_key, hour_key, qh)
+        for (date_key, hour_key), qdict in mai_15min_z3.items()
+        for qh in qdict
+    }
+
+    calendar_metrics = {
+        "calendar_config": str(calendar_config_path) if calendar_config_path else None,
+        "expected_month_profile": expected_profile,
+        "baseline_dvc_horario": calendar_metrics_from_hour_keys(
+            legacy_hourly.keys(),
+            scope_name="baseline_dvc_horario",
+            expected_profile=expected_profile,
+        ),
+        "actual_dvc_horario": calendar_metrics_from_hour_keys(
+            new_hourly.keys(),
+            scope_name="actual_dvc_horario",
+            expected_profile=expected_profile,
+        ),
+        "comparison_union": calendar_metrics_from_hour_keys(
+            {(row["fecha_operacional"], int(row["hora_operacional"])) for row in comparison_rows},
+            scope_name="comparison_union",
+            expected_profile=expected_profile,
+        ),
+        "actual_mai_15min_z2": calendar_metrics_from_15min_keys(
+            actual_15min_keys_z2,
+            scope_name="actual_mai_15min_z2",
+            expected_profile=expected_profile,
+        ),
+        "actual_mai_15min_z3": calendar_metrics_from_15min_keys(
+            actual_15min_keys_z3,
+            scope_name="actual_mai_15min_z3",
+            expected_profile=expected_profile,
+        ),
+    }
+
+    calendar_rows = [
+        calendar_validation_row(calendar_metrics["baseline_dvc_horario"]),
+        calendar_validation_row(calendar_metrics["actual_dvc_horario"]),
+        calendar_validation_row(calendar_metrics["comparison_union"]),
+        calendar_validation_row(calendar_metrics["actual_mai_15min_z2"]),
+        calendar_validation_row(calendar_metrics["actual_mai_15min_z3"]),
+    ]
+
     summary = build_summary(
         yyyymm=yyyymm,
         baseline_root=baseline_root,
@@ -1438,12 +1870,14 @@ def main() -> None:
         day_rows=day_rows,
         band_metrics=band_metrics,
         input_paths=paths,
+        calendar_metrics=calendar_metrics,
     )
 
     validation_rows = build_validation_rows(
         paths=paths,
         comparison_rows=comparison_rows,
         band_metrics=band_metrics,
+        calendar_metrics_rows=calendar_rows,
     )
 
     out_dir = (actual_root / "reports" / "validation" / yyyymm).resolve()
@@ -1453,9 +1887,11 @@ def main() -> None:
     out_csv = out_dir / f"comparacion_metodologias__{yyyymm}.csv"
     out_summary = out_dir / f"comparacion_metodologias__{yyyymm}__resumen.json"
     out_diagnostic = out_dir / f"diagnostico_bandas_intrahora__{yyyymm}.csv"
+    out_calendar = out_dir / f"diagnostico_calendario_operacional__{yyyymm}.csv"
 
     write_csv(out_csv, COMPARISON_FIELDS, comparison_rows, delimiter=args.delimiter)
     write_csv(out_diagnostic, BAND_DIAGNOSTIC_FIELDS, diagnostic_rows, delimiter=args.delimiter)
+    write_csv(out_calendar, CALENDAR_DIAGNOSTIC_FIELDS, calendar_rows, delimiter=args.delimiter)
 
     out_summary.write_text(
         json.dumps(summary, ensure_ascii=False, indent=2),
@@ -1470,6 +1906,7 @@ def main() -> None:
         day_rows=day_rows,
         ma_rows=ma_rows,
         diagnostic_rows=diagnostic_rows,
+        calendar_rows=calendar_rows,
         validation_rows=validation_rows,
     )
 
@@ -1478,6 +1915,8 @@ def main() -> None:
     LOGGER.info("CSV comparación: %s", out_csv)
     LOGGER.info("Resumen JSON: %s", out_summary)
     LOGGER.info("Diagnóstico bandas: %s", out_diagnostic)
+    LOGGER.info("Diagnóstico calendario: %s", out_calendar)
+    LOGGER.info("Horas comparación: %s", len(comparison_rows))
     LOGGER.info("DVC legacy total [US$]: %.6f", summary["metrics"]["DVC_legacy_total_usd"])
     LOGGER.info("DVC nuevo total [US$]: %.6f", summary["metrics"]["DVC_nuevo_total_usd"])
     LOGGER.info("Diferencia absoluta [US$]: %.6f", summary["metrics"]["diferencia_absoluta_usd"])
