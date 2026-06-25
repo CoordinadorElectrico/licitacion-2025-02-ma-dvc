@@ -1,94 +1,193 @@
 {
-    "methodology": {
-      "methodology_id": "ma_dvc_15min_valoriza_luego_agrega",
-      "version_target": "v0.2.0",
-      "status": "target",
-      "description": "Metodología objetivo para calcular MA y DVC con granularidad quinceminutal, valorizando primero cada intervalo de 15 minutos y consolidando posteriormente a nivel horario y mensual.",
-      "source_granularity": "15min",
-      "report_granularity": "1h",
-      "monthly_granularity": "month",
-      "hourly_consolidation_rule": "posterior_a_valorizacion",
-      "productive_methodology": "15min",
-      "legacy_methodology": "1h_promedio_cmg"
+  "methodology": {
+    "methodology_id": "ma_dvc_15min_valoriza_luego_agrega",
+    "methodology_extension_id": "calendario_operacional_v0_3_0",
+    "version_target": "v0.3.0",
+    "status": "productive",
+    "description": "Metodología productiva para calcular MA y DVC con granularidad quinceminutal, valorizando primero cada intervalo de 15 minutos y consolidando posteriormente a nivel horario operacional y mensual. La versión v0.3.0 incorpora soporte explícito de calendario operacional para meses con cambio de hora.",
+    "source_granularity": "15min",
+    "calculation_granularity": "15min",
+    "report_granularity": "1h_operational",
+    "monthly_granularity": "month",
+    "hourly_consolidation_rule": "posterior_a_valorizacion_por_hora_operacional",
+    "productive_methodology": "15min_operational_calendar",
+    "legacy_methodology": "1h_promedio_cmg",
+    "primary_interval_key": "intervalo_operacional",
+    "timestamp_policy": "timestamp_intervalo_es_auxiliar_no_clave_primaria"
+  },
+  "operational_calendar": {
+    "enabled": true,
+    "config_path": "config/calendario_operacional.json",
+    "calendar_model": "operational_calendar",
+    "timezone_reference": "America/Santiago",
+    "timezone_reference_role": "referencia_documental_no_clave_de_calculo",
+    "primary_key": [
+      "fecha_operacional",
+      "hora_operacional",
+      "cuarto_hora"
+    ],
+    "primary_key_name": "intervalo_operacional",
+    "primary_key_format": "{yyyymmdd}_{hora_operacional_02d}_{cuarto_hora}",
+    "timestamp_intervalo_role": "auxiliary_only",
+    "join_rule": "Los cruces entre MAi 15min y energía equivalente 15min deben realizarse por zona e intervalo_operacional.",
+    "hourly_grouping_rule": "La consolidación horaria debe realizarse por fecha_operacional, hora_operacional y hora_mes_operacional.",
+    "month_hour_count_rule": "La cantidad de horas del mes debe ser observada desde los datos operacionales y no asumida como 24 horas por día.",
+    "supports": {
+      "standard_24h_days": true,
+      "extra_25h_days": true,
+      "missing_23h_days": true,
+      "months_with_719_720_721_744_or_other_observed_hour_counts": true
     },
-    "ma": {
-      "calculation_granularity": "15min",
-      "source_variable": "CMg_15min",
-      "calculation_rule": "aplicar_funcion_ma_por_intervalo",
-      "hourly_output_rule": "variable_derivada_o_consolidada",
-      "do_not_use_as_productive_source": [
-        "CMg_1h_promedio_simple",
-        "MA_1h_calculado_desde_CMg_1h_promedio"
-      ],
-      "expected_outputs": {
-        "mai_15min_z2": "data/processed/{yyyymm}/ma/mai_15min/mai_15min__z2__{yyyymm}.csv",
-        "mai_15min_z3": "data/processed/{yyyymm}/ma/mai_15min/mai_15min__z3__{yyyymm}.csv",
-        "summary": "data/processed/{yyyymm}/ma/mai_15min/mai_15min__{yyyymm}__resumen.json",
-        "manifest": "data/processed/{yyyymm}/ma/mai_15min/mai_15min__{yyyymm}__manifest.json"
-      }
-    },
-    "dvc": {
-      "calculation_granularity": "15min",
-      "energy_granularity": "15min",
-      "valuation_rule": "DVC_15min = MA_15min * energia_equivalente_15min",
-      "hourly_consolidation_rule": "DVC_1h = suma_de_los_4_intervalos_15min_valorizados",
-      "monthly_consolidation_rule": "DVC_mes = suma_DVC_1h",
-      "hourly_equivalent_ma_rule": "MAeq_1h = DVC_1h / energia_equivalente_1h",
-      "zero_energy_rule": {
-        "if_hourly_equivalent_energy_is_zero": "MAeq_1h_null",
-        "report_value": null,
-        "record_count_in_summary": true
-      },
-      "expected_outputs": {
-        "dvc_15min": "reports/dvc/{yyyymm}/dvc_15min__{yyyymm}.csv",
-        "dvc_hourly": "reports/dvc/{yyyymm}/dvc_horario__{yyyymm}.csv",
-        "dvc_summary": "reports/dvc/{yyyymm}/dvc_resumen__{yyyymm}.json",
-        "dvc_workbook": "reports/dvc/{yyyymm}/DVC_Licitacion2025_02__{yyyymm}.xlsx",
-        "manifest": "reports/dvc/{yyyymm}/DVC_Licitacion2025_02__{yyyymm}__manifest.json"
-      }
-    },
-    "legacy": {
-      "enabled": true,
-      "purpose": "comparacion_metodologica_y_trazabilidad",
-      "methodology_id": "ma_dvc_1h_promedio_cmg",
-      "description": "Metodología inicial basada en agregación horaria previa del CMg quinceminutal. Se conserva para comparar contra la metodología quinceminutal.",
-      "baseline_tag": "v0.1.0",
-      "baseline_dir": "_comparaciones/baseline_v0.1.0",
-      "generate_legacy_outputs": false,
-      "legacy_outputs_are_productive": false
-    },
-    "comparison": {
-      "enabled": true,
-      "baseline_dir": "_comparaciones/baseline_v0.1.0",
-      "actual_root_dir": ".",
-      "output_dir_template": "reports/validation/{yyyymm}",
-      "workbook_filename_template": "comparacion_metodologias__{yyyymm}.xlsx",
-      "csv_filename_template": "comparacion_metodologias__{yyyymm}.csv",
-      "summary_filename_template": "comparacion_metodologias__{yyyymm}__resumen.json",
-      "manifest_filename_template": "comparacion_metodologias__{yyyymm}__manifest.json",
-      "bands_diagnostic_filename_template": "diagnostico_bandas_intrahora__{yyyymm}.csv",
-      "tolerances": {
-        "hourly_delta_material_abs_usd": 100.0,
-        "monthly_delta_material_abs_usd": 1000.0,
-        "monthly_delta_material_pct": 0.0001,
-        "energy_zero_tolerance_mwh": 0.000000001,
-        "numeric_rounding_decimals": 6
-      },
-      "metrics": {
-        "compare_monthly_total": true,
-        "compare_by_zone": true,
-        "compare_by_day": true,
-        "compare_by_hour": true,
-        "identify_top_hourly_deltas": true,
-        "identify_intrahour_band_changes": true,
-        "identify_zero_equivalent_energy_hours": true
-      }
-    },
-    "manifest": {
-      "include_methodology_id": true,
-      "include_source_granularity": true,
-      "include_report_granularity": true,
-      "include_legacy_reference": true,
-      "include_git_reference_when_available": true
+    "critical_rules": {
+      "do_not_join_by_timestamp_on_dst_months": true,
+      "do_not_collapse_hour_25_into_next_day_hour_1": true,
+      "do_not_create_synthetic_missing_hours": true,
+      "reject_duplicate_operational_intervals": true
     }
+  },
+  "ma": {
+    "calculation_granularity": "15min",
+    "calendar_granularity": "operational_15min",
+    "source_variable": "CMg_15min",
+    "calculation_rule": "aplicar_funcion_ma_por_intervalo_operacional",
+    "primary_interval_key": "intervalo_operacional",
+    "hourly_output_rule": "variable_derivada_o_consolidada_posterior",
+    "do_not_use_as_productive_source": [
+      "CMg_1h_promedio_simple",
+      "MA_1h_calculado_desde_CMg_1h_promedio",
+      "timestamp_intervalo_como_clave_primaria_en_meses_con_cambio_hora"
+    ],
+    "expected_outputs": {
+      "mai_15min_z2": "data/processed/{yyyymm}/ma/mai_15min/mai_15min__z2__{yyyymm}.csv",
+      "mai_15min_z3": "data/processed/{yyyymm}/ma/mai_15min/mai_15min__z3__{yyyymm}.csv",
+      "summary": "data/processed/{yyyymm}/ma/mai_15min/mai_15min__{yyyymm}__resumen.json",
+      "manifest": "data/processed/{yyyymm}/ma/mai_15min/mai_15min__{yyyymm}__manifest.json"
+    },
+    "recommended_output_fields": [
+      "fecha_operacional",
+      "hora_operacional",
+      "cuarto_hora",
+      "intervalo_operacional",
+      "hora_mes_operacional",
+      "cmg_usd_mwh",
+      "mai_usd_mwh",
+      "banda_ma"
+    ]
+  },
+  "dvc": {
+    "calculation_granularity": "15min",
+    "calendar_granularity": "operational_15min",
+    "energy_granularity": "15min",
+    "primary_interval_key": "intervalo_operacional",
+    "valuation_rule": "DVC_15min = MAi_15min * energia_equivalente_15min",
+    "valuation_join_rule": "MAi_15min y energia_equivalente_15min deben cruzarse por zona e intervalo_operacional.",
+    "hourly_consolidation_rule": "DVC_hora_operacional = suma_de_intervalos_15min_valorizados_de_la_hora_operacional_observada",
+    "monthly_consolidation_rule": "DVC_mes = suma_DVC_hora_operacional",
+    "hourly_equivalent_ma_rule": "MAeq_hora_operacional = DVC_hora_operacional / energia_equivalente_hora_operacional",
+    "zero_energy_rule": {
+      "if_hourly_equivalent_energy_is_zero": "MAeq_hora_operacional_null",
+      "report_value": null,
+      "record_count_in_summary": true
+    },
+    "hour_count_rule": {
+      "source": "data_driven_operational_calendar",
+      "standard_months": "cantidad_de_horas_según_días_del_mes_por_24",
+      "dst_fall_back_months": "pueden_tener_una_hora_operacional_adicional",
+      "dst_spring_forward_months": "pueden_tener_una_hora_operacional_menos",
+      "do_not_force_24_hours_per_day": true
+    },
+    "expected_outputs": {
+      "dvc_15min": "reports/dvc/{yyyymm}/dvc_15min__{yyyymm}.csv",
+      "dvc_hourly": "reports/dvc/{yyyymm}/dvc_horario__{yyyymm}.csv",
+      "dvc_summary": "reports/dvc/{yyyymm}/dvc_resumen__{yyyymm}.json",
+      "dvc_workbook": "reports/dvc/{yyyymm}/DVC_Licitacion2025_02__{yyyymm}.xlsx",
+      "manifest": "reports/dvc/{yyyymm}/DVC_Licitacion2025_02__{yyyymm}__manifest.json"
+    },
+    "recommended_output_fields": {
+      "dvc_15min": [
+        "fecha_operacional",
+        "hora_operacional",
+        "cuarto_hora",
+        "intervalo_operacional",
+        "hora_mes_operacional",
+        "zona",
+        "barra_pto_compra",
+        "energia_equivalente_mwh",
+        "mai_usd_mwh",
+        "dvc_usd"
+      ],
+      "dvc_hourly": [
+        "fecha_operacional",
+        "hora_operacional",
+        "hora_mes_operacional",
+        "energia_eq_z2_mwh",
+        "energia_eq_z3_mwh",
+        "dvc_z2_usd",
+        "dvc_z3_usd",
+        "dvc_total_usd",
+        "mai_eq_z2_usd_mwh",
+        "mai_eq_z3_usd_mwh"
+      ]
+    }
+  },
+  "legacy": {
+    "enabled": true,
+    "purpose": "comparacion_metodologica_y_trazabilidad",
+    "methodology_id": "ma_dvc_1h_promedio_cmg",
+    "description": "Metodología inicial basada en agregación horaria previa del CMg quinceminutal. Se conserva para comparación, diagnóstico y trazabilidad histórica.",
+    "baseline_tag": "v0.1.0",
+    "baseline_dir": "_comparaciones/baseline_v0.1.0",
+    "generate_legacy_outputs": false,
+    "legacy_outputs_are_productive": false,
+    "legacy_calendar_policy": "Puede no soportar calendario operacional en meses con cambio de hora; no debe usarse como fuente productiva."
+  },
+  "comparison": {
+    "enabled": true,
+    "baseline_dir": "_comparaciones/baseline_v0.1.0",
+    "actual_root_dir": ".",
+    "output_dir_template": "reports/validation/{yyyymm}",
+    "workbook_filename_template": "comparacion_metodologias__{yyyymm}.xlsx",
+    "csv_filename_template": "comparacion_metodologias__{yyyymm}.csv",
+    "summary_filename_template": "comparacion_metodologias__{yyyymm}__resumen.json",
+    "manifest_filename_template": "comparacion_metodologias__{yyyymm}__manifest.json",
+    "bands_diagnostic_filename_template": "diagnostico_bandas_intrahora__{yyyymm}.csv",
+    "calendar_policy": {
+      "use_operational_calendar": true,
+      "compare_by_operational_hour": true,
+      "do_not_assume_24_hours_per_day": true,
+      "diagnose_23h_and_25h_days": true
+    },
+    "tolerances": {
+      "hourly_delta_material_abs_usd": 100.0,
+      "monthly_delta_material_abs_usd": 1000.0,
+      "monthly_delta_material_pct": 0.0001,
+      "energy_zero_tolerance_mwh": 0.000000001,
+      "numeric_rounding_decimals": 6
+    },
+    "metrics": {
+      "compare_monthly_total": true,
+      "compare_by_zone": true,
+      "compare_by_day": true,
+      "compare_by_operational_hour": true,
+      "identify_top_hourly_deltas": true,
+      "identify_intrahour_band_changes": true,
+      "identify_zero_equivalent_energy_hours": true,
+      "identify_operational_calendar_anomalies": true
+    }
+  },
+  "manifest": {
+    "include_methodology_id": true,
+    "include_methodology_extension_id": true,
+    "include_source_granularity": true,
+    "include_calculation_granularity": true,
+    "include_report_granularity": true,
+    "include_operational_calendar": true,
+    "include_primary_interval_key": true,
+    "include_operational_hour_count": true,
+    "include_15min_interval_count": true,
+    "include_day_hour_distribution": true,
+    "include_dst_event_if_applicable": true,
+    "include_legacy_reference": true,
+    "include_git_reference_when_available": true
   }
+}

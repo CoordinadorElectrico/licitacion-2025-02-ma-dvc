@@ -1,20 +1,36 @@
-# Nota metodológica — Granularidad quinceminutal para MA y DVC
+# Nota metodológica — Granularidad quinceminutal, calendario operacional y DVC
 
 ## 1. Propósito
 
-Este documento formaliza la decisión metodológica de migrar el núcleo de cálculo del **Mecanismo Especial de Ajuste de Precios (MA)** y de la **Diferencia de Valorización del Contrato (DVC)** desde una lógica horaria basada en promedios hacia una lógica de valorización **quinceminutal**, con consolidación posterior a nivel horario y mensual.
+Este documento formaliza la decisión metodológica de migrar el núcleo de cálculo del Mecanismo Especial de Ajuste de Precios, MA, y de la Diferencia de Valorización del Contrato, DVC, desde una lógica horaria basada en promedios hacia una lógica de valorización quinceminutal, con consolidación posterior a nivel horario operacional y mensual.
 
-La decisión se adopta para corregir una brecha matemática y económica identificada en la implementación inicial del proyecto, correspondiente a la línea base `v0.1.0`.
+La decisión corrige una brecha matemática y económica identificada en la implementación inicial `v0.1.0`, y se complementa en `v0.3.0` con el uso explícito de calendario operacional para soportar meses con cambio de hora.
 
 ---
 
-## 2. Contexto
+## 2. Versiones metodológicas
 
-La implementación inicial del proyecto utiliza como insumo los costos marginales quinceminutales provenientes del balance y los agrega de cuatro en cuatro para construir un costo marginal horario.
+```text
+v0.1.0: metodología horaria legacy.
+v0.2.0: valorización 15min y consolidación posterior.
+v0.3.0: valorización 15min con calendario operacional.
+````
+
+La versión productiva vigente es:
+
+```text
+v0.3.0
+```
+
+---
+
+## 3. Contexto
+
+La implementación inicial usa como insumo los costos marginales quinceminutales y los agrega de cuatro en cuatro para construir un costo marginal horario.
 
 Sobre ese costo marginal horario se calcula posteriormente el MA horario y, con ese MA horario, la DVC horaria.
 
-La secuencia conceptual de la metodología inicial es:
+Secuencia conceptual de la metodología inicial:
 
 ```text
 CMg 15min
@@ -24,13 +40,13 @@ CMg 15min
 → DVC mensual
 ```
 
-Esta formulación permitió avanzar en la automatización del proceso y mantener una estructura cercana a la formulación horaria de las Bases. Sin embargo, cuando la información fuente disponible se encuentra a nivel quinceminutal, esta reducción temprana de granularidad puede alterar el resultado económico.
+Esta formulación permitió avanzar en la automatización del proceso y mantener una estructura cercana a una lectura horaria. Sin embargo, cuando la información fuente disponible está a nivel quinceminutal, la reducción temprana de granularidad puede alterar el resultado económico.
 
 ---
 
-## 3. Problema identificado
+## 4. Problema identificado
 
-El problema principal consiste en que la metodología inicial **promedia primero y valoriza después**.
+El problema principal consiste en que la metodología inicial promedia primero y valoriza después.
 
 Para una hora `h`, la metodología legacy puede representarse como:
 
@@ -53,7 +69,7 @@ Eeq    = energía equivalente contractual
 DVC    = diferencia de valorización del contrato
 ```
 
-La metodología económicamente consistente con insumos quinceminutales debe seguir la secuencia inversa:
+La metodología económicamente consistente con insumos quinceminutales sigue la secuencia inversa:
 
 ```text
 MA_h,q = f(CMg_h,q)
@@ -63,13 +79,17 @@ DVC_h,q = MA_h,q × Eeq_h,q
 DVC_h = suma(DVC_h,q)
 ```
 
-Es decir, se debe valorizar cada intervalo quinceminutal y agregar después.
+Es decir:
+
+```text
+valorizar primero y agregar después
+```
 
 ---
 
-## 4. Fuente matemática de la brecha
+## 5. Fuente matemática de la brecha
 
-La brecha se explica porque el MA no es una función lineal del CMg.
+La brecha existe porque el MA no es una función lineal del CMg.
 
 En general, no se cumple:
 
@@ -87,7 +107,7 @@ suma(f(CMg_h,q) × Eeq_h,q)
 
 La diferencia se vuelve especialmente relevante cuando, dentro de una misma hora, los cuatro intervalos quinceminutales caen en tramos distintos del mecanismo.
 
-Por ejemplo, en una misma hora puede ocurrir que:
+Ejemplo:
 
 ```text
 q1: CMg dentro de zona sin ajuste
@@ -96,19 +116,17 @@ q3: CMg activa límite superior
 q4: CMg vuelve a zona sin ajuste
 ```
 
-Un promedio horario puede ocultar esas activaciones parciales, suavizar cruces de umbral o incluso anular ajustes que sí existen a nivel intervalar.
+Un promedio horario puede ocultar activaciones parciales, suavizar cruces de umbral o anular ajustes que sí existen a nivel intervalar.
 
 ---
 
-## 5. Problema adicional de ponderación económica
+## 6. Problema adicional de ponderación económica
 
 La implementación inicial utiliza un promedio simple de los cuatro CMg quinceminutales de la hora.
 
-Eso introduce una segunda fuente de desviación. Aun si el MA fuera lineal, multiplicar un promedio simple de precio por una suma horaria de energía solo sería equivalente si la energía estuviera distribuida uniformemente en los cuatro intervalos de la hora.
+Eso introduce una segunda fuente de desviación. Aun si el MA fuera lineal, multiplicar un promedio simple de precio por una suma horaria de energía solo sería equivalente si la energía estuviera distribuida uniformemente en los cuatro intervalos.
 
-En términos económicos, la exposición correcta depende de la coincidencia temporal entre precio, ajuste y energía.
-
-La expresión consistente es:
+La exposición económica correcta depende de la coincidencia temporal entre precio, ajuste y energía:
 
 ```text
 suma(precio_q × energía_q)
@@ -120,17 +138,15 @@ no necesariamente:
 promedio_simple(precio_q) × suma(energía_q)
 ```
 
-Un promedio ponderado por energía reduciría parte de esta desviación, pero no corrige la fuente principal del problema: la no linealidad del MA.
+Un promedio ponderado por energía reduciría parte de esta desviación, pero no corrige la fuente principal: la no linealidad del MA.
 
-Por esta razón, el promedio ponderado no debe ser tratado como solución definitiva. Puede utilizarse como sensibilidad o aproximación intermedia, pero no como metodología productiva final.
+Por esta razón, el promedio ponderado no debe tratarse como solución definitiva. Puede usarse como sensibilidad, pero no como metodología productiva.
 
 ---
 
-## 6. Formulación metodológica corregida
+## 7. Formulación metodológica corregida
 
-La metodología corregida conserva la granularidad fuente hasta completar la valorización económica.
-
-Para cada intervalo quinceminutal `q` dentro de una hora `h`:
+Para cada intervalo quinceminutal `q` dentro de una hora operacional `h`:
 
 ```text
 MA_h,q = f(CMg_h,q)
@@ -154,7 +170,7 @@ La consolidación horaria se realiza después:
 DVC_h = suma_q(DVC_h,q)
 ```
 
-Y la consolidación mensual corresponde a:
+La consolidación mensual corresponde a:
 
 ```text
 DVC_mes = suma_h(DVC_h)
@@ -162,9 +178,103 @@ DVC_mes = suma_h(DVC_h)
 
 ---
 
-## 7. Definición de MA quinceminutal
+## 8. Calendario operacional
 
-El **MA quinceminutal** es el valor del mecanismo aplicado directamente al CMg del intervalo de 15 minutos.
+La metodología `v0.3.0` agrega un elemento esencial: el calendario operacional.
+
+La clave de intervalo no es el timestamp calendario. La clave es:
+
+```text
+intervalo_operacional = fecha_operacional + hora_operacional + cuarto_hora
+```
+
+Representación:
+
+```text
+{yyyymmdd}_{hora_operacional_02d}_{cuarto_hora}
+```
+
+Ejemplo:
+
+```text
+20260404_25_1
+```
+
+Esta clave permite representar intervalos que no tienen una correspondencia civil simple o que podrían colapsar si se usa solo timestamp.
+
+---
+
+## 9. Tratamiento de timestamp
+
+`timestamp_intervalo` y `timestamp_referencia` son campos auxiliares.
+
+No deben usarse para:
+
+```text
+cruzar MAi con energía
+deduplicar intervalos
+consolidar DVC horario
+comparar metodologías
+```
+
+La política correcta es:
+
+```text
+Cruce 15min: zona + intervalo_operacional
+Consolidación horaria: fecha_operacional + hora_operacional
+Consolidación mensual: suma de horas operacionales observadas
+```
+
+---
+
+## 10. Hora 25
+
+En días con una hora operacional adicional, como abril 2026, puede existir:
+
+```text
+fecha_operacional = 2026-04-04
+hora_operacional = 25
+```
+
+Esta hora pertenece al día operacional `2026-04-04`.
+
+No debe confundirse con:
+
+```text
+fecha_operacional = 2026-04-05
+hora_operacional = 1
+```
+
+Ejemplo de intervalos distintos:
+
+```text
+20260404_25_1
+20260405_01_1
+```
+
+Si se usa un timestamp calendario como clave, existe riesgo de colapsar o duplicar incorrectamente intervalos. Por eso el cálculo productivo debe usar `intervalo_operacional`.
+
+---
+
+## 11. Hora faltante
+
+En días con una hora operacional faltante, como septiembre 2026, el día puede tener solo 23 horas operacionales.
+
+Según la regla configurada para 2026:
+
+```text
+2026-09-06 no contiene hora_operacional 1
+```
+
+El sistema no debe generar una hora sintética para completar 24 horas.
+
+La ausencia de una hora operacional debe tratarse como parte del calendario, no como dato faltante a imputar.
+
+---
+
+## 12. Definición de MA quinceminutal
+
+El MA quinceminutal es el valor del mecanismo aplicado directamente al CMg del intervalo de 15 minutos.
 
 Conceptualmente:
 
@@ -172,14 +282,13 @@ Conceptualmente:
 MA_15min = f(CMg_15min)
 ```
 
-El cálculo debe usar las mismas bandas, límites, precios de referencia y reglas contractuales aplicables al mecanismo. La diferencia no está en la función del MA, sino en la granularidad sobre la cual se aplica.
-
-La salida técnica esperada debe permitir identificar, al menos:
+La salida técnica debe permitir identificar:
 
 ```text
-fecha
-hora
+fecha_operacional
+hora_operacional
 cuarto_hora
+intervalo_operacional
 zona
 barra_oferta
 CMg_15min
@@ -191,9 +300,9 @@ MA_15min
 
 ---
 
-## 8. Definición de energía equivalente quinceminutal
+## 13. Definición de energía equivalente quinceminutal
 
-La **energía equivalente quinceminutal** corresponde a la energía contractual del intervalo, transformada de acuerdo con los factores aplicables del proceso:
+La energía equivalente quinceminutal corresponde a la energía contractual del intervalo, transformada con los factores aplicables:
 
 ```text
 retiro 15min
@@ -219,39 +328,52 @@ factor de pérdidas
 barra de punto de compra
 factor de modulación
 energía equivalente
+intervalo_operacional
 ```
 
 ---
 
-## 9. Definición de DVC quinceminutal
+## 14. Definición de DVC quinceminutal
 
-La **DVC quinceminutal** corresponde a la valorización del intervalo:
+La DVC quinceminutal corresponde a la valorización del intervalo:
 
 ```text
 DVC_15min = MA_15min × Eeq_15min
 ```
 
-La unidad debe ser consistente entre MA y energía. Si el MA está expresado en `US$/MWh`, la energía equivalente debe estar expresada en `MWh` para obtener una DVC en `US$`.
+Si el MA está expresado en `US$/MWh`, la energía equivalente debe estar expresada en `MWh` para obtener una DVC en `US$`.
 
-Debe documentarse explícitamente la convención de signo utilizada por el proceso, especialmente si los retiros aparecen originalmente con signo negativo y la valorización requiere corregir o normalizar ese signo.
+Debe documentarse explícitamente la convención de signo, especialmente si los retiros aparecen originalmente con signo negativo.
 
 ---
 
-## 10. Definición de DVC horario consolidado
+## 15. Definición de DVC horario operacional consolidado
 
-La **DVC horaria consolidada** no debe calcularse directamente desde un CMg horario promedio. Debe obtenerse como suma de las cuatro DVC quinceminutales de la hora.
+La DVC horaria consolidada no debe calcularse directamente desde un CMg horario promedio.
+
+Debe obtenerse como suma de las DVC quinceminutales de la hora operacional:
 
 ```text
 DVC_h = DVC_h,q1 + DVC_h,q2 + DVC_h,q3 + DVC_h,q4
 ```
 
-Esta salida horaria es útil para reporte, conciliación y revisión operativa, pero no debe reintroducir una valorización horaria basada en promedios de CMg.
+La clave horaria es:
+
+```text
+fecha_operacional + hora_operacional
+```
+
+La cantidad de horas del mes es data-driven:
+
+```text
+744, 720, 672, 721, 719, según el mes y el calendario operacional.
+```
 
 ---
 
-## 11. Definición de MA horario equivalente
+## 16. Definición de MA horario equivalente
 
-Cuando se requiera expresar un valor horario en `US$/MWh`, puede calcularse un **MA horario equivalente**.
+Cuando se requiera expresar un valor horario en `US$/MWh`, puede calcularse un MA horario equivalente:
 
 ```text
 MAeq_h = DVC_h / Eeq_h
@@ -260,19 +382,19 @@ MAeq_h = DVC_h / Eeq_h
 Donde:
 
 ```text
-DVC_h = suma de DVC quinceminutales de la hora
-Eeq_h = suma de energía equivalente quinceminutal de la hora
+DVC_h = suma de DVC quinceminutales de la hora operacional
+Eeq_h = suma de energía equivalente quinceminutal de la hora operacional
 ```
 
-Este MA horario equivalente es una variable derivada. Sirve para análisis, comparación, gráficos y revisión de resultados, pero no debe alimentar el cálculo económico.
+Este MA horario equivalente es una variable derivada. Sirve para análisis, comparación, gráficos y revisión, pero no debe alimentar el cálculo económico.
 
 ---
 
-## 12. Tratamiento de energía equivalente nula
+## 17. Energía equivalente nula
 
 Si la energía equivalente horaria es cero, el MA horario equivalente no debe forzarse artificialmente.
 
-Regla recomendada:
+Regla:
 
 ```text
 si Eeq_h != 0:
@@ -284,30 +406,40 @@ si Eeq_h == 0:
 
 Esta regla evita divisiones por cero y evita reportar un precio equivalente sin exposición energética.
 
-En el resumen y en los manifests debe registrarse la cantidad de horas con energía equivalente nula, si existen.
-
 ---
 
-## 13. Alcance normativo y operativo
+## 18. Convención de signo
 
-Las Bases formulan el mecanismo con variables horarias. Sin embargo, si los insumos operativos disponibles para el cálculo se encuentran a resolución quinceminutal, la implementación no queda obligada técnicamente a perder granularidad antes de valorizar.
+La energía se mantiene en kWh con el signo del balance.
 
-La interpretación metodológica adoptada es:
+La valorización DVC usa:
 
 ```text
-La granularidad horaria define el nivel de consolidación y reporte.
-La granularidad quinceminutal disponible define el nivel de cálculo económico más robusto.
+energia_eq_mwh = energia_pto_compra_kwh * (fm_k / fm_po_zona) / -1000
+DVC_15min = energia_eq_mwh * MAi_15min
 ```
 
-Esta decisión preserva la consistencia económica de los insumos fuente y permite reportar igualmente resultados horarios y mensuales.
-
-Si en el futuro existiera una fuente institucional explícita de CMg horario aplicable directamente a este mecanismo, su uso debería evaluarse documentalmente. Mientras ello no ocurra, la fuente primaria del cálculo debe conservarse a la granularidad disponible del CMg quinceminutal.
+Esta convención debe quedar explícita en el manifest del DVC.
 
 ---
 
-## 14. Diferencia entre cálculo productivo y salidas de reporte
+## 19. Alcance normativo y operativo
 
-La metodología corregida distingue entre:
+La granularidad horaria puede definir el nivel de consolidación y reporte. Sin embargo, si los insumos operativos disponibles se encuentran a resolución quinceminutal, el cálculo económico más robusto consiste en conservar esa granularidad hasta completar la valorización.
+
+Interpretación metodológica adoptada:
+
+```text
+La granularidad horaria define el nivel de reporte.
+La granularidad quinceminutal disponible define el nivel de cálculo económico.
+El calendario operacional define la clave de alineación temporal.
+```
+
+---
+
+## 20. Diferencia entre cálculo productivo y salidas de reporte
+
+La metodología distingue entre:
 
 ```text
 Cálculo productivo:
@@ -316,49 +448,49 @@ Cálculo productivo:
     DVC 15min
 
 Salida consolidada:
-    DVC horario
+    DVC horario operacional
     MA horario equivalente
     DVC mensual
 ```
 
-La salida horaria no debe confundirse con una valorización horaria directa. Debe ser una consolidación posterior de intervalos ya valorizados.
+La salida horaria no debe confundirse con una valorización horaria directa.
 
 ---
 
-## 15. Rol de la metodología legacy
+## 21. Rol de la metodología legacy
 
 La metodología horaria inicial se conserva como línea base de comparación.
 
 Su propósito es:
 
-* permitir reproducir resultados de `v0.1.0`;
+* reproducir resultados de `v0.1.0`;
 * cuantificar el impacto del cambio metodológico;
 * identificar horas donde el promedio horario oculta cambios de banda;
-* facilitar explicación técnica a terceros;
+* facilitar explicación técnica;
 * mantener trazabilidad histórica.
 
-No debe considerarse metodología productiva definitiva una vez implementada y validada la metodología quinceminutal.
+No debe alimentar el cálculo productivo mensual.
 
 ---
 
-## 16. Criterios de validación
+## 22. Criterios de validación
 
-La refactorización debe validarse al menos con los siguientes controles:
+La implementación debe validarse con controles mínimos:
 
-1. Comparación de DVC total mensual entre metodología legacy y metodología quinceminutal.
-2. Comparación por zona.
-3. Comparación por día.
-4. Comparación por hora.
-5. Identificación de horas con mayor diferencia absoluta.
-6. Identificación de horas con mayor diferencia relativa.
-7. Identificación de horas con cambio de banda intrahora.
-8. Revisión de horas con energía equivalente nula.
-9. Verificación de número esperado de intervalos quinceminutales por mes.
-10. Revisión de manifests para confirmar granularidad y metodología aplicada.
+1. MA calculado a nivel quinceminutal.
+2. Energía equivalente construida a nivel quinceminutal.
+3. DVC valorizada a nivel quinceminutal.
+4. Cruce por `zona + intervalo_operacional`.
+5. DVC horario consolidado por `fecha_operacional + hora_operacional`.
+6. Número de intervalos quinceminutales esperado por zona.
+7. Número de horas operacionales esperado por mes.
+8. Días con 23, 24 o 25 horas correctamente clasificados.
+9. Manifests con calendario operacional.
+10. Comparación contra baseline, cuando exista.
 
 ---
 
-## 17. Métricas mínimas de control
+## 23. Métricas mínimas de control
 
 Los archivos de comparación deben reportar, como mínimo:
 
@@ -381,29 +513,44 @@ p95_delta_horario_abs
 horas_con_delta
 horas_con_cambio_banda_intrahora
 horas_con_energia_equivalente_cero
+horas_operacionales_observadas
+day_hour_distribution
 ```
 
 ---
 
-## 18. Criterio de aceptación
+## 24. Criterio de aceptación
 
-La nueva metodología se considera correctamente implementada si:
+La metodología `v0.3.0` se considera correctamente implementada si:
 
 * el MA se calcula a nivel quinceminutal;
 * la energía equivalente se construye a nivel quinceminutal;
 * la DVC se valoriza a nivel quinceminutal;
 * la DVC horaria se obtiene como suma de DVC quinceminutales;
 * el MA horario equivalente se calcula solo como variable derivada;
-* los manifests declaran metodología y granularidad;
-* la comparación contra la línea base puede reproducirse;
-* las diferencias relevantes pueden explicarse por hora, zona y banda.
+* `intervalo_operacional` es la clave primaria 15min;
+* `timestamp_intervalo` no se usa como clave de cálculo;
+* abril conserva la hora 25;
+* septiembre no crea la hora faltante;
+* los manifests declaran metodología, granularidad y calendario operacional;
+* la comparación contra línea base puede reproducirse.
 
 ---
 
-## 19. Conclusión
+## 25. Conclusión
 
 La brecha metodológica identificada no implica que todos los resultados horarios legacy sean necesariamente incorrectos, pero sí implica que la metodología inicial no garantiza reproducir la valorización económicamente consistente cuando la información fuente se encuentra a resolución quinceminutal.
 
-La corrección recomendada es valorizar primero y agregar después.
+La corrección recomendada es:
 
-La nueva metodología conserva la granularidad quinceminutal para el cálculo del MA y la DVC, y utiliza la consolidación horaria únicamente como etapa posterior de reporte y análisis. Esto permite corregir el sesgo matemático asociado al promedio horario, preservar la trazabilidad de los insumos fuente y profesionalizar el sistema para una implementación operativa robusta.
+```text
+valorizar primero y agregar después
+```
+
+La extensión operacional recomendada es:
+
+```text
+alinear por intervalo_operacional y no por timestamp calendario
+```
+
+La metodología `v0.3.0` conserva la granularidad quinceminutal para el cálculo del MA y la DVC, usa calendario operacional para tratar correctamente días de 23, 24 o 25 horas, y utiliza la consolidación horaria únicamente como etapa posterior de reporte y análisis.

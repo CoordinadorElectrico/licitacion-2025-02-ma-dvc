@@ -1,11 +1,17 @@
 # Operación mensual — Licitación 2025/02 MA/DVC
 
-Este documento describe el procedimiento operativo mensual para ejecutar el cálculo del MA y la DVC de la Licitación 2025/02 bajo la metodología quinceminutal.
+Este documento describe el procedimiento operativo mensual para ejecutar el cálculo del MA y la DVC de la Licitación 2025/02 bajo la metodología `v0.3.0`.
 
 La regla operativa principal es:
 
 ```text
 valorizar a 15 minutos y consolidar después
+````
+
+La regla de calendario operacional es:
+
+```text
+usar intervalo_operacional como clave primaria de cruce
 ```
 
 ---
@@ -59,7 +65,7 @@ Ejemplo:
 
 ---
 
-## 3. Checklist mensual
+## 3. Checklist mensual de insumos
 
 Antes de ejecutar, verificar que existan los insumos del período.
 
@@ -105,17 +111,82 @@ inputs/annual/2026/dvc/perdidas_zonales/
 inputs/annual/2026/dvc/restricciones_cge/
 ```
 
+### 3.7 Configuración de calendario
+
+```text
+config/calendario_operacional.json
+```
+
+Validar:
+
+```bat
+python -m json.tool config\calendario_operacional.json > nul
+```
+
 ---
 
-## 4. Flujo mensual productivo
+## 4. Calendario operacional
 
-El flujo mensual oficial bajo metodología `v0.2.0` es:
+El cálculo productivo `v0.3.0` utiliza calendario operacional.
+
+Campos principales:
+
+```text
+fecha_operacional
+hora_operacional
+cuarto_hora
+hora_mes_operacional
+intervalo_operacional
+timestamp_referencia
+timestamp_referencia_ambigua
+```
+
+La clave principal de cruce es:
+
+```text
+intervalo_operacional
+```
+
+No usar como clave primaria:
+
+```text
+timestamp_intervalo
+fecha_hora calendario
+```
+
+---
+
+## 5. Meses con cambio de hora
+
+Para 2026:
+
+```text
+Abril 2026:
+  721 horas operacionales.
+  2884 intervalos 15min por zona.
+  2026-04-04 tiene hora_operacional 25.
+
+Septiembre 2026:
+  719 horas operacionales.
+  2876 intervalos 15min por zona.
+  2026-09-06 tiene 23 horas operacionales.
+```
+
+En abril, la hora 25 no debe mezclarse con la hora 1 del día siguiente.
+
+En septiembre, no debe crearse una hora sintética para completar 24 horas.
+
+---
+
+## 6. Flujo mensual productivo
+
+El flujo mensual oficial bajo metodología `v0.3.0` es:
 
 ```text
 1. Verificar insumos CMg 15min.
 2. Verificar plantilla MA e índices.
 3. Ejecutar MA quinceminutal.
-4. Verificar MAi 15min.
+4. Verificar MAi 15min y calendario operacional.
 5. Verificar balances valorizados.
 6. Ejecutar extracción retiros 15min.
 7. Calcular asignación DX.
@@ -123,17 +194,17 @@ El flujo mensual oficial bajo metodología `v0.2.0` es:
 9. Normalizar FR.
 10. Extraer pérdidas mensuales.
 11. Construir energía punto compra 15min.
-12. Generar DVC quinceminutal y horario consolidado.
-13. Ejecutar comparación metodológica.
+12. Generar DVC 15min y DVC horario operacional consolidado.
+13. Ejecutar comparación metodológica, si existe baseline.
 14. Revisar manifests.
 15. Aprobar reporte.
 ```
 
 ---
 
-## 5. Ejecución MA quinceminutal
+## 7. Ejecución MA quinceminutal
 
-### 5.1 Verificar plantilla MA
+### 7.1 Verificar plantilla MA
 
 Revisar manualmente:
 
@@ -151,7 +222,7 @@ barras de oferta
 fórmulas internas
 ```
 
-### 5.2 Ejecutar pipeline MA
+### 7.2 Ejecutar pipeline MA
 
 ```bat
 python src\licitacion_2025_02\pipelines\procesar_cmg_pipeline.py --periodo 2026-02
@@ -165,7 +236,7 @@ calcular_mai_15min.py
 generar_reporte_ma_excel.py
 ```
 
-### 5.3 Verificar salidas MA
+### 7.3 Verificar salidas MA
 
 ```bat
 dir data\processed\202602\ma\15min
@@ -182,11 +253,27 @@ reports/ma/202602/MA_Licitacion2025_02__2602.xlsx
 reports/ma/202602/MA_Licitacion2025_02__2602__manifest.json
 ```
 
+### 7.4 Validar calendario MAi
+
+Ejemplo para abril:
+
+```bat
+python -c "import csv; p=r'data\processed\202604\ma\mai_15min\mai_15min__z2__202604.csv'; f=open(p,encoding='utf-8-sig',newline=''); r=csv.DictReader(f,delimiter=';'); rows=list(r); print(len(rows)); print(len({x['intervalo_operacional'] for x in rows})); print(len([x for x in rows if x.get('fecha_operacional')=='2026-04-04' and x.get('hora_operacional')=='25']))"
+```
+
+Esperado:
+
+```text
+2884
+2884
+4
+```
+
 ---
 
-## 6. Ejecución DVC quinceminutal
+## 8. Ejecución DVC quinceminutal
 
-### 6.1 Extraer retiros 15min
+### 8.1 Extraer retiros 15min
 
 ```bat
 python src\licitacion_2025_02\steps\extraer_retiros_licitacion_15min.py --periodo 2026-02
@@ -204,9 +291,11 @@ Salida principal:
 data/processed/202602/dvc/retiros/retiros_licitacion_15min__202602.csv
 ```
 
+La extracción conserva campos fuente. La conversión a calendario operacional ocurre después, en la etapa de retiros asignados.
+
 ---
 
-### 6.2 Calcular factores de asignación DX
+### 8.2 Calcular factores de asignación DX
 
 ```bat
 python src\licitacion_2025_02\steps\calcular_factores_asignacion_dx.py --periodo 2026-02
@@ -236,7 +325,7 @@ factor_max
 
 ---
 
-### 6.3 Construir retiros asignados 15min
+### 8.3 Construir retiros asignados 15min
 
 ```bat
 python src\licitacion_2025_02\steps\construir_retiros_asignados_15min.py --periodo 2026-02
@@ -257,9 +346,19 @@ retiros_asignados_15min__202602__resumen.json
 retiros_asignados_15min__202602__manifest.json
 ```
 
+Estas salidas deben contener:
+
+```text
+fecha_operacional
+hora_operacional
+hora_mes_operacional
+cuarto_hora
+intervalo_operacional
+```
+
 ---
 
-### 6.4 Normalizar FR semestrales
+### 8.4 Normalizar FR semestrales
 
 ```bat
 python src\licitacion_2025_02\steps\normalizar_tablas_fr_semestrales.py --periodo 2026-02
@@ -279,7 +378,7 @@ fr_normalizados__2026S1.csv
 
 ---
 
-### 6.5 Extraer pérdidas mensuales
+### 8.5 Extraer pérdidas mensuales
 
 ```bat
 python src\licitacion_2025_02\steps\extraer_factor_perdidas_mensual.py --periodo 2026-02
@@ -299,7 +398,7 @@ factores_perdidas__202602.csv
 
 ---
 
-### 6.6 Construir energía en punto de compra 15min
+### 8.6 Construir energía en punto de compra 15min
 
 ```bat
 python src\licitacion_2025_02\steps\construir_energia_punto_compra_15min.py --periodo 2026-02
@@ -325,7 +424,7 @@ energia_pto_compra_15min__202602__manifest.json
 
 ---
 
-### 6.7 Generar reporte DVC
+### 8.7 Generar reporte DVC
 
 ```bat
 python src\licitacion_2025_02\steps\generar_reporte_dvc_excel.py --periodo 2026-02
@@ -349,7 +448,71 @@ DVC_Licitacion2025_02__202602__manifest.json
 
 ---
 
-## 7. Comparación metodológica
+## 9. Validación de horas esperadas
+
+Comando general:
+
+```bat
+python -c "import csv,json; exp={'202601':744,'202602':672,'202603':744,'202604':721,'202605':744,'202609':719}; [print(m,len(list(csv.DictReader(open(fr'reports\dvc\{m}\dvc_horario__{m}.csv',encoding='utf-8-sig',newline=''),delimiter=';'))),'esperado',h) for m,h in exp.items() if __import__('pathlib').Path(fr'reports\dvc\{m}\dvc_horario__{m}.csv').exists()]"
+```
+
+---
+
+## 10. Checklist especial abril
+
+Para abril 2026:
+
+```text
+Periodo: 2026-04
+Horas esperadas: 721
+Intervalos esperados por zona: 2884
+Día especial: 2026-04-04
+Hora especial: hora_operacional 25
+```
+
+Validar DVC horario:
+
+```bat
+python -c "import csv; p=r'reports\dvc\202604\dvc_horario__202604.csv'; f=open(p,encoding='utf-8-sig',newline=''); r=csv.DictReader(f,delimiter=';'); rows=list(r); print('filas',len(rows)); print([x for x in rows if x.get('fecha_operacional')=='2026-04-04' and x.get('hora_operacional')=='25'][:1])"
+```
+
+Esperado:
+
+```text
+filas 721
+```
+
+---
+
+## 11. Checklist especial septiembre
+
+Para septiembre 2026:
+
+```text
+Periodo: 2026-09
+Horas esperadas: 719
+Intervalos esperados por zona: 2876
+Día especial: 2026-09-06
+Hora faltante esperada: hora_operacional 1
+```
+
+Validar DVC horario:
+
+```bat
+python -c "import csv; p=r'reports\dvc\202609\dvc_horario__202609.csv'; f=open(p,encoding='utf-8-sig',newline=''); r=csv.DictReader(f,delimiter=';'); rows=list(r); print('filas',len(rows)); print('hora1_0609',len([x for x in rows if x.get('fecha_operacional')=='2026-09-06' and x.get('hora_operacional')=='1'])); print('hora2_0609',len([x for x in rows if x.get('fecha_operacional')=='2026-09-06' and x.get('hora_operacional')=='2']))"
+```
+
+Esperado:
+
+```text
+filas 719
+hora1_0609 0
+hora2_0609 1
+```
+
+---
+
+## 12. Comparación metodológica
 
 La comparación debe ejecutarse cuando exista baseline `v0.1.0`.
 
@@ -378,11 +541,12 @@ comparacion_metodologias__202602.xlsx
 comparacion_metodologias__202602.csv
 comparacion_metodologias__202602__resumen.json
 diagnostico_bandas_intrahora__202602.csv
+diagnostico_calendario_operacional__202602.csv
 ```
 
 ---
 
-## 8. Revisión de manifests
+## 13. Revisión de manifests
 
 Revisar especialmente:
 
@@ -398,14 +562,16 @@ Validar que el DVC declare:
 metodologia_calculo = 15min_valoriza_luego_agrega
 granularidad_fuente = 15min
 granularidad_calculo = 15min
-granularidad_reporte = 1h
+granularidad_reporte = 1h_operacional
+primary_interval_key = intervalo_operacional
+timestamp_is_primary_key = false
 ```
 
 Validar que `dvc_horario__YYYYMM.csv` sea consolidación posterior, no cálculo horario directo.
 
 ---
 
-## 9. Scripts legacy
+## 14. Scripts legacy
 
 Los siguientes scripts se conservan para trazabilidad y comparación:
 
@@ -415,28 +581,30 @@ src/licitacion_2025_02/steps/construir_retiros_asignados_1h.py
 src/licitacion_2025_02/steps/construir_energia_punto_compra_1h.py
 ```
 
-No deben alimentar el flujo productivo mensual `v0.2.0`.
+No deben alimentar el flujo productivo mensual `v0.3.0`.
 
 ---
 
-## 10. Criterio de aprobación
+## 15. Criterio de aprobación
 
 El reporte mensual puede aprobarse cuando:
 
 1. el MA se ejecutó sin errores;
 2. existen `mai_15min__z2` y `mai_15min__z3`;
-3. los retiros asignados 15min existen para Z2 y Z3;
-4. la energía punto compra 15min existe para Z2 y Z3;
-5. el DVC final generó Excel, CSV 15min, CSV horario, resumen y manifest;
-6. el manifest declara la metodología correcta;
-7. la comparación metodológica fue ejecutada, si existe baseline;
-8. no hay incidencias críticas sin explicación;
-9. los archivos de auditoría fueron revisados;
-10. el responsable técnico aprueba el resultado.
+3. las salidas MAi declaran `intervalo_operacional`;
+4. los retiros asignados 15min existen para Z2 y Z3;
+5. la energía punto compra 15min existe para Z2 y Z3;
+6. el DVC final generó Excel, CSV 15min, CSV horario, resumen y manifest;
+7. `dvc_horario` tiene la cantidad correcta de horas operacionales;
+8. el manifest declara metodología, calendario operacional y política de timestamp;
+9. la comparación metodológica fue ejecutada, si existe baseline;
+10. no hay incidencias críticas sin explicación;
+11. los archivos de auditoría fueron revisados;
+12. el responsable técnico aprueba el resultado.
 
 ---
 
-## 11. Comandos completos de corrida mensual
+## 16. Comandos completos de corrida mensual
 
 Para febrero 2026:
 
@@ -459,9 +627,9 @@ python src\licitacion_2025_02\validation\comparar_metodologias_ma_dvc.py --perio
 
 ---
 
-## 12. Errores frecuentes
+## 17. Errores frecuentes
 
-### 12.1 Falta archivo mensual
+### 17.1 Falta archivo mensual
 
 Revisar:
 
@@ -470,7 +638,7 @@ inputs/monthly/YYYYMM/
 data/raw/YYYYMM/
 ```
 
-### 12.2 Falta modulación para una barra
+### 17.2 Falta modulación para una barra
 
 Revisar:
 
@@ -478,7 +646,7 @@ Revisar:
 inputs/monthly/YYYYMM/dvc/modulacion/modulacion_puntos_compra__YYYYMM.csv
 ```
 
-### 12.3 Barras de retiro sin FR
+### 17.3 Barras de retiro sin FR
 
 Revisar:
 
@@ -486,7 +654,7 @@ Revisar:
 data/processed/YYYYMM/dvc/pto_compra_15min/energia_pto_compra_15min__YYYYMM__barras_retiro_sin_fr.csv
 ```
 
-### 12.4 Factor de pérdidas no encontrado
+### 17.4 Factor de pérdidas no encontrado
 
 Revisar:
 
@@ -494,18 +662,40 @@ Revisar:
 data/staging/YYYYMM/dvc/reference/factores_perdidas__YYYYMM.csv
 ```
 
-### 12.5 MAi 15min no calza con energía 15min
+### 17.5 MAi 15min no calza con energía 15min
 
-Revisar timestamps, hora correlativa y cuarto de hora en:
+Revisar que ambos usen:
+
+```text
+zona + intervalo_operacional
+```
+
+Archivos:
 
 ```text
 data/processed/YYYYMM/ma/mai_15min/
 data/processed/YYYYMM/dvc/pto_compra_15min/
 ```
 
+### 17.6 Abril queda con 720 horas
+
+Error crítico. Revisar:
+
+```text
+config/calendario_operacional.json
+data/processed/YYYYMM/dvc/retiros_asignados_15min/
+reports/dvc/YYYYMM/dvc_horario__YYYYMM.csv
+```
+
+El flujo no debe colapsar la hora 25.
+
+### 17.7 Septiembre queda con 720 horas
+
+Error crítico. Revisar que no se haya creado una hora sintética en el día con 23 horas.
+
 ---
 
-## 13. Cierre Git
+## 18. Cierre Git
 
 Los resultados mensuales no se versionan.
 
@@ -529,7 +719,12 @@ _runs/
 Commit documental típico:
 
 ```bat
-git add README.md docs
-git commit -m "docs: actualiza operación mensual para cálculo quinceminutal"
+git add README.md
+git add docs\ARQUITECTURA.md
+git add docs\OPERACION_MENSUAL.md
+git add docs\POLITICA_DATOS.md
+git add docs\NOTA_METODOLOGICA_GRANULARIDAD_15MIN.md
+git add docs\COMPARACION_METODOLOGIAS.md
+git commit -m "docs: documenta calendario operacional y cambio de hora"
 git push
 ```
