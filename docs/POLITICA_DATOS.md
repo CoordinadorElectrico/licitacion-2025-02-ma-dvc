@@ -6,7 +6,7 @@ El principio rector es:
 
 ```text
 el repositorio versiona el sistema de cálculo, no las corridas mensuales completas
-```
+````
 
 ---
 
@@ -89,6 +89,7 @@ Ejemplos:
 
 ```text
 config/calculation_methodology.json
+config/calendario_operacional.json
 config/cmg_extract.json
 config/dvc_extract_retiros.json
 config/dvc_transform_retiros.json
@@ -103,6 +104,8 @@ docs/POLITICA_DATOS.md
 docs/NOTA_METODOLOGICA_GRANULARIDAD_15MIN.md
 docs/COMPARACION_METODOLOGIAS.md
 ```
+
+`config/calendario_operacional.json` se versiona porque define reglas estructurales del cálculo, incluyendo perfiles esperados por mes, hora 25 y hora faltante.
 
 ---
 
@@ -128,12 +131,12 @@ __pycache__/
 
 Motivo:
 
-- contienen datos mensuales;
-- pueden ser pesados;
-- pueden contener información operacional;
-- son reproducibles a partir del sistema de cálculo;
-- pueden contaminar el historial Git;
-- dificultan la revisión de Pull Requests.
+* contienen datos mensuales;
+* pueden ser pesados;
+* pueden contener información operacional;
+* son reproducibles a partir del sistema de cálculo;
+* pueden contaminar el historial Git;
+* dificultan la revisión de Pull Requests.
 
 ---
 
@@ -170,9 +173,9 @@ data/staging/YYYYMM/
 
 Uso:
 
-- FR normalizados.
-- Factores de pérdidas mensuales extraídos.
-- Referencias intermedias reutilizadas por etapas posteriores.
+* FR normalizados.
+* Factores de pérdidas mensuales extraídos.
+* Referencias intermedias reutilizadas por etapas posteriores.
 
 No se versionan.
 
@@ -190,13 +193,13 @@ data/processed/YYYYMM/
 
 Uso:
 
-- CMg extraído por barra.
-- MAi 15min.
-- Retiros de licitación.
-- Factores DX.
-- Retiros asignados.
-- Energía en punto de compra.
-- Manifests técnicos.
+* CMg extraído por barra.
+* MAi 15min.
+* Retiros de licitación.
+* Factores DX.
+* Retiros asignados.
+* Energía en punto de compra.
+* Manifests técnicos.
 
 No se versionan.
 
@@ -205,6 +208,7 @@ Son reproducibles a partir de:
 ```text
 src/
 config/
+templates/
 inputs/
 data/raw/
 ```
@@ -268,6 +272,7 @@ Uso:
 
 ```text
 _comparaciones/baseline_v0.1.0/
+_comparaciones/pre_v0_3/
 ```
 
 Esta carpeta sirve para conservar resultados congelados de una versión anterior y comparar contra una corrida actual.
@@ -294,11 +299,77 @@ metrics
 validations
 ```
 
+Para `v0.3.0`, los manifests también deben incluir:
+
+```text
+operational_calendar
+primary_interval_key
+timestamp_policy
+operational_hour_count
+15min_interval_count
+day_hour_distribution
+duplicate_interval_count
+missing_quarter_count
+```
+
 Los manifests no se versionan cuando son parte de una corrida mensual, pero deben conservarse junto con los reportes aprobados.
 
 ---
 
-## 11. Convención de codificación CSV
+## 11. Calendario operacional y datos
+
+El calendario operacional se trata como parte del sistema de cálculo y se versiona en:
+
+```text
+config/calendario_operacional.json
+```
+
+Los campos de calendario operacional generados en salidas mensuales no se versionan, porque pertenecen a la corrida.
+
+Ejemplos de campos generados:
+
+```text
+fecha_operacional
+hora_operacional
+hora_mes_operacional
+cuarto_hora
+intervalo_operacional
+timestamp_referencia
+timestamp_referencia_ambigua
+```
+
+---
+
+## 12. Política de timestamp
+
+Los timestamps calendario son auxiliares.
+
+No deben usarse como identificador principal en:
+
+```text
+cruces
+deduplicaciones
+consolidaciones
+comparaciones
+```
+
+La clave primaria productiva para intervalos 15min es:
+
+```text
+intervalo_operacional
+```
+
+La clave productiva para consolidación horaria es:
+
+```text
+fecha_operacional + hora_operacional
+```
+
+Esto evita que la hora 25 de abril se mezcle con el día siguiente y evita que septiembre sea completado con horas inexistentes.
+
+---
+
+## 13. Convención de codificación CSV
 
 Convención recomendada:
 
@@ -312,7 +383,7 @@ Los scripts deben tolerar BOM y encabezados con diferencias menores de acentos, 
 
 ---
 
-## 12. Convención de nombres
+## 14. Convención de nombres
 
 Identificadores:
 
@@ -330,26 +401,26 @@ YYMM para archivos CMg y reporte MA cuando corresponda.
 
 ---
 
-## 13. Datos sensibles y confidencialidad
+## 15. Datos sensibles y confidencialidad
 
 Este repositorio es de uso interno.
 
 No deben publicarse:
 
-- balances mensuales;
-- datos operativos mensuales;
-- resultados económicos mensuales no aprobados;
-- reportes preliminares;
-- archivos de comparación;
-- logs con rutas internas o información sensible;
-- credenciales;
-- archivos `.env`;
-- llaves privadas;
-- tokens de acceso.
+* balances mensuales;
+* datos operativos mensuales;
+* resultados económicos mensuales no aprobados;
+* reportes preliminares;
+* archivos de comparación;
+* logs con rutas internas o información sensible;
+* credenciales;
+* archivos `.env`;
+* llaves privadas;
+* tokens de acceso.
 
 ---
 
-## 14. Checklist antes de commit
+## 16. Checklist antes de commit
 
 Antes de commitear:
 
@@ -372,16 +443,20 @@ Agregar solo archivos controlados:
 
 ```bat
 git add README.md
-git add docs
-git add config
-git add src
+git add docs\ARQUITECTURA.md
+git add docs\OPERACION_MENSUAL.md
+git add docs\POLITICA_DATOS.md
+git add docs\NOTA_METODOLOGICA_GRANULARIDAD_15MIN.md
+git add docs\COMPARACION_METODOLOGIAS.md
+git add config\calendario_operacional.json
+git add src\licitacion_2025_02
 ```
 
 Cuando se requiera agregar un archivo puntual, preferir `git add` específico antes que agregar carpetas amplias.
 
 ---
 
-## 15. Recuperabilidad
+## 17. Recuperabilidad
 
 Una corrida mensual debe ser reproducible si se conservan:
 
@@ -399,7 +474,7 @@ El Excel final no debe ser la única fuente de auditoría.
 
 ---
 
-## 16. Regla de oro
+## 18. Regla de oro
 
 No subir datos mensuales ni reportes generados al repositorio.
 
