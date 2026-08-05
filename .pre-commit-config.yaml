@@ -50,12 +50,20 @@ repos:
   - repo: local
     hooks:
       - id: mypy-v040-bootstrap
-        name: mypy · núcleo inicial v0.4.0
+        name: mypy · núcleo y fundaciones v0.4.0
         entry: uv run --locked --extra dev mypy
         language: system
         pass_filenames: false
         files: >-
-          ^(src/licitacion_2025_02/(__init__|__main__|_version|cli)\.py|tests/(unit|smoke)/.*\.py)$
+          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture)/.*\.py)$
+
+      - id: pytest-foundations
+        name: pytest · fundaciones compartidas
+        entry: uv run --locked --extra dev pytest -q tests/unit tests/architecture
+        language: system
+        pass_filenames: false
+        files: >-
+          ^(src/licitacion_2025_02/(domain|infrastructure|application)/.*\.py|tests/(unit|architecture)/.*\.py)$
 
       - id: pytest-smoke
         name: pytest · smoke del paquete
