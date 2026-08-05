@@ -1,6 +1,6 @@
 [project]
 name = "licitacion-2025-02-ma-dvc"
-version = "0.1.0"
+version = "0.3.1"
 description = "Automatización auditable del cálculo mensual MA y DVC de la Licitación 2025/02."
 requires-python = ">=3.12"
 
