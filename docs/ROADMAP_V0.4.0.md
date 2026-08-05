@@ -142,11 +142,13 @@ El baseline no se actualiza para hacer pasar una prueba.
 
 ### Fase 2 — Empaquetado Python profesional
 
-- [ ] Modernizar `pyproject.toml`.
-- [ ] Incorporar `build-system`, dependencias y extras.
-- [ ] Crear entry point `ma-dvc`.
-- [ ] Incorporar lockfile y pre-commit.
-- [ ] Generar wheel instalable y smoke test.
+- [x] Modernizar `pyproject.toml`.
+- [x] Incorporar `build-system`, dependencias y extras.
+- [x] Crear entry point `ma-dvc`.
+- [x] Incorporar lockfile y pre-commit.
+- [x] Generar wheel instalable y smoke test.
+
+**Resultado:** paquete Python instalable en modo editable y mediante wheel; versión de desarrollo centralizada en `0.4.0.dev0`; comandos `ma-dvc version` y `python -m licitacion_2025_02 version`; configuración inicial de Ruff, mypy, pytest, coverage y pre-commit. La cobertura de calidad se limita temporalmente al núcleo nuevo y se ampliará en las fases de refactorización.
 
 ### Fase 3 — Fundaciones compartidas
 

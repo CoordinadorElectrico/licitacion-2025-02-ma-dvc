@@ -1,9 +1,186 @@
+[build-system]
+requires = ["setuptools>=80,<83"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "licitacion-2025-02-ma-dvc"
-version = "0.3.1"
-description = "Automatización auditable del cálculo mensual MA y DVC de la Licitación 2025/02."
-requires-python = ">=3.12"
+version = "0.4.0.dev0"
+description = "Motor auditable para el cálculo mensual MA y DVC de la Licitación de Suministro 2025/02."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+authors = [
+  { name = "Álvaro Arteaga", email = "alvaro.arteaga@coordinador.cl" },
+]
+maintainers = [
+  { name = "Álvaro Arteaga", email = "alvaro.arteaga@coordinador.cl" },
+]
+keywords = [
+  "mercado eléctrico",
+  "licitación de suministro",
+  "mecanismo de ajuste de precios",
+  "diferencia de valorización del contrato",
+  "coordinador eléctrico nacional",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Science/Research",
+  "Private :: Do Not Upload",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+  "openpyxl>=3.1.5,<4",
+  "rich>=15.0,<16",
+  "typer>=0.27.1,<0.28",
+]
+
+[project.optional-dependencies]
+dev = [
+  "build>=1.5,<2",
+  "coverage[toml]>=7.15,<8",
+  "mypy>=2.3,<3",
+  "pre-commit>=4.6,<5",
+  "pytest>=9.1,<10",
+  "pytest-cov>=7.1,<8",
+  "ruff>=0.16.1,<0.17",
+]
+
+[project.urls]
+Repository = "https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc"
+Documentation = "https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc/tree/dev/docs"
+
+[project.scripts]
+ma-dvc = "licitacion_2025_02.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["licitacion_2025_02*"]
+
+[tool.setuptools.exclude-package-data]
+"*" = ["*.pyc", "__pycache__/*"]
+
+[tool.uv]
+package = true
+required-version = ">=0.12.2,<0.13"
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = [
+  "-ra",
+  "--strict-config",
+  "--strict-markers",
+  "--showlocals",
+]
+markers = [
+  "smoke: pruebas rápidas del empaquetado y la interfaz de consola",
+  "unit: pruebas unitarias aisladas del núcleo nuevo",
+]
+xfail_strict = true
+
+[tool.coverage.run]
+branch = true
+relative_files = true
+source = ["licitacion_2025_02"]
+omit = [
+  # Deuda técnica controlada de v0.3.1. Se incorporará progresivamente
+  # a cobertura desde las fases de refactorización del plan0.4.
+  "src/licitacion_2025_02/pipelines/*",
+  "src/licitacion_2025_02/steps/*",
+  "src/licitacion_2025_02/utils/*",
+  "src/licitacion_2025_02/validation/*",
+  "src/licitacion_2025_02/__main__.py",
+]
+
+[tool.coverage.paths]
+source = [
+  "src/licitacion_2025_02",
+  "*/site-packages/licitacion_2025_02",
+]
+
+[tool.coverage.report]
+fail_under = 90
+precision = 2
+show_missing = true
+skip_covered = true
+skip_empty = true
+exclude_also = [
+  "if TYPE_CHECKING:",
+  "if __name__ == .__main__.:",
+  "raise NotImplementedError",
+]
+
+[tool.coverage.html]
+directory = "htmlcov"
 
 [tool.ruff]
-line-length = 120
 target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+force-exclude = true
+extend-exclude = [
+  # Deuda técnica controlada de v0.3.1. La Fase 2 aplica calidad estricta
+  # al núcleo nuevo sin generar un diff masivo sobre el motor estable.
+  "src/licitacion_2025_02/pipelines",
+  "src/licitacion_2025_02/steps",
+  "src/licitacion_2025_02/utils",
+  "src/licitacion_2025_02/validation",
+  "tools/baseline",
+]
+
+[tool.ruff.lint]
+select = [
+  "B",
+  "E4",
+  "E7",
+  "E9",
+  "F",
+  "I",
+  "RUF",
+  "S",
+  "SIM",
+  "UP",
+]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["licitacion_2025_02"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+docstring-code-format = true
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+pretty = true
+show_error_codes = true
+show_column_numbers = true
+show_error_context = true
+warn_unused_configs = true
+warn_unreachable = true
+files = [
+  "src/licitacion_2025_02/__init__.py",
+  "src/licitacion_2025_02/__main__.py",
+  "src/licitacion_2025_02/_version.py",
+  "src/licitacion_2025_02/cli.py",
+  "tests/unit",
+  "tests/smoke",
+]
+exclude = [
+  "^src/licitacion_2025_02/pipelines/",
+  "^src/licitacion_2025_02/steps/",
+  "^src/licitacion_2025_02/utils/",
+  "^src/licitacion_2025_02/validation/",
+  "^tools/baseline/",
+]
