@@ -2,6 +2,7 @@
 # Python
 # ============================================================
 .venv/
+.venv-*/
 venv/
 ENV/
 __pycache__/
@@ -10,8 +11,20 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.uv-cache/
 .coverage
+.coverage.*
 htmlcov/
+coverage.xml
+junit.xml
+
+# ============================================================
+# Empaquetado y distribución Python
+# ============================================================
+build/
+dist/
+*.egg-info/
+*.dist-info/
 
 # ============================================================
 # IDE / sistema operativo
