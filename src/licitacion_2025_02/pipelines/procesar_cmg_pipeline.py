@@ -9,17 +9,18 @@ import logging
 import subprocess
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
-import re
+from typing import Any, Dict, List
+
+from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.period import period_ids
+from licitacion_2025_02.infrastructure.config import load_json
+from licitacion_2025_02.infrastructure.logging import configure_logging
+from licitacion_2025_02.infrastructure.paths import find_project_root
 
 
 LOGGER = logging.getLogger("ma_pipeline")
 
-PERIOD_RE = re.compile(r"^(?P<y>\d{4})[-_/]?(?P<m>\d{2})$")
-YYYYMM_RE = re.compile(r"^(?P<y>\d{4})(?P<m>\d{2})$")
-YYMM_RE = re.compile(r"^(?P<yy>\d{2})(?P<mm>\d{2})$")
 
 
 @dataclass(frozen=True)
@@ -29,71 +30,6 @@ class PipelineStep:
     args: List[str]
     role: str
     required: bool = True
-
-
-def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def find_project_root(start: Path) -> Path:
-    start = start.resolve()
-
-    for path in [start] + list(start.parents):
-        if (path / "src").is_dir():
-            return path
-
-    return start.parent
-
-
-def period_ids(period: str) -> tuple[str, str]:
-    value = period.strip()
-
-    match = PERIOD_RE.match(value)
-    if match:
-        yyyy = match.group("y")
-        mm = match.group("m")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{yyyy}{mm}", f"{yyyy[2:]}{mm}"
-
-    match = YYYYMM_RE.match(value)
-    if match:
-        yyyy = match.group("y")
-        mm = match.group("m")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{yyyy}{mm}", f"{yyyy[2:]}{mm}"
-
-    match = YYMM_RE.match(value)
-    if match:
-        yy = match.group("yy")
-        mm = match.group("mm")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"20{yy}{mm}", f"{yy}{mm}"
-
-    raise ValueError(
-        f"Formato de periodo no reconocido: '{period}'. Usa 'YYYY-MM', 'YYYYMM' o 'YYMM'."
-    )
-
-
-def load_json(path: Path) -> Dict[str, Any]:
-    if not path.exists():
-        raise FileNotFoundError(f"No existe archivo JSON: {path}")
-
-    text = path.read_text(encoding="utf-8").strip()
-    if not text:
-        raise ValueError(f"El archivo JSON está vacío: {path}")
-
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"JSON inválido en {path}: {exc}") from exc
-
-    if not isinstance(data, dict):
-        raise ValueError(f"El JSON debe tener un objeto raíz: {path}")
-
-    return data
 
 
 def write_json(path: Path, payload: Dict[str, Any]) -> None:
@@ -134,7 +70,7 @@ def run_step(
             "finished_at_utc": None,
         }
 
-    started_at = _utc_now_iso()
+    started_at = utc_now_iso()
 
     result = subprocess.run(
         command,
@@ -142,7 +78,7 @@ def run_step(
         text=True,
     )
 
-    finished_at = _utc_now_iso()
+    finished_at = utc_now_iso()
 
     status = "OK" if result.returncode == 0 else "ERROR"
 
@@ -237,10 +173,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_arg_parser().parse_args()
 
-    logging.basicConfig(
-        level=getattr(logging, args.log_level.upper(), logging.INFO),
-        format="%(asctime)s | %(levelname)s | %(message)s",
-    )
+    configure_logging(args.log_level)
 
     script_path = Path(__file__).resolve()
     repo_root = find_project_root(script_path.parent)
@@ -357,7 +290,7 @@ def main() -> None:
     LOGGER.info("Include legacy 1h: %s", args.include_legacy_1h)
     LOGGER.info("Dry run: %s", args.dry_run)
 
-    started_at = _utc_now_iso()
+    started_at = utc_now_iso()
     results: List[Dict[str, Any]] = []
 
     try:
@@ -376,9 +309,9 @@ def main() -> None:
     except Exception as exc:
         status = "ERROR"
         manifest = {
-            "created_at_utc": _utc_now_iso(),
+            "created_at_utc": utc_now_iso(),
             "started_at_utc": started_at,
-            "finished_at_utc": _utc_now_iso(),
+            "finished_at_utc": utc_now_iso(),
             "status": status,
             "error": str(exc),
             "yyyymm": yyyymm,
@@ -400,9 +333,9 @@ def main() -> None:
         raise
 
     manifest = {
-        "created_at_utc": _utc_now_iso(),
+        "created_at_utc": utc_now_iso(),
         "started_at_utc": started_at,
-        "finished_at_utc": _utc_now_iso(),
+        "finished_at_utc": utc_now_iso(),
         "status": status,
         "yyyymm": yyyymm,
         "yymm": yymm,

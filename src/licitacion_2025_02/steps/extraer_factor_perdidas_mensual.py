@@ -4,105 +4,31 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import logging
-import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from openpyxl import load_workbook
+
+from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.period import period_year_month as period_ids
+from licitacion_2025_02.infrastructure.config import load_json
+from licitacion_2025_02.infrastructure.csv_io import parse_optional_float as parse_float
+from licitacion_2025_02.infrastructure.csv_io import write_csv
+from licitacion_2025_02.infrastructure.logging import configure_logging
+from licitacion_2025_02.infrastructure.paths import find_project_root, resolve_path
 
 
 LOGGER = logging.getLogger("perdidas_monthly")
 
-PERIOD_RE = re.compile(r"^(?P<y>\d{4})[-_/]?(?P<m>\d{2})$")
-YYYYMM_RE = re.compile(r"^(?P<y>\d{4})(?P<m>\d{2})$")
-YYMM_RE = re.compile(r"^(?P<yy>\d{2})(?P<mm>\d{2})$")
 
 OUTPUT_FIELDS = [
     "mes",
     "sistema",
     "factor_perdidas",
 ]
-
-
-def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def find_project_root(start: Path) -> Path:
-    start = start.resolve()
-
-    for path in [start] + list(start.parents):
-        if (path / "src").is_dir():
-            return path
-
-    return start.parent
-
-
-def load_json(path: Path) -> Dict[str, Any]:
-    if not path.exists():
-        raise FileNotFoundError(f"No existe archivo JSON: {path}")
-
-    text = path.read_text(encoding="utf-8").strip()
-    if not text:
-        raise ValueError(f"El archivo JSON está vacío: {path}")
-
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"JSON inválido en {path}: {exc}") from exc
-
-    if not isinstance(data, dict):
-        raise ValueError(f"El JSON debe tener un objeto raíz: {path}")
-
-    return data
-
-
-def resolve_path(root: Path, maybe_rel: str) -> Path:
-    path = Path(maybe_rel)
-    return (root / path).resolve() if not path.is_absolute() else path.resolve()
-
-
-def period_ids(period: str) -> tuple[str, str, int, int]:
-    """
-    Devuelve:
-      - yyyymm
-      - yymm
-      - year
-      - month
-    """
-    value = period.strip()
-
-    match = PERIOD_RE.match(value)
-    if match:
-        year = int(match.group("y"))
-        month = int(match.group("m"))
-        if not (1 <= month <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{year}{month:02d}", f"{str(year)[2:]}{month:02d}", year, month
-
-    match = YYYYMM_RE.match(value)
-    if match:
-        year = int(match.group("y"))
-        month = int(match.group("m"))
-        if not (1 <= month <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{year}{month:02d}", f"{str(year)[2:]}{month:02d}", year, month
-
-    match = YYMM_RE.match(value)
-    if match:
-        year = 2000 + int(match.group("yy"))
-        month = int(match.group("mm"))
-        if not (1 <= month <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{year}{month:02d}", f"{str(year)[2:]}{month:02d}", year, month
-
-    raise ValueError(
-        f"Formato de periodo no reconocido: '{period}'. Usa 'YYYY-MM', 'YYYYMM' o 'YYMM'."
-    )
 
 
 def parse_month_cell(value: Any) -> Optional[date]:
@@ -134,49 +60,6 @@ def parse_month_cell(value: Any) -> Optional[date]:
             continue
 
     return None
-
-
-def parse_float(value: Any) -> Optional[float]:
-    if value is None:
-        return None
-
-    if isinstance(value, (int, float)):
-        return float(value)
-
-    text = str(value).strip()
-    if text == "":
-        return None
-
-    text = text.replace(" ", "")
-
-    if "," in text and "." in text:
-        if text.rfind(",") > text.rfind("."):
-            text = text.replace(".", "").replace(",", ".")
-        else:
-            text = text.replace(",", "")
-    elif "," in text:
-        text = text.replace(",", ".")
-
-    try:
-        return float(text)
-    except ValueError:
-        return None
-
-
-def write_csv(
-    path: Path,
-    fieldnames: List[str],
-    rows: List[Dict[str, Any]],
-    delimiter: str = ";",
-) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-
-    with path.open("w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=fieldnames, delimiter=delimiter)
-        writer.writeheader()
-
-        for row in rows:
-            writer.writerow(row)
 
 
 def extract_perdidas_monthly(
@@ -311,7 +194,7 @@ def extract_perdidas_monthly(
     ]
 
     summary = {
-        "created_at_utc": _utc_now_iso(),
+        "created_at_utc": utc_now_iso(),
         "yyyymm": yyyymm,
         "yymm": yymm,
         "month": f"{year}-{month:02d}",
@@ -359,7 +242,7 @@ def extract_perdidas_monthly(
         )
 
     manifest = {
-        "created_at_utc": _utc_now_iso(),
+        "created_at_utc": utc_now_iso(),
         "yyyymm": yyyymm,
         "yymm": yymm,
         "methodology": summary["methodology"],
@@ -427,10 +310,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_arg_parser().parse_args()
 
-    logging.basicConfig(
-        level=getattr(logging, args.log_level.upper(), logging.INFO),
-        format="%(asctime)s | %(levelname)s | %(message)s",
-    )
+    configure_logging(args.log_level)
 
     periodo_input = args.yymm.strip() if args.yymm else args.periodo.strip()
     yyyymm, yymm, year, month = period_ids(periodo_input)

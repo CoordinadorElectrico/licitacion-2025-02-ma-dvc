@@ -9,16 +9,26 @@ import json
 import logging
 import re
 from collections import Counter, defaultdict
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
+
+from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.calendar import (
+    calendar_issues,
+    calendar_metrics_from_qh,
+    expected_profile_for_period,
+    raise_if_critical,
+)
+from licitacion_2025_02.domain.period import period_ids, year_month as period_year_month
+from licitacion_2025_02.infrastructure.config import load_calendar_config, load_json
+from licitacion_2025_02.infrastructure.csv_io import csv_encoding, parse_float
+from licitacion_2025_02.infrastructure.logging import configure_logging
+from licitacion_2025_02.infrastructure.paths import find_project_root, resolve_path
 
 
 LOGGER = logging.getLogger("dvc_build_15min")
 
-PERIOD_RE = re.compile(r"^(?P<y>\d{4})[-_/]?(?P<m>\d{2})$")
-YYYYMM_RE = re.compile(r"^(?P<y>\d{4})(?P<m>\d{2})$")
-YYMM_RE = re.compile(r"^(?P<yy>\d{2})(?P<mm>\d{2})$")
 
 DATE_TIME_RE = re.compile(
     r"^\s*"
@@ -78,92 +88,8 @@ DIAGNOSTIC_FIELDS = [
 ]
 
 
-def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def find_project_root(start: Path) -> Path:
-    start = start.resolve()
-
-    for path in [start] + list(start.parents):
-        if (path / "src").is_dir():
-            return path
-
-    return start.parent
-
-
-def load_json(path: Path) -> Dict[str, Any]:
-    if not path.exists():
-        raise FileNotFoundError(f"No existe archivo JSON: {path}")
-
-    text = path.read_text(encoding="utf-8").strip()
-    if not text:
-        raise ValueError(f"El archivo JSON está vacío: {path}")
-
-    data = json.loads(text)
-
-    if not isinstance(data, dict):
-        raise ValueError(f"El JSON debe tener un objeto raíz: {path}")
-
-    return data
-
-
-def resolve_path(root: Path, maybe_rel: str) -> Path:
-    path = Path(maybe_rel)
-    return (root / path).resolve() if not path.is_absolute() else path.resolve()
-
-
-def csv_encoding(encoding: str) -> str:
-    normalized = encoding.lower().replace("_", "-")
-    return "utf-8-sig" if normalized == "utf-8" else encoding
-
-
-def period_ids(period: str) -> tuple[str, str]:
-    value = period.strip()
-
-    match = PERIOD_RE.match(value)
-    if match:
-        yyyy = match.group("y")
-        mm = match.group("m")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{yyyy}{mm}", f"{yyyy[2:]}{mm}"
-
-    match = YYYYMM_RE.match(value)
-    if match:
-        yyyy = match.group("y")
-        mm = match.group("m")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{yyyy}{mm}", f"{yyyy[2:]}{mm}"
-
-    match = YYMM_RE.match(value)
-    if match:
-        yy = match.group("yy")
-        mm = match.group("mm")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"20{yy}{mm}", f"{yy}{mm}"
-
-    raise ValueError(
-        f"Formato de periodo no reconocido: '{period}'. Usa 'YYYY-MM', 'YYYYMM' o 'YYMM'."
-    )
-
-
-def period_year_month(period: str) -> Tuple[int, int]:
-    yyyymm, _ = period_ids(period)
-    return int(yyyymm[:4]), int(yyyymm[4:6])
-
-
 def normalize(value: Any) -> str:
     return str(value).strip().upper()
-
-
-def parse_float(value: Any) -> float:
-    text = str(value).strip().replace(",", ".")
-    if text == "":
-        return 0.0
-    return float(text)
 
 
 def parse_optional_int(value: Any) -> Optional[int]:
@@ -294,34 +220,6 @@ def month_dates(year: int, month: int) -> List[date]:
         current += timedelta(days=1)
 
     return out
-
-
-def load_calendar_config(repo_root: Path) -> Tuple[Optional[Path], Dict[str, Any]]:
-    path = (repo_root / "config" / "calendario_operacional.json").resolve()
-
-    if not path.exists():
-        LOGGER.warning("No existe configuración de calendario operacional: %s", path)
-        return None, {}
-
-    return path, load_json(path)
-
-
-def expected_profile_for_period(
-    calendar_config: Mapping[str, Any],
-    period: str,
-) -> Optional[Dict[str, Any]]:
-    yyyymm, _ = period_ids(period)
-    profiles = calendar_config.get("expected_month_profiles", {})
-
-    if not isinstance(profiles, Mapping):
-        return None
-
-    profile = profiles.get(yyyymm)
-
-    if not isinstance(profile, Mapping):
-        return None
-
-    return dict(profile)
 
 
 def operational_hours_for_date(
@@ -693,166 +591,6 @@ def cleanup_tmp(paths: List[Path]) -> None:
 def replace_tmp(tmp_path: Path, final_path: Path) -> None:
     final_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path.replace(final_path)
-
-
-def calendar_metrics_from_qh(
-    observed_qh: Set[int],
-    *,
-    month_index: Dict[int, Dict[str, Any]],
-    scope_name: str,
-    expected_profile: Optional[Mapping[str, Any]],
-) -> Dict[str, Any]:
-    valid_qh = {qh for qh in observed_qh if qh in month_index}
-    hour_keys = {
-        (
-            str(month_index[qh]["fecha_operacional"]),
-            int(month_index[qh]["hora_operacional"]),
-        )
-        for qh in valid_qh
-    }
-
-    hours_by_day: Dict[str, Set[int]] = defaultdict(set)
-    quarters_by_hour: Dict[Tuple[str, int], Set[int]] = defaultdict(set)
-
-    for qh in valid_qh:
-        meta = month_index[qh]
-        day = str(meta["fecha_operacional"])
-        hour = int(meta["hora_operacional"])
-        quarter = int(meta["cuarto_hora"])
-
-        hours_by_day[day].add(hour)
-        quarters_by_hour[(day, hour)].add(quarter)
-
-    day_profiles: List[Dict[str, Any]] = []
-    day_profile_counts: Counter[str] = Counter()
-    day_hour_distribution: Counter[str] = Counter()
-    missing_quarter_count = 0
-
-    for day in sorted(hours_by_day):
-        hours = sorted(hours_by_day[day])
-        hour_count = len(hours)
-
-        if hour_count == 23:
-            profile = "23h_day"
-        elif hour_count == 24:
-            profile = "24h_day"
-        elif hour_count == 25:
-            profile = "25h_day"
-        else:
-            profile = "non_standard_day"
-
-        day_profile_counts[profile] += 1
-        day_hour_distribution[str(hour_count)] += 1
-
-        day_missing = 0
-        for hour in hours:
-            missing = {1, 2, 3, 4} - quarters_by_hour[(day, hour)]
-            day_missing += len(missing)
-
-        missing_quarter_count += day_missing
-
-        day_profiles.append(
-            {
-                "fecha_operacional": day,
-                "operational_hours": hours,
-                "operational_hour_count": hour_count,
-                "interval_count": sum(
-                    len(quarters_by_hour[(day, hour)])
-                    for hour in hours
-                ),
-                "missing_quarter_count": day_missing,
-                "profile": profile,
-            }
-        )
-
-    metrics = {
-        "scope_name": scope_name,
-        "calendar_model": "operational_calendar",
-        "primary_interval_key": "intervalo_operacional",
-        "timestamp_policy": "auxiliary_only",
-        "unique_operational_hours": len(hour_keys),
-        "unique_operational_15min_intervals": len(valid_qh),
-        "day_count": len(hours_by_day),
-        "day_profile_counts": dict(sorted(day_profile_counts.items())),
-        "day_hour_distribution": dict(sorted(day_hour_distribution.items())),
-        "missing_quarter_count": missing_quarter_count,
-        "has_23h_day": day_profile_counts.get("23h_day", 0) > 0,
-        "has_25h_day": day_profile_counts.get("25h_day", 0) > 0,
-        "day_profiles": day_profiles,
-    }
-
-    if expected_profile:
-        expected_hours = expected_profile.get("expected_operational_hours")
-        expected_intervals = expected_profile.get("expected_15min_intervals_per_zone")
-
-        metrics["expected_month_profile"] = dict(expected_profile)
-        metrics["expected_operational_hours_match"] = (
-            expected_hours is None or len(hour_keys) == int(expected_hours)
-        )
-        metrics["expected_15min_intervals_match"] = (
-            expected_intervals is None or len(valid_qh) == int(expected_intervals)
-        )
-
-    return metrics
-
-
-def calendar_issues(metrics: Mapping[str, Any]) -> List[Dict[str, Any]]:
-    issues: List[Dict[str, Any]] = []
-    expected = metrics.get("expected_month_profile")
-
-    if isinstance(expected, Mapping):
-        expected_hours = expected.get("expected_operational_hours")
-        expected_intervals = expected.get("expected_15min_intervals_per_zone")
-
-        if expected_hours is not None and int(metrics["unique_operational_hours"]) != int(expected_hours):
-            issues.append(
-                {
-                    "severity": "ERROR",
-                    "code": "EXPECTED_OPERATIONAL_HOUR_COUNT_MISMATCH",
-                    "message": (
-                        f"Horas operacionales observadas={metrics['unique_operational_hours']} "
-                        f"esperadas={expected_hours}."
-                    ),
-                }
-            )
-
-        if (
-            expected_intervals is not None
-            and int(metrics["unique_operational_15min_intervals"]) != int(expected_intervals)
-        ):
-            issues.append(
-                {
-                    "severity": "ERROR",
-                    "code": "EXPECTED_15MIN_INTERVAL_COUNT_MISMATCH",
-                    "message": (
-                        f"Intervalos 15min observados={metrics['unique_operational_15min_intervals']} "
-                        f"esperados={expected_intervals}."
-                    ),
-                }
-            )
-
-    if int(metrics.get("missing_quarter_count", 0)) > 0:
-        issues.append(
-            {
-                "severity": "ERROR",
-                "code": "MISSING_QUARTERS",
-                "message": f"Faltan cuartos de hora: {metrics['missing_quarter_count']}.",
-            }
-        )
-
-    return issues
-
-
-def raise_if_critical(issues: List[Mapping[str, Any]]) -> None:
-    critical = [
-        issue
-        for issue in issues
-        if str(issue.get("severity", "")).upper() in {"ERROR", "CRITICAL"}
-    ]
-
-    if critical:
-        details = "; ".join(str(issue.get("message", issue)) for issue in critical)
-        raise ValueError(f"Validación de calendario operacional fallida: {details}")
 
 
 def construir_retiros_asignados_15min(
@@ -1229,7 +967,7 @@ def construir_retiros_asignados_15min(
         }
 
         summary = {
-            "created_at_utc": _utc_now_iso(),
+            "created_at_utc": utc_now_iso(),
             "methodology": {
                 "status": "productive",
                 "script_role": "retiros_asignados_quinceminutales",
@@ -1301,7 +1039,7 @@ def construir_retiros_asignados_15min(
             )
 
         manifest = {
-            "created_at_utc": _utc_now_iso(),
+            "created_at_utc": utc_now_iso(),
             "methodology": summary["methodology"],
             "inputs": {
                 "retiros_15min": str(retiros_15min_path),
@@ -1367,10 +1105,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_arg_parser().parse_args()
 
-    logging.basicConfig(
-        level=getattr(logging, args.log_level.upper(), logging.INFO),
-        format="%(asctime)s | %(levelname)s | %(message)s",
-    )
+    configure_logging(args.log_level)
 
     periodo_input = args.yymm.strip() if args.yymm else args.periodo.strip()
     yyyymm, _ = period_ids(periodo_input)
