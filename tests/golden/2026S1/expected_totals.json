@@ -1,0 +1,301 @@
+{
+  "schema_version": "1.0.0",
+  "baseline_id": "ma_dvc_2026s1_validated_v0.3.1",
+  "description": "Baseline técnico validado internamente de enero a junio de 2026 para pruebas de regresión de la versión 0.4.0.",
+  "source": {
+    "engine_git_commit": "c555d4fcaa3b5b94ad8929791c3db8b5b8026bff",
+    "reference_state_git_commit": "6d2ec33a376deef3e1841837ee8a9c7a4e704c90",
+    "reference_state_branch": "test/040-baseline-2026s1",
+    "release_target": "v0.3.1",
+    "methodology_id": "ma_dvc_15min_valoriza_luego_agrega",
+    "calendar_extension": "calendario_operacional_v0_3_0",
+    "v03_schema_note": "La columna precio_contrato_usd_mwh de MAi v0.3 representa PCi; el precio indexado se deriva como PCi - MAi."
+  },
+  "tolerances": {
+    "energy_mwh_abs": "0.000001",
+    "dvc_usd_abs": "0.01",
+    "indexed_price_usd_mwh_abs": "0.000000001",
+    "interval_count_abs": 0,
+    "hour_count_abs": 0
+  },
+  "periods": {
+    "202601": {
+      "operational_hours": 744,
+      "operational_intervals": {
+        "z2": 2976,
+        "z3": 2976
+      },
+      "indexed_energy_price_usd_mwh": "98.903110456485",
+      "equivalent_energy_mwh": {
+        "z2": "26320.239077377387",
+        "z3": "105805.587719882367",
+        "total": "132125.826797259754"
+      },
+      "dvc_usd": {
+        "z2": "-976440.929351520715",
+        "z3": "-4012130.156474908864",
+        "total": "-4988571.085826429594"
+      },
+      "validated_output_artifacts": {
+        "dvc_horario": {
+          "path": "reports/dvc/202601/dvc_horario__202601.csv",
+          "sha256": "1d9004e232626cc7f070455acae534686fb20a8a4eb5282a6db23378fc8c9c19"
+        },
+        "dvc_15min": {
+          "path": "reports/dvc/202601/dvc_15min__202601.csv",
+          "sha256": "a0ac5034e7ba4079ae9b4ac9308b046fde411677408332f95ce349ac02d4cbba"
+        }
+      }
+    },
+    "202602": {
+      "operational_hours": 672,
+      "operational_intervals": {
+        "z2": 2688,
+        "z3": 2688
+      },
+      "indexed_energy_price_usd_mwh": "99.038521563322",
+      "equivalent_energy_mwh": {
+        "z2": "24107.138655893818",
+        "z3": "88774.274088454463",
+        "total": "112881.412744348281"
+      },
+      "dvc_usd": {
+        "z2": "-875829.782435806304",
+        "z3": "-3273683.662784841272",
+        "total": "-4149513.445220647548"
+      },
+      "validated_output_artifacts": {
+        "dvc_horario": {
+          "path": "reports/dvc/202602/dvc_horario__202602.csv",
+          "sha256": "5e069409b194256de8fcdcdb9593533073530685e63c31fddae2312c51851578"
+        },
+        "dvc_15min": {
+          "path": "reports/dvc/202602/dvc_15min__202602.csv",
+          "sha256": "7bd1649696c8f511256315b40204e09427d6befb2e2f0901508f84fceefe3269"
+        }
+      }
+    },
+    "202603": {
+      "operational_hours": 744,
+      "operational_intervals": {
+        "z2": 2976,
+        "z3": 2976
+      },
+      "indexed_energy_price_usd_mwh": "99.114610679810",
+      "equivalent_energy_mwh": {
+        "z2": "23393.859469320434",
+        "z3": "81027.451835727087",
+        "total": "104421.311305047521"
+      },
+      "dvc_usd": {
+        "z2": "-677828.701681526946",
+        "z3": "-2388208.609475067109",
+        "total": "-3066037.311156594060"
+      },
+      "validated_output_artifacts": {
+        "dvc_horario": {
+          "path": "reports/dvc/202603/dvc_horario__202603.csv",
+          "sha256": "bbec365d31ee131c73c5bc1e1be3389d112dd82a85ba5e1c1da9d5cd63c7d678"
+        },
+        "dvc_15min": {
+          "path": "reports/dvc/202603/dvc_15min__202603.csv",
+          "sha256": "4f4ea214eb48834ac25688676ba1f5f04ab5bced4608de4afdaac737bf775005"
+        }
+      }
+    },
+    "202604": {
+      "operational_hours": 721,
+      "operational_intervals": {
+        "z2": 2884,
+        "z3": 2884
+      },
+      "indexed_energy_price_usd_mwh": "99.226935135763",
+      "equivalent_energy_mwh": {
+        "z2": "21872.803102930200",
+        "z3": "76725.979288345928",
+        "total": "98598.782391276128"
+      },
+      "dvc_usd": {
+        "z2": "-565910.997924658800",
+        "z3": "-2048265.174969115482",
+        "total": "-2614176.172893774287"
+      },
+      "validated_output_artifacts": {
+        "dvc_horario": {
+          "path": "reports/dvc/202604/dvc_horario__202604.csv",
+          "sha256": "400321a6fb9181f0b22b6eb3f05948c89f8b4193bd8e8362e8a417a9486792a3"
+        },
+        "dvc_15min": {
+          "path": "reports/dvc/202604/dvc_15min__202604.csv",
+          "sha256": "31752b6ead15e51e709488fb5c0d8f74251997a24ae07556d57e0906a75628e5"
+        }
+      }
+    },
+    "202605": {
+      "operational_hours": 744,
+      "operational_intervals": {
+        "z2": 2976,
+        "z3": 2976
+      },
+      "indexed_energy_price_usd_mwh": "99.370092756804",
+      "equivalent_energy_mwh": {
+        "z2": "24899.040094727105",
+        "z3": "84079.171365688966",
+        "total": "108978.211460416071"
+      },
+      "dvc_usd": {
+        "z2": "-176695.439861546014",
+        "z3": "-692382.663179342944",
+        "total": "-869078.103040888951"
+      },
+      "validated_output_artifacts": {
+        "dvc_horario": {
+          "path": "reports/dvc/202605/dvc_horario__202605.csv",
+          "sha256": "0c1cfa34cd0394762c159789f66b772aa8a3cd046ed0f7e150d933b68da134af"
+        },
+        "dvc_15min": {
+          "path": "reports/dvc/202605/dvc_15min__202605.csv",
+          "sha256": "9c9c16ac91ff1399aed18fcfcdb1da32d1a8b4d2009dadd2088ebcd84555e853"
+        }
+      }
+    },
+    "202606": {
+      "operational_hours": 720,
+      "operational_intervals": {
+        "z2": 2880,
+        "z3": 2880
+      },
+      "indexed_energy_price_usd_mwh": "99.645960397492",
+      "equivalent_energy_mwh": {
+        "z2": "25468.842444039329",
+        "z3": "86690.392242561265",
+        "total": "112159.234686600594"
+      },
+      "dvc_usd": {
+        "z2": "136842.832700917217",
+        "z3": "404737.841676242539",
+        "total": "541580.674377159764"
+      },
+      "validated_output_artifacts": {
+        "dvc_horario": {
+          "path": "reports/dvc/202606/dvc_horario__202606.csv",
+          "sha256": "e24a47b11c953fe40982331630c54554351de383e7809c0a7acf4ec17fe8b6bf"
+        },
+        "dvc_15min": {
+          "path": "reports/dvc/202606/dvc_15min__202606.csv",
+          "sha256": "c7afcb3b136472ef60c2db38105f5c81ebfaf0d7936fd36bc5665664445f58d3"
+        }
+      }
+    }
+  },
+  "semester_totals": {
+    "operational_hours": 4345,
+    "equivalent_energy_mwh": {
+      "z2": "146061.922844288273",
+      "z3": "523102.856540660076",
+      "total": "669164.779384948349"
+    },
+    "dvc_usd": {
+      "z2": "-3135863.018554141562",
+      "z3": "-12009932.425207033132",
+      "total": "-15145795.443761174676"
+    }
+  },
+  "reference_inputs": {
+    "ma_template": {
+      "path": "templates/ma/MA_Licitacion2025_02_template.xlsx",
+      "sha256": "50cbbd4d71ecfa51a2543a9e58378b7f1e465867466eda8341c91cacc40db2d3"
+    },
+    "losses_2026": {
+      "path": "inputs/annual/2026/dvc/perdidas_zonales/2026-ART-Perdidas Zonales.xlsx",
+      "sha256": "c64bc28c2755e2d36c258b5f7e8ee078166fc67c59d00b21341352a13f632db7"
+    },
+    "fr_2026s1": {
+      "path": "inputs/semester/2026S1/dvc/factores_referenciacion/FR_Tablas_1erSem2026.xlsx",
+      "sha256": "734eb73ba0c95f9c6f0c15dda4493326283b110da196592a27b93d873995302a"
+    },
+    "purchase_points_2026s1": {
+      "path": "inputs/semester/2026S1/dvc/puntos_compra/puntos_compra_licitacion_2025_02__2026S1.csv",
+      "sha256": "975d48c6a73b4fa0c78447261f4514c652268e94922cf86fd181bc353f4e6b4e"
+    },
+    "withdrawal_bar_dictionary_2026s1": {
+      "path": "inputs/semester/2026S1/dvc/diccionario_barras_retiro/diccionario_barras_retiro_fr__2026S1.csv",
+      "sha256": "cec884b9120fe8e966159c699d858f1c5aae55c1f64d007490cce562d2e19a00"
+    },
+    "cge_restrictions_2026": {
+      "path": "inputs/annual/2026/dvc/restricciones_cge/restricciones_puntos_compra_cge__2026.csv",
+      "sha256": "91a42d55f86139a4af7b3be391f6b7ef44dae4905d8163f3d08499f9d6d076e7"
+    },
+    "target_owners": {
+      "path": "inputs/master/dvc/propietarios_objetivo_licitacion_2025_02.csv",
+      "sha256": "70c8e99aaa27b76e41868dd5e0150c4dbd206fc697af18486f4ce19d3fd193f0"
+    }
+  },
+  "monthly_input_hashes": {
+    "202601": {
+      "dx_assignment": {
+        "path": "inputs/monthly/202601/dvc/asignacion_dx/Asignacion DX 2601Def.csv",
+        "sha256": "fe820b67f015e2ccf359c0b6c6ef6ea242c75a11b0d4778bb1f40d3610f8fafa"
+      },
+      "purchase_point_modulation": {
+        "path": "inputs/monthly/202601/dvc/modulacion/modulacion_puntos_compra__202601.csv",
+        "sha256": "bdabd4f500a425424107e69e6e9ad71b94217d592a80cb834464bcb408601a42"
+      }
+    },
+    "202602": {
+      "dx_assignment": {
+        "path": "inputs/monthly/202602/dvc/asignacion_dx/Asignacion DX 2602Def.csv",
+        "sha256": "a02a71bc4eba5740e51b01ee550e7b503cc95af4d56d7e17e5ef19e52838b970"
+      },
+      "purchase_point_modulation": {
+        "path": "inputs/monthly/202602/dvc/modulacion/modulacion_puntos_compra__202602.csv",
+        "sha256": "bdabd4f500a425424107e69e6e9ad71b94217d592a80cb834464bcb408601a42"
+      }
+    },
+    "202603": {
+      "dx_assignment": {
+        "path": "inputs/monthly/202603/dvc/asignacion_dx/Asignacion DX 2603Def.csv",
+        "sha256": "f81790001a1d16ea5f6725f44b1835fd1a75e3ec1625ec12f4e94d55b9b1f845"
+      },
+      "purchase_point_modulation": {
+        "path": "inputs/monthly/202603/dvc/modulacion/modulacion_puntos_compra__202603.csv",
+        "sha256": "bdabd4f500a425424107e69e6e9ad71b94217d592a80cb834464bcb408601a42"
+      }
+    },
+    "202604": {
+      "dx_assignment": {
+        "path": "inputs/monthly/202604/dvc/asignacion_dx/Asignacion DX 2604Def.csv",
+        "sha256": "2ffadc0da845f46a554b7ba110af29cde6587fd211f7c582d1036d343a631ca5"
+      },
+      "purchase_point_modulation": {
+        "path": "inputs/monthly/202604/dvc/modulacion/modulacion_puntos_compra__202604.csv",
+        "sha256": "4ed6619a1010090adce66d9cdc74a4c5815ea32ab2f1a03d0f3a167ed53872f6"
+      }
+    },
+    "202605": {
+      "dx_assignment": {
+        "path": "inputs/monthly/202605/dvc/asignacion_dx/Asignacion DX 2605Def.csv",
+        "sha256": "7230c82fd6c872f89a27193f966b9e9beb4fd91b2b60ab10153e85aa746c3450"
+      },
+      "purchase_point_modulation": {
+        "path": "inputs/monthly/202605/dvc/modulacion/modulacion_puntos_compra__202605.csv",
+        "sha256": "4ed6619a1010090adce66d9cdc74a4c5815ea32ab2f1a03d0f3a167ed53872f6"
+      }
+    },
+    "202606": {
+      "dx_assignment": {
+        "path": "inputs/monthly/202606/dvc/asignacion_dx/Asignacion DX 2606Def.csv",
+        "sha256": "c8ed467d33630621cbcbf28f77ea9e5bdac41ba8d82f4a02853c8980eade5f33"
+      },
+      "purchase_point_modulation": {
+        "path": "inputs/monthly/202606/dvc/modulacion/modulacion_puntos_compra__202606.csv",
+        "sha256": "4ed6619a1010090adce66d9cdc74a4c5815ea32ab2f1a03d0f3a167ed53872f6"
+      }
+    }
+  },
+  "limitations": [
+    "Los balances raw de gran tamaño no se hashean en esta fase.",
+    "Los hashes de Excel y manifests generados no se usan como aserción numérica por contener metadatos variables.",
+    "Las aserciones de regresión se basan en totales, conteos, precios y tolerancias explícitas."
+  ]
+}
