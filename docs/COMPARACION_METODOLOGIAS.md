@@ -605,4 +605,3 @@ La comparación metodológica es parte esencial de la refactorización. No basta
 Desde `v0.3.0`, la comparación también debe probar que el calendario operacional fue tratado correctamente, especialmente en abril y septiembre.
 
 La comparación debe demostrar que el cambio metodológico preserva consistencia económica, trazabilidad temporal y robustez operacional frente a meses con cantidad variable de horas.
-

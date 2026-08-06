@@ -280,7 +280,7 @@ def main() -> None:
         level=getattr(logging, args.log_level.upper(), logging.INFO),
         format="%(asctime)s | %(levelname)s | %(message)s",
     )
-    
+
     LOGGER.warning(
     "Ejecución legacy: agregar_cmg_a_horario.py genera CMg horario promedio. "
     "Esta salida no debe alimentar la metodología productiva MA/DVC v0.2.0."
