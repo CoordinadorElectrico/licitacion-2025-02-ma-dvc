@@ -1,6 +1,6 @@
 # Operación mensual — Licitación 2025/02 MA/DVC
 
-Este documento describe el procedimiento operativo mensual para ejecutar el cálculo del MA y la DVC de la Licitación 2025/02 bajo la metodología `v0.3.0`.
+Este documento describe el procedimiento operativo mensual para ejecutar el cálculo del MA y la DVC de la Licitación 2025/02 bajo el motor en desarrollo de `v0.4.0`.
 
 La regla operativa principal es:
 
@@ -192,7 +192,7 @@ En septiembre, no debe crearse una hora sintética para completar 24 horas.
 
 ## 6. Flujo mensual productivo
 
-El flujo mensual oficial bajo metodología `v0.3.0` es:
+El flujo mensual productivo en `v0.4.0` es:
 
 ```text
 1. Verificar insumos CMg 15min.
@@ -216,6 +216,8 @@ El flujo mensual oficial bajo metodología `v0.3.0` es:
 
 ## 7. Ejecución MA quinceminutal
 
+Desde la Fase 5, `PrecioEnergía`, `PCi` y `MAi` se calculan en Python puro con precisión decimal. Microsoft Excel no es requerido para calcular ni para generar las salidas productivas; su uso queda limitado a un control opcional independiente.
+
 ### 7.1 Verificar plantilla MA
 
 Revisar manualmente:
@@ -224,14 +226,15 @@ Revisar manualmente:
 templates/ma/MA_Licitacion2025_02_template.xlsx
 ```
 
+La plantilla se revisa como artefacto de reporte y control. Los CPI, parámetros contractuales, puntos de oferta y umbrales productivos provienen de la configuración tipada y de `inputs/reference/`.
+
 Validar:
 
 ```text
-Índices CNE
-Precio
-parámetros de mecanismo
-barras de oferta
-fórmulas internas
+formato del reporte
+hojas esperadas
+fórmulas históricas de control opcional
+ausencia de errores de presentación
 ```
 
 ### 7.2 Ejecutar pipeline MA
@@ -240,12 +243,12 @@ fórmulas internas
 python src\licitacion_2025_02\pipelines\procesar_cmg_pipeline.py --periodo 2026-02
 ```
 
-El pipeline productivo debe ejecutar:
+El pipeline productivo ejecuta:
 
 ```text
 extraer_cmg_barras.py
-calcular_mai_15min.py
-generar_reporte_ma_excel.py
+calcular_mai_15min.py       → motor contractual Python
+generar_reporte_ma_excel.py → reporte desde resultados Python
 ```
 
 ### 7.3 Verificar salidas MA
@@ -280,6 +283,32 @@ Esperado:
 2884
 4
 ```
+
+---
+
+### 7.5 Control opcional Excel/Python
+
+En Windows con Microsoft Excel instalado, puede ejecutarse un control independiente:
+
+```bat
+ma-dvc validate excel-ma 2026-02
+```
+
+Este comando compara las fórmulas históricas de la plantilla contra el motor Python. No alimenta la corrida productiva y no es requisito para calcular MA o DVC.
+
+### 7.6 Campos MAi canónicos
+
+Las salidas nuevas deben contener:
+
+```text
+precio_energia_indexado_usd_mwh
+pci_usd_mwh
+mai_usd_mwh
+banda_ma
+motor_calculo
+```
+
+No interpretar `PCi` como precio contractual mensual. El precio mensual es `precio_energia_indexado_usd_mwh`.
 
 ---
 
