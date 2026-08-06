@@ -11,7 +11,8 @@
     "raw_dir": "data/raw",
     "processed_dir": "data/processed",
     "reports_dir": "reports",
-    "template_ma_path": "templates/ma/MA_Licitacion2025_02_template.xlsx"
+    "template_ma_path": "templates/ma/MA_Licitacion2025_02_template.xlsx",
+    "contract_config_path": "config/contracts/licitacion_2025_02.toml"
   },
   "input": {
     "raw_subdir_cmg": "cmg",
@@ -44,19 +45,5 @@
     "template_mai_1h_z2": "mai_1h__z2__{yyyymm}.csv",
     "template_mai_1h_z3": "mai_1h__z3__{yyyymm}.csv",
     "role": "comparacion_metodologica"
-  },
-  "targets": [
-    {
-      "barra": "A.JAHUEL",
-      "tension": 220,
-      "zona": "z2",
-      "role": "barra_oferta"
-    },
-    {
-      "barra": "CHARRUA",
-      "tension": 220,
-      "zona": "z3",
-      "role": "barra_oferta"
-    }
-  ]
+  }
 }

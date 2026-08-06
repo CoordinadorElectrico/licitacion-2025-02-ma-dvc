@@ -23,6 +23,7 @@ from openpyxl import load_workbook
 from openpyxl.formula.translate import Translator
 from openpyxl.workbook.properties import CalcProperties
 
+from licitacion_2025_02.application.project_configuration import load_project_configuration
 from licitacion_2025_02.application.run_context import utc_now_iso
 from licitacion_2025_02.domain.calendar import (
     calendar_metrics_from_rows,
@@ -39,15 +40,6 @@ from licitacion_2025_02.infrastructure.paths import find_project_root, resolve_p
 
 LOGGER = logging.getLogger("mai_15min")
 
-
-PMME_USD_MWH = 86.0720
-PMME_LIMITS = {
-    "0.3x": 25.8216,
-    "0.5x": 43.0360,
-    "1.0x": 86.0720,
-    "1.5x": 129.1080,
-    "1.7x": 146.3324,
-}
 
 METHODOLOGY_EXTENSION_ID = "calendario_operacional_v0_3_0"
 
@@ -743,45 +735,7 @@ def get_template_headers(ws) -> List[str]:
     return headers
 
 
-def infer_zone(target: Dict[str, Any]) -> str:
-    if target.get("zona") is not None and str(target.get("zona")).strip():
-        return str(target["zona"]).strip().lower()
-
-    barra = normalize_barra(target.get("barra", ""))
-
-    if barra == "A.JAHUEL":
-        return "z2"
-    if barra == "CHARRUA":
-        return "z3"
-
-    raise ValueError(f"No se pudo inferir zona para target: {target}")
-
-
-def load_targets(config: Dict[str, Any]) -> List[Target]:
-    targets_cfg = config.get("targets") or []
-    if not isinstance(targets_cfg, list) or not targets_cfg:
-        raise ValueError("No se encontraron targets en config/cmg_extract.json")
-
-    targets: List[Target] = []
-
-    for item in targets_cfg:
-        if not isinstance(item, dict):
-            raise ValueError(f"Target inválido: {item}")
-
-        if "barra" not in item or "tension" not in item:
-            raise ValueError(f"Target incompleto: {item}")
-
-        barra = str(item["barra"]).strip()
-        tension = int(float(str(item["tension"]).replace(",", ".")))
-        zona = infer_zone(item)
-        role = str(item.get("role")).strip() if item.get("role") is not None else None
-
-        targets.append(Target(barra=barra, tension=tension, zona=zona, role=role))
-
-    return targets
-
-
-def classify_pmme_band(cmg: Optional[float], pmme: float = PMME_USD_MWH) -> str:
+def classify_pmme_band(cmg: Optional[float], pmme: float) -> str:
     if cmg is None:
         return "sin_cmg"
 
@@ -880,6 +834,8 @@ def extract_mai_rows_from_recalculated_sheet(
     yymm: str,
     input_path: Path,
     methodology_id: str,
+    pmme_usd_mwh: float,
+    pmme_limits: Dict[str, float],
 ) -> List[Dict[str, Any]]:
     wb = load_workbook(workbook_path, data_only=True)
 
@@ -926,10 +882,10 @@ def extract_mai_rows_from_recalculated_sheet(
                 "tension": int(target.tension),
                 "cmg_usd_mwh": "" if cmg is None else cmg,
                 "precio_contrato_usd_mwh": "" if pci is None else pci,
-                "pmme_usd_mwh": PMME_USD_MWH,
-                "limite_inferior_usd_mwh": PMME_LIMITS["0.3x"],
-                "limite_superior_usd_mwh": PMME_LIMITS["1.7x"],
-                "banda_ma": classify_pmme_band(cmg),
+                "pmme_usd_mwh": pmme_usd_mwh,
+                "limite_inferior_usd_mwh": pmme_limits["0.3x"],
+                "limite_superior_usd_mwh": pmme_limits["1.7x"],
+                "banda_ma": classify_pmme_band(cmg, pmme_usd_mwh),
                 "mai_usd_mwh": mai,
                 "fuente_cmg": str(input_path),
                 "metodologia": methodology_id,
@@ -1032,8 +988,14 @@ def main() -> None:
         if args.methodology_config
         else (repo_root / "config" / "calculation_methodology.json").resolve()
     )
+    project_config = load_project_configuration(repo_root)
     calendar_config_path, calendar_config = load_calendar_config(repo_root)
     expected_profile = expected_profile_for_period(calendar_config, yyyymm) if calendar_config else None
+    pmme_usd_mwh = float(project_config.contract.ma.pmme_usd_mwh)
+    pmme_limits = {
+        key: float(value)
+        for key, value in project_config.contract.thresholds.as_labelled_mapping().items()
+    }
 
     cmg_config = load_json(cmg_config_path)
     methodology_config = load_json(methodology_config_path)
@@ -1058,11 +1020,20 @@ def main() -> None:
     delimiter = args.delimiter if args.delimiter is not None else str(input_cfg.get("delimiter", ";"))
     encoding = args.encoding if args.encoding is not None else str(input_cfg.get("encoding", "utf-8"))
 
-    targets = load_targets(cmg_config)
+    targets = [
+        Target(
+            barra=point.source_bar_name,
+            tension=point.tension_kv,
+            zona=point.zone.value.lower(),
+            role="barra_oferta_contractual",
+        )
+        for point in project_config.contract.offer_points
+    ]
 
     LOGGER.info("Periodo: %s", yyyymm)
     LOGGER.info("Config CMg: %s", cmg_config_path)
     LOGGER.info("Config metodología: %s", methodology_config_path)
+    LOGGER.info("Config contractual: %s", project_config.contract_path)
     LOGGER.info("Config calendario operacional: %s", calendar_config_path)
     LOGGER.info("Plantilla MA: %s", template_path)
     LOGGER.info("Metodología: %s", methodology_id)
@@ -1162,6 +1133,8 @@ def main() -> None:
                 yymm=yymm,
                 input_path=run.input_path,
                 methodology_id=methodology_id,
+                pmme_usd_mwh=pmme_usd_mwh,
+                pmme_limits=pmme_limits,
             )
 
             calendar_metrics = calendar_metrics_from_rows(
@@ -1225,8 +1198,8 @@ def main() -> None:
                 "timestamp_intervalo": "auxiliary_only",
                 "timestamp_is_primary_key": False,
             },
-            "pmme_usd_mwh": PMME_USD_MWH,
-            "pmme_limits": PMME_LIMITS,
+            "pmme_usd_mwh": pmme_usd_mwh,
+            "pmme_limits": pmme_limits,
             "operational_calendar": {
                 "calendar_config": str(calendar_config_path) if calendar_config_path else None,
                 "expected_month_profile": expected_profile,
@@ -1257,6 +1230,7 @@ def main() -> None:
             "configs": {
                 "cmg_extract": str(cmg_config_path),
                 "calculation_methodology": str(methodology_config_path),
+                "contract": str(project_config.contract_path),
                 "calendario_operacional": str(calendar_config_path) if calendar_config_path else None,
             },
             "template": {
@@ -1276,8 +1250,8 @@ def main() -> None:
                 "output_fields": OUTPUT_FIELDS,
             },
             "parameters": {
-                "pmme_usd_mwh": PMME_USD_MWH,
-                "pmme_limits": PMME_LIMITS,
+                "pmme_usd_mwh": pmme_usd_mwh,
+                "pmme_limits": pmme_limits,
                 "delimiter": delimiter,
                 "encoding": encoding,
             },
