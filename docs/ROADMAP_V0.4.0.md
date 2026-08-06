@@ -2,7 +2,7 @@
 
 ## Licitación 2025/02 — MA y DVC
 
-**Estado:** Fase 0 completada; Fase 1 formalizada
+**Estado:** Fases 0, 1, 2 y 3 completadas
 **Versión base estable:** `v0.3.1`
 **Versión objetivo:** `v0.4.0`
 **Responsable técnico principal:** Álvaro Arteaga
@@ -142,19 +142,29 @@ El baseline no se actualiza para hacer pasar una prueba.
 
 ### Fase 2 — Empaquetado Python profesional
 
+**Estado:** completada.
+
 - [x] Modernizar `pyproject.toml`.
 - [x] Incorporar `build-system`, dependencias y extras.
 - [x] Crear entry point `ma-dvc`.
 - [x] Incorporar lockfile y pre-commit.
 - [x] Generar wheel instalable y smoke test.
 
-**Resultado:** paquete Python instalable en modo editable y mediante wheel; versión de desarrollo centralizada en `0.4.0.dev0`; comandos `ma-dvc version` y `python -m licitacion_2025_02 version`; configuración inicial de Ruff, mypy, pytest, coverage y pre-commit. La cobertura de calidad se limita temporalmente al núcleo nuevo y se ampliará en las fases de refactorización.
+**Criterio de salida:** paquete instalable, CLI `0.4.0-dev`, build y pruebas en entornos limpios.
 
 ### Fase 3 — Fundaciones compartidas
 
-- [ ] Centralizar período, calendario, rutas, CSV, hashing, logging y errores.
-- [ ] Eliminar duplicación transversal.
-- [ ] Integrar una única implementación de calendario.
+**Estado:** completada.
+
+- [x] Centralizar período, calendario, unidades, errores y contexto de ejecución.
+- [x] Centralizar configuración, rutas, CSV, hashing y logging.
+- [x] Migrar los módulos productivos a las fundaciones compartidas.
+- [x] Eliminar redefiniciones transversales del flujo productivo.
+- [x] Trasladar calendario operacional a `domain/calendar.py`.
+- [x] Mantener un shim temporal de compatibilidad en `utils/`.
+- [x] Incorporar pruebas unitarias y controles arquitectónicos.
+
+**Criterio de salida:** una sola implementación por concepto transversal en el flujo productivo, 62 pruebas aprobadas y cobertura de las fundaciones superior al 90%.
 
 ### Fase 4 — Configuración contractual tipada
 
@@ -302,8 +312,8 @@ Reglas:
 |---|---|---|---|---|
 | 0 | Completada | mantenimiento `v0.3.1` | 2026-08-05 | baseline y repositorio regularizados |
 | 1 | Completada | `docs/040-especificacion-arquitectura` | 2026-08-05 | especificación, contrato y seis ADR |
-| 2 | Pendiente |  |  | siguiente fase |
-| 3 | Pendiente |  |  |  |
+| 2 | Completada | `feat/040-empaquetado` | 2026-08-05 | empaquetado, CLI base, build y calidad inicial |
+| 3 | Completada | `feat/040-fundaciones` | 2026-08-05 | fundaciones compartidas, migración productiva y pruebas |
 | 4 | Pendiente |  |  |  |
 | 5 | Pendiente |  |  |  |
 | 6 | Pendiente |  |  |  |

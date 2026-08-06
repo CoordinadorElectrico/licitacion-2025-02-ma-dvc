@@ -12,20 +12,23 @@ import os
 import re
 import subprocess
 import unicodedata
-from datetime import date, datetime, timezone
+from datetime import date
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 from openpyxl import load_workbook
 from openpyxl.formula.translate import Translator
 from openpyxl.workbook.properties import CalcProperties
 
+from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.period import period_ids, year_month_from_yymm
+from licitacion_2025_02.infrastructure.config import load_json
+from licitacion_2025_02.infrastructure.logging import configure_logging
+from licitacion_2025_02.infrastructure.paths import find_project_root, resolve_path
+
 
 LOGGER = logging.getLogger("ma_excel")
 
-PERIOD_RE = re.compile(r"^(?P<y>\d{4})[-_/]?(?P<m>\d{2})$")
-YYYYMM_RE = re.compile(r"^(?P<y>\d{4})(?P<m>\d{2})$")
-YYMM_RE = re.compile(r"^(?P<yy>\d{2})(?P<mm>\d{2})$")
 
 MONTHS_ES = [
     "",
@@ -52,98 +55,9 @@ PMME_THRESHOLDS = [
 ]
 
 
-def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def find_project_root(start: Path) -> Path:
-    start = start.resolve()
-
-    for path in [start] + list(start.parents):
-        if (path / "src").is_dir():
-            return path
-
-    return start.parent
-
-
-def load_json(path: Path) -> Dict[str, Any]:
-    if not path.exists():
-        raise FileNotFoundError(f"No existe archivo JSON: {path}")
-
-    text = path.read_text(encoding="utf-8").strip()
-    if not text:
-        raise ValueError(f"El archivo JSON está vacío: {path}")
-
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"JSON inválido en {path}: {exc}") from exc
-
-    if not isinstance(data, dict):
-        raise ValueError(f"El JSON debe tener un objeto raíz: {path}")
-
-    return data
-
-
-def period_ids(period: str) -> tuple[str, str]:
-    """
-    Devuelve:
-      - yyyymm para carpetas -> '202602'
-      - yymm para archivos   -> '2602'
-    """
-    value = period.strip()
-
-    match = PERIOD_RE.match(value)
-    if match:
-        yyyy = match.group("y")
-        mm = match.group("m")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{yyyy}{mm}", f"{yyyy[2:]}{mm}"
-
-    match = YYYYMM_RE.match(value)
-    if match:
-        yyyy = match.group("y")
-        mm = match.group("m")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{yyyy}{mm}", f"{yyyy[2:]}{mm}"
-
-    match = YYMM_RE.match(value)
-    if match:
-        yy = match.group("yy")
-        mm = match.group("mm")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"20{yy}{mm}", f"{yy}{mm}"
-
-    raise ValueError(
-        f"Formato de periodo no reconocido: '{period}'. Usa 'YYYY-MM', 'YYYYMM' o 'YYMM'."
-    )
-
-
-def year_month_from_yymm(yymm: str) -> Tuple[int, int]:
-    match = YYMM_RE.match(yymm.strip())
-    if not match:
-        raise ValueError(f"YYMM inválido: {yymm}")
-
-    yy = int(match.group("yy"))
-    mm = int(match.group("mm"))
-
-    if not (1 <= mm <= 12):
-        raise ValueError(f"Mes inválido en YYMM: {yymm}")
-
-    return 2000 + yy, mm
-
-
 def month_label_es(yymm: str) -> str:
     year, month = year_month_from_yymm(yymm)
     return f"{MONTHS_ES[month]} {year}"
-
-
-def resolve_path(root: Path, maybe_rel: str) -> Path:
-    path = Path(maybe_rel)
-    return (root / path).resolve() if not path.is_absolute() else path.resolve()
 
 
 def normalize_key(value: Any) -> str:
@@ -814,10 +728,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_arg_parser().parse_args()
 
-    logging.basicConfig(
-        level=getattr(logging, args.log_level.upper(), logging.INFO),
-        format="%(asctime)s | %(levelname)s | %(message)s",
-    )
+    configure_logging(args.log_level)
 
     periodo_input = args.yymm.strip() if args.yymm else args.periodo.strip()
     yyyymm, yymm = period_ids(periodo_input)
@@ -985,7 +896,7 @@ def main() -> None:
     LOGGER.info("Recálculo automático OK.")
 
     manifest = {
-        "created_at_utc": _utc_now_iso(),
+        "created_at_utc": utc_now_iso(),
         "yyyymm": yyyymm,
         "yymm": yymm,
         "month_label": month_text,

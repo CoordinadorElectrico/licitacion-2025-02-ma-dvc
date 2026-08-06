@@ -80,6 +80,8 @@ addopts = [
 markers = [
   "smoke: pruebas rápidas del empaquetado y la interfaz de consola",
   "unit: pruebas unitarias aisladas del núcleo nuevo",
+  "foundation: pruebas de las fundaciones compartidas de v0.4.0",
+  "architecture: invariantes estructurales del código productivo",
 ]
 xfail_strict = true
 
@@ -174,8 +176,12 @@ files = [
   "src/licitacion_2025_02/__main__.py",
   "src/licitacion_2025_02/_version.py",
   "src/licitacion_2025_02/cli.py",
+  "src/licitacion_2025_02/domain",
+  "src/licitacion_2025_02/infrastructure",
+  "src/licitacion_2025_02/application",
   "tests/unit",
   "tests/smoke",
+  "tests/architecture",
 ]
 exclude = [
   "^src/licitacion_2025_02/pipelines/",
