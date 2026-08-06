@@ -32,6 +32,15 @@ def as_decimal(value: DecimalLike, *, field_name: str = "valor") -> Decimal:
         raise NumericParseError(f"{field_name} no es numérico: {value!r}.") from exc
 
 
+def decimal_to_text(value: DecimalLike) -> str:
+    """Convierte un decimal a texto plano sin notación exponencial para cero."""
+
+    decimal_value = as_decimal(value)
+    if decimal_value == 0:
+        return "0"
+    return format(decimal_value, "f")
+
+
 def kwh_to_mwh(value: DecimalLike) -> Decimal:
     """Convierte kWh a MWh preservando precisión decimal."""
 
@@ -71,6 +80,7 @@ __all__ = [
     "KWH_PER_MWH",
     "DecimalLike",
     "as_decimal",
+    "decimal_to_text",
     "is_close",
     "kwh_to_mwh",
     "mwh_to_kwh",

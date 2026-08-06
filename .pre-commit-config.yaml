@@ -55,17 +55,17 @@ repos:
         language: system
         pass_filenames: false
         files: >-
-          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration)/.*\.py|tools/config/.*\.py)$
+          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration|integration)/.*\.py|tools/(config|validation)/.*\.py)$
 
       - id: pytest-foundations
         name: pytest · fundaciones compartidas
-        entry: uv run --locked --extra dev pytest -q tests/unit tests/architecture tests/configuration
+        entry: uv run --locked --extra dev pytest -q tests/unit tests/architecture tests/configuration tests/integration
         language: system
         pass_filenames: false
         stages: [pre-push]
         always_run: true
         files: >-
-          ^(src/licitacion_2025_02/(domain|infrastructure|application)/.*\.py|tests/(unit|architecture|configuration)/.*\.py|config/(contracts|calendar|references|schemas)/.*|inputs/reference/.*|tools/config/.*\.py)$
+          ^(src/licitacion_2025_02/(domain|infrastructure|application)/.*\.py|tests/(unit|architecture|configuration|integration)/.*\.py|config/(contracts|calendar|references|schemas)/.*|inputs/reference/.*|tools/config/.*\.py)$
 
       - id: configuration-check
         name: configuración · contrato y referencias

@@ -9,6 +9,7 @@ import pytest
 from licitacion_2025_02.domain.errors import NumericParseError
 from licitacion_2025_02.domain.units import (
     as_decimal,
+    decimal_to_text,
     is_close,
     kwh_to_mwh,
     mwh_to_kwh,
@@ -25,6 +26,11 @@ def test_decimal_parsing_and_quantization() -> None:
     assert as_decimal("1,25") == Decimal("1.25")
     assert as_decimal(1.25) == Decimal("1.25")
     assert quantize_decimal("1.235", 2) == Decimal("1.24")
+
+
+def test_decimal_to_text_avoids_exponential_zero() -> None:
+    assert decimal_to_text(Decimal("0E-26")) == "0"
+    assert decimal_to_text(Decimal("146.3224")) == "146.3224"
 
 
 def test_is_close_uses_explicit_absolute_tolerance() -> None:
