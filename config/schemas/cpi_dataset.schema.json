@@ -1,0 +1,73 @@
+{
+  "$defs": {
+    "ReferenceComponent": {
+      "description": "Componente regulatoria representada por un dataset.",
+      "enum": [
+        "cpi",
+        "modulation_energy"
+      ],
+      "title": "ReferenceComponent",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Metadatos e integridad del dataset CPI.",
+  "properties": {
+    "component": {
+      "$ref": "#/$defs/ReferenceComponent"
+    },
+    "dataset_id": {
+      "minLength": 1,
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "description": {
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+    },
+    "path": {
+      "minLength": 1,
+      "title": "Path",
+      "type": "string"
+    },
+    "schema_version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "series_id": {
+      "minLength": 1,
+      "title": "Series Id",
+      "type": "string"
+    },
+    "sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "source_authority": {
+      "minLength": 1,
+      "title": "Source Authority",
+      "type": "string"
+    },
+    "unit": {
+      "minLength": 1,
+      "title": "Unit",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset_id",
+    "component",
+    "series_id",
+    "description",
+    "path",
+    "sha256",
+    "source_authority",
+    "unit"
+  ],
+  "title": "CpiDatasetConfig",
+  "type": "object"
+}

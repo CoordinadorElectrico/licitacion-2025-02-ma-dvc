@@ -1,0 +1,128 @@
+{
+  "$defs": {
+    "ModulationDatasetConfig": {
+      "additionalProperties": false,
+      "description": "Dataset de modulación aplicable durante un intervalo de vigencia.",
+      "properties": {
+        "component": {
+          "$ref": "#/$defs/ReferenceComponent"
+        },
+        "dataset_id": {
+          "minLength": 1,
+          "title": "Dataset Id",
+          "type": "string"
+        },
+        "effective_from": {
+          "format": "date",
+          "title": "Effective From",
+          "type": "string"
+        },
+        "effective_to": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effective To"
+        },
+        "expected_record_count": {
+          "exclusiveMinimum": 0,
+          "title": "Expected Record Count",
+          "type": "integer"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "published_on": {
+          "format": "date",
+          "title": "Published On",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "source_document": {
+          "minLength": 1,
+          "title": "Source Document",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dataset_id",
+        "component",
+        "effective_from",
+        "published_on",
+        "source_document",
+        "path",
+        "sha256",
+        "expected_record_count"
+      ],
+      "title": "ModulationDatasetConfig",
+      "type": "object"
+    },
+    "ReferenceComponent": {
+      "description": "Componente regulatoria representada por un dataset.",
+      "enum": [
+        "cpi",
+        "modulation_energy"
+      ],
+      "title": "ReferenceComponent",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Registro no solapado de tablas de modulación de energía.",
+  "properties": {
+    "datasets": {
+      "items": {
+        "$ref": "#/$defs/ModulationDatasetConfig"
+      },
+      "title": "Datasets",
+      "type": "array"
+    },
+    "description": {
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+    },
+    "registry_id": {
+      "minLength": 1,
+      "title": "Registry Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "registry_id",
+    "description",
+    "datasets"
+  ],
+  "title": "ModulationRegistry",
+  "type": "object"
+}

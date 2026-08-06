@@ -1,0 +1,16 @@
+month;value;source;source_document;downloaded_on;is_substitution;notes
+2025-04-01;320.795;CNE/BLS;Serie CPI CNE;2026-03-16;false;
+2025-05-01;321.465;CNE/BLS;Serie CPI CNE;2026-03-16;false;
+2025-06-01;322.561;CNE/BLS;Serie CPI CNE;2026-03-16;false;
+2025-07-01;323.048;CNE/BLS;Serie CPI CNE;2026-03-16;false;
+2025-08-01;323.976;CNE/BLS;Serie CPI CNE;2026-03-16;false;
+2025-09-01;324.800;CNE/BLS;Serie CPI CNE;2026-03-16;false;
+2025-10-01;324.800;CNE;Res. Ex. CNE N°740/2025;2026-03-16;true;La CNE instruyó utilizar el valor de septiembre de 2025 por falta de publicación del CPI de octubre de 2025.
+2025-11-01;324.122;CNE/BLS;Res. Ex. CNE N°819/2025, que rectifica Res. Ex. CNE N°816/2025;2026-06-24;false;Valor informado por la CNE para el período correspondiente.
+2025-12-01;324.054;CNE/BLS;Res. Ex. CNE N°20/2026;2026-06-24;false;CPI-U All Urban Consumers, serie CUUR0000SA0, no desestacionalizado.
+2026-01-01;325.252;CNE/BLS;Res. Ex. CNE N°82/2026;2026-06-24;false;CPI-U All Urban Consumers, serie CUUR0000SA0, no desestacionalizado.
+2026-02-01;326.785;CNE/BLS;Res. Ex. CNE N°137/2026;2026-06-24;false;CPI-U All Urban Consumers, serie CUUR0000SA0, no desestacionalizado.
+2026-03-01;330.213;CNE/BLS;Res. Ex. CNE N°189/2026;2026-06-24;false;CPI-U All Urban Consumers, serie CUUR0000SA0, no desestacionalizado.
+2026-04-01;333.020;CNE/BLS;Res. Ex. CNE N°244/2026;2026-06-24;false;CPI-U All Urban Consumers, serie CUUR0000SA0, no desestacionalizado.
+2026-05-01;335.123;CNE/BLS;Res. Ex. CNE N°308/2026;2026-06-24;false;CPI-U All Urban Consumers, serie CUUR0000SA0, no desestacionalizado.
+2026-06-01;333.952;CNE/BLS;Res. Ex. CNE N°380/2026, que rectifica Res. Ex. CNE N°368/2026;2026-08-04;false;CPI-U All Urban Consumers, serie CUUR0000SA0, no desestacionalizado.

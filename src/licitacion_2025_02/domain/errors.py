@@ -51,6 +51,18 @@ class DuplicateRecordError(DataContractError):
     """Se detectaron registros duplicados para una clave que debe ser única."""
 
 
+class ReferenceDataError(DataContractError):
+    """Dataset oficial de referencia inexistente, inconsistente o alterado."""
+
+
+class ReferenceIntegrityError(ReferenceDataError):
+    """El hash de un dataset de referencia no coincide con el registrado."""
+
+
+class ValiditySelectionError(ConfigurationError):
+    """No existe una única referencia aplicable para el período solicitado."""
+
+
 class ExecutionError(MaDvcError):
     """Falla controlada durante la ejecución de una etapa o comando."""
 
@@ -68,5 +80,8 @@ __all__ = [
     "MissingColumnsError",
     "NumericParseError",
     "PeriodError",
+    "ReferenceDataError",
+    "ReferenceIntegrityError",
     "UserInputError",
+    "ValiditySelectionError",
 ]

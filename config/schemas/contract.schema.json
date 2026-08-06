@@ -1,0 +1,445 @@
+{
+  "$defs": {
+    "ContractStatus": {
+      "description": "Estado administrativo de la configuración contractual.",
+      "enum": [
+        "draft",
+        "productive",
+        "retired"
+      ],
+      "title": "ContractStatus",
+      "type": "string"
+    },
+    "IndexationConfig": {
+      "additionalProperties": false,
+      "description": "Parámetros de indexación de la oferta adjudicada.",
+      "properties": {
+        "base_window_end": {
+          "format": "date",
+          "title": "Base Window End",
+          "type": "string"
+        },
+        "base_window_start": {
+          "format": "date",
+          "title": "Base Window Start",
+          "type": "string"
+        },
+        "coefficient_a1": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Coefficient A1"
+        },
+        "coefficient_a2": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Coefficient A2"
+        },
+        "index_1_id": {
+          "minLength": 1,
+          "title": "Index 1 Id",
+          "type": "string"
+        },
+        "index_2_id": {
+          "minLength": 1,
+          "title": "Index 2 Id",
+          "type": "string"
+        },
+        "lag_months": {
+          "minimum": 0,
+          "title": "Lag Months",
+          "type": "integer"
+        },
+        "require_complete_window": {
+          "default": true,
+          "title": "Require Complete Window",
+          "type": "boolean"
+        },
+        "window_months": {
+          "exclusiveMinimum": 0,
+          "title": "Window Months",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "coefficient_a1",
+        "coefficient_a2",
+        "index_1_id",
+        "index_2_id",
+        "lag_months",
+        "window_months",
+        "base_window_start",
+        "base_window_end"
+      ],
+      "title": "IndexationConfig",
+      "type": "object"
+    },
+    "MaBandMultipliers": {
+      "additionalProperties": false,
+      "description": "Multiplicadores que definen las cinco reglas del mecanismo MA.",
+      "properties": {
+        "lower_cap": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Lower Cap"
+        },
+        "lower_trigger": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Lower Trigger"
+        },
+        "upper_cap": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Upper Cap"
+        },
+        "upper_trigger": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Upper Trigger"
+        }
+      },
+      "required": [
+        "lower_cap",
+        "lower_trigger",
+        "upper_trigger",
+        "upper_cap"
+      ],
+      "title": "MaBandMultipliers",
+      "type": "object"
+    },
+    "MaConfig": {
+      "additionalProperties": false,
+      "description": "Parámetros contractuales del Mecanismo de Ajuste de Precios.",
+      "properties": {
+        "calculation_granularity": {
+          "minLength": 1,
+          "title": "Calculation Granularity",
+          "type": "string"
+        },
+        "multipliers": {
+          "$ref": "#/$defs/MaBandMultipliers"
+        },
+        "pmme_usd_mwh": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Pmme Usd Mwh"
+        }
+      },
+      "required": [
+        "pmme_usd_mwh",
+        "calculation_granularity",
+        "multipliers"
+      ],
+      "title": "MaConfig",
+      "type": "object"
+    },
+    "NormativeSource": {
+      "additionalProperties": false,
+      "description": "Referencia documental que respalda una regla o parámetro.",
+      "properties": {
+        "document_type": {
+          "minLength": 1,
+          "title": "Document Type",
+          "type": "string"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        },
+        "published_on": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Published On"
+        },
+        "reference": {
+          "minLength": 1,
+          "title": "Reference",
+          "type": "string"
+        },
+        "source_id": {
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "document_type",
+        "title",
+        "reference"
+      ],
+      "title": "NormativeSource",
+      "type": "object"
+    },
+    "OfferPointConfig": {
+      "additionalProperties": false,
+      "description": "Punto de oferta y alias operativos utilizados por una zona.",
+      "properties": {
+        "aliases": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "modulation_bar_name": {
+          "minLength": 1,
+          "title": "Modulation Bar Name",
+          "type": "string"
+        },
+        "official_bar_name": {
+          "minLength": 1,
+          "title": "Official Bar Name",
+          "type": "string"
+        },
+        "source_bar_name": {
+          "minLength": 1,
+          "title": "Source Bar Name",
+          "type": "string"
+        },
+        "tension_kv": {
+          "exclusiveMinimum": 0,
+          "title": "Tension Kv",
+          "type": "integer"
+        },
+        "zone": {
+          "$ref": "#/$defs/ZoneId"
+        }
+      },
+      "required": [
+        "zone",
+        "source_bar_name",
+        "official_bar_name",
+        "modulation_bar_name",
+        "tension_kv"
+      ],
+      "title": "OfferPointConfig",
+      "type": "object"
+    },
+    "ReferencePaths": {
+      "additionalProperties": false,
+      "description": "Rutas versionadas de datos de referencia y excepciones.",
+      "properties": {
+        "calendar_exceptions": {
+          "minLength": 1,
+          "title": "Calendar Exceptions",
+          "type": "string"
+        },
+        "cpi_registry": {
+          "minLength": 1,
+          "title": "Cpi Registry",
+          "type": "string"
+        },
+        "modulation_registry": {
+          "minLength": 1,
+          "title": "Modulation Registry",
+          "type": "string"
+        }
+      },
+      "required": [
+        "calendar_exceptions",
+        "cpi_registry",
+        "modulation_registry"
+      ],
+      "title": "ReferencePaths",
+      "type": "object"
+    },
+    "ZoneId": {
+      "description": "Zonas contractuales implementadas por la Licitación 2025/02.",
+      "enum": [
+        "Z2",
+        "Z3"
+      ],
+      "title": "ZoneId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Configuración contractual canónica de la Licitación 2025/02.",
+  "properties": {
+    "contract_id": {
+      "minLength": 1,
+      "title": "Contract Id",
+      "type": "string"
+    },
+    "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+    },
+    "indexation": {
+      "$ref": "#/$defs/IndexationConfig"
+    },
+    "ma": {
+      "$ref": "#/$defs/MaConfig"
+    },
+    "name": {
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "normative_sources": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/NormativeSource"
+      },
+      "title": "Normative Sources",
+      "type": "array"
+    },
+    "offer_points": {
+      "items": {
+        "$ref": "#/$defs/OfferPointConfig"
+      },
+      "title": "Offer Points",
+      "type": "array"
+    },
+    "price_base_usd_mwh": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Price Base Usd Mwh"
+    },
+    "proposal_date": {
+      "format": "date",
+      "title": "Proposal Date",
+      "type": "string"
+    },
+    "references": {
+      "$ref": "#/$defs/ReferencePaths"
+    },
+    "schema_version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/ContractStatus"
+    },
+    "supplier_id": {
+      "minLength": 1,
+      "title": "Supplier Id",
+      "type": "string"
+    },
+    "supplier_name": {
+      "minLength": 1,
+      "title": "Supplier Name",
+      "type": "string"
+    },
+    "supply_end": {
+      "format": "date",
+      "title": "Supply End",
+      "type": "string"
+    },
+    "supply_start": {
+      "format": "date",
+      "title": "Supply Start",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "contract_id",
+    "name",
+    "status",
+    "supplier_id",
+    "supplier_name",
+    "proposal_date",
+    "supply_start",
+    "supply_end",
+    "price_base_usd_mwh",
+    "currency",
+    "indexation",
+    "ma",
+    "offer_points",
+    "references"
+  ],
+  "title": "ContractConfig",
+  "type": "object"
+}

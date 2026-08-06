@@ -1,0 +1,26 @@
+schema_version = "1.0.0"
+registry_id = "pncp_energy_modulation"
+description = "Factores de modulación de energía seleccionados por vigencia del decreto de Precio de Nudo de Corto Plazo."
+
+[[datasets]]
+dataset_id = "modulation_energy_ds_20t_2025"
+component = "modulation_energy"
+effective_from = 2025-11-26
+effective_to = 2026-03-31
+published_on = 2025-11-26
+source_document = "Decreto Supremo N°20T/2025 del Ministerio de Energía"
+path = "inputs/reference/modulation/modulacion_energia__ds_20t_2025.csv"
+sha256 = "04a43605b9bd2e4e5caf6868d8b0223cb6e0119eb60fa1ea16816c5025f7226e"
+expected_record_count = 23
+notes = "Tabla oficial utilizada para los períodos enero, febrero y marzo de 2026."
+
+[[datasets]]
+dataset_id = "modulation_energy_ds_4t_2026"
+component = "modulation_energy"
+effective_from = 2026-04-01
+published_on = 2026-04-24
+source_document = "Decreto Supremo N°4T/2026 del Ministerio de Energía"
+path = "inputs/reference/modulation/modulacion_energia__ds_4t_2026.csv"
+sha256 = "d1f75d10dadbbbdaa64fb5afb6551eb2d3a8ee23f9a3ca5b0f5667f52c5bf19a"
+expected_record_count = 23
+notes = "Entrada en vigencia para reliquidaciones desde el 1 de abril de 2026; permanece aplicable hasta una nueva vigencia registrada."
