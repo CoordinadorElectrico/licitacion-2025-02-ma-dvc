@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from licitacion_2025_02.application.project_configuration import load_project_configuration
 from licitacion_2025_02.domain.artifacts import (
     DVCHourV2,
     DVCIntervalV2,
@@ -26,6 +27,7 @@ from licitacion_2025_02.steps.generar_reporte_dvc_excel import (
 
 pytestmark = [pytest.mark.artifact, pytest.mark.integration]
 
+PROJECT = load_project_configuration(Path(__file__).resolve().parents[2])
 
 INTERVAL_META = {
     "fecha": "20260601",
@@ -119,6 +121,7 @@ def test_dvc_boundaries_return_v2_rows() -> None:
         norm_to_fm={"ALTO JAHUEL 220": 1.0},
         norm_to_display={"ALTO JAHUEL 220": "ALTO JAHUEL 220"},
         fm_po=1.0,
+        dvc_config=PROJECT.contract.dvc,
     )
     dvc_z3 = build_dvc_15min_rows(
         period="202606",
@@ -128,12 +131,14 @@ def test_dvc_boundaries_return_v2_rows() -> None:
         norm_to_fm={"ALTO JAHUEL 220": 1.0},
         norm_to_display={"ALTO JAHUEL 220": "ALTO JAHUEL 220"},
         fm_po=1.0,
+        dvc_config=PROJECT.contract.dvc,
     )
 
     assert DVCIntervalV2.model_validate(dvc_z2[0]).dvc_usd == -10
     hourly, _, _ = build_hourly_rows(
         period="202606",
         dvc_15min_rows=dvc_z2 + dvc_z3,
+        dvc_config=PROJECT.contract.dvc,
     )
     record = DVCHourV2.model_validate(hourly[0])
     assert record.dvc_total_usd == -20

@@ -11,8 +11,10 @@ from .reference_repository import (
     load_cpi_observations,
     load_modulation_factors,
 )
+from .workbook_io import SavableWorkbook, save_workbook_atomic
 
 __all__ = [
+    "SavableWorkbook",
     "load_contract_config",
     "load_cpi_dataset_config",
     "load_cpi_observations",
@@ -20,4 +22,5 @@ __all__ = [
     "load_modulation_registry",
     "load_operational_calendar_config",
     "recalculate_workbook_with_excel",
+    "save_workbook_atomic",
 ]

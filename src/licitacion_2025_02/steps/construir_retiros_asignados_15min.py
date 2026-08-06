@@ -16,8 +16,13 @@ from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 from licitacion_2025_02.application.artifact_adapters import (
     assigned_withdrawal_from_mapping,
 )
+from licitacion_2025_02.application.project_configuration import (
+    load_project_configuration,
+)
 from licitacion_2025_02.application.run_context import utc_now_iso
 from licitacion_2025_02.domain.artifacts import RetiroAsignadoIntervalV2
+from licitacion_2025_02.domain.allocation import calculate_assignment
+from licitacion_2025_02.domain.units import DecimalLike
 from licitacion_2025_02.domain.calendar import (
     calendar_issues,
     calendar_metrics_from_qh,
@@ -25,7 +30,11 @@ from licitacion_2025_02.domain.calendar import (
     raise_if_critical,
 )
 from licitacion_2025_02.domain.period import period_ids, year_month as period_year_month
-from licitacion_2025_02.infrastructure.config import load_calendar_config, load_json
+from licitacion_2025_02.infrastructure.config import (
+    load_calendar_config,
+    load_json,
+    write_json_atomic,
+)
 from licitacion_2025_02.infrastructure.csv_io import csv_encoding, parse_float
 from licitacion_2025_02.infrastructure.logging import configure_logging
 from licitacion_2025_02.infrastructure.paths import find_project_root, resolve_path
@@ -500,9 +509,13 @@ def build_output_row(
     metodo_asignacion: str,
     interval_meta: Mapping[str, Any],
     period: str,
+    factor_tolerance: DecimalLike = "1e-9",
 ) -> Dict[str, Any]:
-    energia_original = parse_float(source_row.get("medida_3", ""))
-    energia_asignada = energia_original * factor
+    assignment = calculate_assignment(
+        source_row.get("medida_3", ""),
+        str(factor),
+        tolerance=factor_tolerance,
+    )
 
     record = assigned_withdrawal_from_mapping(
         {
@@ -517,9 +530,9 @@ def build_output_row(
             "nombre_corto": str(source_row.get("Nombre_Corto", "")).strip(),
             "descripcion": str(source_row.get("descripcion", "")).strip(),
             "metodo_asignacion": metodo_asignacion,
-            "factor_asignacion": f"{factor:.12f}",
-            "energia_retiro_original_kwh": f"{energia_original:.12f}",
-            "energia_asignada_kwh": f"{energia_asignada:.12f}",
+            "factor_asignacion": assignment.assignment_factor,
+            "energia_retiro_original_kwh": assignment.source_energy_kwh,
+            "energia_asignada_kwh": assignment.assigned_energy_kwh,
             "fecha_medicion_origen": str(
                 source_row.get("Fecha_Medicion", "")
             ).strip(),
@@ -604,6 +617,9 @@ def construir_retiros_asignados_15min(
     master_path: Optional[Path] = None,
     factors_path: Optional[Path] = None,
     period: Optional[str] = None,
+    factor_tolerance: DecimalLike = "1e-9",
+    contract_id: Optional[str] = None,
+    contract_config_path: Optional[Path] = None,
     log_every: int = 1_000_000,
 ) -> Dict[str, Any]:
     if not retiros_15min_path.exists():
@@ -637,7 +653,7 @@ def construir_retiros_asignados_15min(
 
     if quarter_hour_mode != "monthly_index":
         LOGGER.warning(
-            "Modo %s detectado. El flujo v0.3.0 espera preferentemente monthly_index.",
+            "Modo %s detectado. El flujo productivo espera preferentemente monthly_index.",
             quarter_hour_mode,
         )
 
@@ -857,6 +873,7 @@ def construir_retiros_asignados_15min(
                             metodo_asignacion=metodo_asignacion,
                             interval_meta=interval_meta,
                             period=period,
+                            factor_tolerance=factor_tolerance,
                         )
 
                         factor_counter[f"{factor:.12f}"] += 1
@@ -962,18 +979,18 @@ def construir_retiros_asignados_15min(
 
         summary = {
             "created_at_utc": utc_now_iso(),
+            "contract_id": contract_id,
             "methodology": {
                 "status": "productive",
                 "script_role": "retiros_asignados_quinceminutales",
                 "methodology_id": "ma_dvc_15min_valoriza_luego_agrega",
-                "methodology_extension_id": "calendario_operacional_v0_3_0",
+                "engine_component": "allocation",
                 "source_granularity": "15min",
                 "output_granularity": "15min",
                 "calendar_model": "operational_calendar",
                 "primary_interval_key": "intervalo_operacional",
                 "quarter_hour_mode": quarter_hour_mode,
                 "aggregation": "none",
-                "productive_for_v0_3_0": True,
                 "assignment_rule": (
                     "medida_3_asignada_15min = medida_3_original_15min "
                     "* factor_licitacion_2025_02"
@@ -1027,20 +1044,25 @@ def construir_retiros_asignados_15min(
         }
 
         if summary_path is not None:
-            summary_path.write_text(
-                json.dumps(summary, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
+            write_json_atomic(summary_path, summary)
 
         manifest = {
             "created_at_utc": utc_now_iso(),
             "methodology": summary["methodology"],
+            "contract": {
+                "contract_id": contract_id,
+                "config": (
+                    str(contract_config_path) if contract_config_path else None
+                ),
+            },
             "inputs": {
                 "retiros_15min": str(retiros_15min_path),
                 "master": str(master_path) if master_path else None,
                 "factores_dx": str(factors_path) if factors_path else None,
                 "config": str(config_path) if config_path else None,
-                "calendar_config": str(calendar_config_path) if calendar_config_path else None,
+                "calendar_config": (
+                    str(calendar_config_path) if calendar_config_path else None
+                ),
             },
             "outputs": {
                 "z2": str(output_z2_path),
@@ -1063,10 +1085,7 @@ def construir_retiros_asignados_15min(
         }
 
         if manifest_path is not None:
-            manifest_path.write_text(
-                json.dumps(manifest, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
+            write_json_atomic(manifest_path, manifest)
 
         return {
             "summary": summary,
@@ -1096,6 +1115,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Ruta config JSON. Default: <repo>/config/dvc_transform_retiros.json",
     )
+    parser.add_argument(
+        "--contract-config",
+        type=str,
+        default=None,
+        help=(
+            "Ruta al perfil contractual TOML. Default: "
+            "config/contracts/licitacion_2025_02.toml"
+        ),
+    )
     parser.add_argument("--log-level", type=str, default="INFO", help="DEBUG, INFO, WARNING, ERROR")
 
     return parser
@@ -1110,6 +1138,15 @@ def main() -> None:
     yyyymm, _ = period_ids(periodo_input)
 
     repo_root = find_project_root(Path(__file__).resolve().parent)
+    contract_config_path = (
+        Path(args.contract_config).resolve()
+        if args.contract_config
+        else (repo_root / "config" / "contracts" / "licitacion_2025_02.toml").resolve()
+    )
+    project = load_project_configuration(
+        repo_root,
+        contract_path=contract_config_path,
+    )
 
     config_path = (
         Path(args.config).resolve()
@@ -1212,6 +1249,9 @@ def main() -> None:
         master_path=master_path,
         factors_path=factors_path,
         period=yyyymm,
+        factor_tolerance=project.contract.dvc.factor_tolerance,
+        contract_id=project.contract.contract_id,
+        contract_config_path=contract_config_path,
     )
 
     metrics = result["summary"]["metrics"]
