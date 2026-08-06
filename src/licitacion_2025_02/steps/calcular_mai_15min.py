@@ -13,11 +13,13 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from licitacion_2025_02.application.artifact_adapters import ma_interval_from_mapping
 from licitacion_2025_02.application.project_configuration import (
     ProjectConfiguration,
     load_project_configuration,
 )
 from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.artifacts import MAIntervalV2
 from licitacion_2025_02.domain.calendar import (
     OperationalInterval,
     assign_hora_mes_operacional,
@@ -31,6 +33,7 @@ from licitacion_2025_02.domain.ma import calculate_ma
 from licitacion_2025_02.domain.period import Period, parse_period
 from licitacion_2025_02.domain.pricing import calculate_indexed_energy_price
 from licitacion_2025_02.domain.units import as_decimal, decimal_to_text
+from licitacion_2025_02.infrastructure.artifact_io import write_artifact_csv
 from licitacion_2025_02.infrastructure.config import (
     load_json_object,
     write_json_atomic,
@@ -39,12 +42,12 @@ from licitacion_2025_02.infrastructure.csv_io import (
     get_first,
     parse_int_like,
     read_csv_dicts,
-    write_csv,
 )
 from licitacion_2025_02.infrastructure.hashing import fingerprint_file
 from licitacion_2025_02.infrastructure.logging import configure_logging
 from licitacion_2025_02.infrastructure.paths import (
     find_project_root,
+    relative_to_root,
     resolve_path,
 )
 
@@ -53,36 +56,7 @@ LOGGER = logging.getLogger("mai_15min")
 CALCULATION_ENGINE = "python_decimal"
 METHODOLOGY_ID = "ma_dvc_15min_valoriza_luego_agrega"
 
-OUTPUT_FIELDS = [
-    "periodo",
-    "yymm",
-    "fecha",
-    "hora",
-    "cuarto_hora",
-    "timestamp_intervalo",
-    "fecha_operacional",
-    "hora_operacional",
-    "hora_mes_operacional",
-    "intervalo_operacional",
-    "timestamp_referencia",
-    "timestamp_referencia_ambigua",
-    "zona",
-    "barra_oferta",
-    "tension",
-    "cmg_usd_mwh",
-    "precio_energia_indexado_usd_mwh",
-    "pci_usd_mwh",
-    "pmme_usd_mwh",
-    "limite_inferior_usd_mwh",
-    "limite_activacion_inferior_usd_mwh",
-    "limite_activacion_superior_usd_mwh",
-    "limite_superior_usd_mwh",
-    "banda_ma",
-    "mai_usd_mwh",
-    "fuente_cmg",
-    "metodologia",
-    "motor_calculo",
-]
+OUTPUT_FIELDS = list(MAIntervalV2.csv_fields())
 
 
 @dataclass(frozen=True, slots=True)
@@ -332,8 +306,8 @@ def calculate_target_rows(
     period: Period,
     price_energy_usd_mwh: Decimal,
     project: ProjectConfiguration,
-) -> list[dict[str, Any]]:
-    """Aplica el motor MA a todas las filas de un punto de oferta."""
+) -> list[MAIntervalV2]:
+    """Aplica el motor MA y valida el contrato canónico de cada fila."""
 
     if len(rows) != len(intervals):
         raise DataContractError(
@@ -343,7 +317,7 @@ def calculate_target_rows(
 
     thresholds = project.contract.thresholds
     zone = target.offer_point.zone.value.lower()
-    output_rows: list[dict[str, Any]] = []
+    output_rows: list[MAIntervalV2] = []
 
     for row, interval in zip(rows, intervals, strict=True):
         cmg = as_decimal(
@@ -358,94 +332,77 @@ def calculate_target_rows(
             price_energy_usd_mwh,
             thresholds,
         )
-        fecha_original = str(source_date(row)).strip()
-        hora_original = source_hour(row)
-        global_quarter = source_global_quarter(row)
-
         output_rows.append(
-            {
-                "periodo": period.yyyymm,
-                "yymm": period.yymm,
-                "fecha": fecha_original,
-                "hora": hora_original,
-                "cuarto_hora": interval.cuarto_hora,
-                "timestamp_intervalo": interval.timestamp_referencia,
-                "fecha_operacional": interval.fecha_operacional,
-                "hora_operacional": interval.hora_operacional,
-                "hora_mes_operacional": interval.hora_mes_operacional,
-                "intervalo_operacional": interval.intervalo_operacional,
-                "timestamp_referencia": interval.timestamp_referencia,
-                "timestamp_referencia_ambigua": (
-                    "SI"
-                    if interval.timestamp_referencia_ambigua
-                    else "NO"
-                ),
-                "zona": zone,
-                "barra_oferta": target.offer_point.source_bar_name,
-                "tension": target.offer_point.tension_kv,
-                "cmg_usd_mwh": decimal_to_text(result.cmg_usd_mwh),
-                "precio_energia_indexado_usd_mwh": decimal_to_text(
-                    result.price_energy_usd_mwh
-                ),
-                "pci_usd_mwh": decimal_to_text(result.pci_usd_mwh),
-                "pmme_usd_mwh": decimal_to_text(project.contract.ma.pmme_usd_mwh),
-                "limite_inferior_usd_mwh": decimal_to_text(
-                    thresholds.lower_cap_usd_mwh
-                ),
-                "limite_activacion_inferior_usd_mwh": decimal_to_text(
-                    thresholds.lower_trigger_usd_mwh
-                ),
-                "limite_activacion_superior_usd_mwh": decimal_to_text(
-                    thresholds.upper_trigger_usd_mwh
-                ),
-                "limite_superior_usd_mwh": decimal_to_text(
-                    thresholds.upper_cap_usd_mwh
-                ),
-                "banda_ma": result.band.value,
-                "mai_usd_mwh": decimal_to_text(result.mai_usd_mwh),
-                "fuente_cmg": target.input_path.as_posix(),
-                "metodologia": METHODOLOGY_ID,
-                "motor_calculo": CALCULATION_ENGINE,
-                "_cuarto_hora_mes_fuente": global_quarter,
-            }
+            ma_interval_from_mapping(
+                {
+                    "periodo": period.yyyymm,
+                    "fecha_operacional": interval.fecha_operacional,
+                    "hora_operacional": interval.hora_operacional,
+                    "cuarto_hora": interval.cuarto_hora,
+                    "hora_mes_operacional": interval.hora_mes_operacional,
+                    "intervalo_operacional": interval.intervalo_operacional,
+                    "timestamp_referencia": interval.timestamp_referencia,
+                    "timestamp_referencia_ambigua": (
+                        interval.timestamp_referencia_ambigua
+                    ),
+                    "zona": target.offer_point.zone.value,
+                    "barra_oferta": target.offer_point.source_bar_name,
+                    "tension_oferta_kv": target.offer_point.tension_kv,
+                    "cmg_usd_mwh": decimal_to_text(result.cmg_usd_mwh),
+                    "precio_energia_indexado_usd_mwh": decimal_to_text(
+                        result.price_energy_usd_mwh
+                    ),
+                    "pci_usd_mwh": decimal_to_text(result.pci_usd_mwh),
+                    "pmme_usd_mwh": decimal_to_text(
+                        project.contract.ma.pmme_usd_mwh
+                    ),
+                    "limite_inferior_usd_mwh": decimal_to_text(
+                        thresholds.lower_cap_usd_mwh
+                    ),
+                    "limite_activacion_inferior_usd_mwh": decimal_to_text(
+                        thresholds.lower_trigger_usd_mwh
+                    ),
+                    "limite_activacion_superior_usd_mwh": decimal_to_text(
+                        thresholds.upper_trigger_usd_mwh
+                    ),
+                    "limite_superior_usd_mwh": decimal_to_text(
+                        thresholds.upper_cap_usd_mwh
+                    ),
+                    "banda_ma": result.band.value,
+                    "mai_usd_mwh": decimal_to_text(result.mai_usd_mwh),
+                    "fuente_cmg": relative_to_root(
+                        target.input_path,
+                        project.repo_root,
+                    ),
+                    "metodologia_calculo": METHODOLOGY_ID,
+                    "motor_calculo": CALCULATION_ENGINE,
+                }
+            )
         )
-
-    for output_row in output_rows:
-        output_row.pop("_cuarto_hora_mes_fuente", None)
 
     return output_rows
 
 
-def summarize_rows(rows: list[dict[str, Any]]) -> dict[str, object]:
+def summarize_rows(rows: list[MAIntervalV2]) -> dict[str, object]:
     """Construye estadísticas determinísticas de una salida MAi."""
 
-    cmg_values = [
-        as_decimal(row["cmg_usd_mwh"], field_name="cmg_usd_mwh")
-        for row in rows
-    ]
-    mai_values = [
-        as_decimal(row["mai_usd_mwh"], field_name="mai_usd_mwh")
-        for row in rows
-    ]
-    bands = Counter(str(row["banda_ma"]) for row in rows)
+    cmg_values = [row.cmg_usd_mwh for row in rows]
+    mai_values = [row.mai_usd_mwh for row in rows]
+    bands = Counter(row.banda_ma.value for row in rows)
 
     return {
         "rows": len(rows),
         "cmg_min_usd_mwh": str(min(cmg_values)),
         "cmg_max_usd_mwh": str(max(cmg_values)),
         "cmg_average_usd_mwh": str(
-            sum(cmg_values, start=Decimal("0"))
-            / Decimal(len(cmg_values))
+            sum(cmg_values, start=Decimal("0")) / Decimal(len(cmg_values))
         ),
         "mai_min_usd_mwh": str(min(mai_values)),
         "mai_max_usd_mwh": str(max(mai_values)),
         "mai_average_usd_mwh": str(
-            sum(mai_values, start=Decimal("0"))
-            / Decimal(len(mai_values))
+            sum(mai_values, start=Decimal("0")) / Decimal(len(mai_values))
         ),
-        "non_zero_mai_intervals": sum(
-            value != 0 for value in mai_values
-        ),
+        "non_zero_mai_intervals": sum(value != 0 for value in mai_values),
         "band_counts": dict(sorted(bands.items())),
     }
 
@@ -667,7 +624,7 @@ def main() -> None:
             project=project,
         )
         calendar_metrics = calendar_metrics_from_rows(
-            output_rows,
+            (row.to_csv_row() for row in output_rows),
             scope_name=(
                 "mai_15min_"
                 f"{target.offer_point.zone.value.lower()}"
@@ -676,11 +633,11 @@ def main() -> None:
         )
         raise_if_critical(calendar_metrics["validation_issues"])
 
-        write_csv(
+        write_artifact_csv(
             target.output_path,
-            OUTPUT_FIELDS,
+            MAIntervalV2,
             output_rows,
-            delimiter,
+            delimiter=delimiter,
             encoding="utf-8",
             atomic=True,
         )
@@ -773,6 +730,9 @@ def main() -> None:
             "manifest": manifest_path.as_posix(),
         },
         "schema": {
+            "schema_id": MAIntervalV2.schema_id,
+            "schema_version": "2.0.0",
+            "artifact_type": MAIntervalV2.artifact_type_value.value,
             "fields": OUTPUT_FIELDS,
             "semantic_changes": {
                 "pci_field_is_explicit": True,

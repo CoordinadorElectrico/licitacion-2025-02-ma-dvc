@@ -18,8 +18,13 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.workbook.properties import CalcProperties
 
+from licitacion_2025_02.application.artifact_adapters import (
+    dvc_hour_from_mapping,
+    dvc_interval_from_mapping,
+)
 from licitacion_2025_02.application.project_configuration import load_project_configuration
 from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.artifacts import DVCIntervalV2, DVCHourV2
 from licitacion_2025_02.domain.calendar import (
     calendar_metrics_from_interval_rows,
     calendar_validation_row,
@@ -53,7 +58,10 @@ METHODOLOGY_EXTENSION_ID = "calendario_operacional_v0_3_0"
 SIGN_CONVENTION = {
     "energy_source_unit": "kWh",
     "energy_source_sign": "Se mantiene el signo original proveniente del balance.",
-    "conversion_to_mwh_for_dvc": "energia_eq_mwh = energia_pto_compra_kwh * (fm_k / fm_po_zona) / -1000",
+    "conversion_to_mwh_for_dvc": (
+        "energia_equivalente_mwh = energia_punto_compra_kwh "
+        "* (fm_punto_compra / fm_punto_oferta) / -1000"
+    ),
     "reason": (
         "La convención histórica del flujo DVC usa retiros valorizables positivos "
         "mediante división por -1000. Esta conversión queda centralizada en este script "
@@ -74,41 +82,9 @@ OPERATIONAL_FIELDS = [
     "timestamp_referencia_ambigua",
 ]
 
-DVC_15MIN_FIELDS = [
-    *OPERATIONAL_FIELDS,
-    "zona",
-    "barra_pto_compra",
-    "Barra_Pto_Compra",
-    "energia_pto_compra_kwh",
-    "fm",
-    "fm_po",
-    "factor_modulacion",
-    "energia_eq_mwh",
-    "mai_usd_mwh",
-    "dvc_usd",
-    "source_rows_count",
-    "metodologia_calculo",
-    "sign_convention",
-]
+DVC_15MIN_FIELDS = list(DVCIntervalV2.csv_fields())
 
-DVC_HOURLY_FIELDS = [
-    "fecha_hora",
-    "fecha_operacional",
-    "hora_operacional",
-    "hora_mes_operacional",
-    "hora",
-    "timestamp_referencia_hora",
-    "timestamp_referencia_ambigua",
-    "energia_eq_z2_mwh",
-    "energia_eq_z3_mwh",
-    "energia_eq_total_mwh",
-    "dvc_z2_usd",
-    "dvc_z3_usd",
-    "dvc_total_usd",
-    "mai_eq_z2_usd_mwh",
-    "mai_eq_z3_usd_mwh",
-    "metodologia_calculo",
-]
+DVC_HOURLY_FIELDS = list(DVCHourV2.csv_fields())
 
 MAEQ_FIELDS = [
     "fecha_hora",
@@ -630,7 +606,7 @@ def load_mai_15min(
                     raw,
                     ["barra_oferta", "nombre_barra", "barra"],
                 ),
-                "tension": get_first(raw, ["tension", "kv"]),
+                "tension": get_first(raw, ["tension_oferta_kv", "tension", "kv"]),
                 "cmg_usd_mwh": get_first(
                     raw,
                     ["cmg_usd_mwh", "CMg", "cmg"],
@@ -641,7 +617,7 @@ def load_mai_15min(
                 "banda_ma": get_first(raw, ["banda_ma", "banda"]),
                 "metodologia": get_first(
                     raw,
-                    ["metodologia", "methodology"],
+                    ["metodologia_calculo", "metodologia", "methodology"],
                     METHODOLOGY_ID,
                 ),
             }
@@ -681,7 +657,13 @@ def load_energy_15min(
         barra = str(
             get_first(
                 raw,
-                ["barra_pto_compra", "Barra_Pto_Compra", "pto_compra", "barra"],
+                [
+                    "barra_punto_compra",
+                    "barra_pto_compra",
+                    "Barra_Pto_Compra",
+                    "pto_compra",
+                    "barra",
+                ],
             )
         ).strip()
 
@@ -691,7 +673,12 @@ def load_energy_15min(
         energia_kwh = parse_float(
             get_first(
                 raw,
-                ["energia_pto_compra_kwh", "medida_3", "energia_kwh"],
+                [
+                    "energia_punto_compra_kwh",
+                    "energia_pto_compra_kwh",
+                    "medida_3",
+                    "energia_kwh",
+                ],
             )
         )
         source_count = parse_optional_int(get_first(raw, ["source_rows_count"], 0)) or 0
@@ -749,6 +736,7 @@ def load_energy_15min(
 
 def build_dvc_15min_rows(
     *,
+    period: str,
     zona: str,
     energy_rows: List[Dict[str, Any]],
     mai_by_interval: Dict[str, float],
@@ -756,6 +744,8 @@ def build_dvc_15min_rows(
     norm_to_display: Dict[str, str],
     fm_po: float,
 ) -> List[Dict[str, Any]]:
+    """Valoriza y valida el artefacto DVC intervalar canónico."""
+
     rows: List[Dict[str, Any]] = []
 
     for energy_row in energy_rows:
@@ -765,7 +755,8 @@ def build_dvc_15min_rows(
 
         if intervalo_operacional not in mai_by_interval:
             raise ValueError(
-                f"No existe MAi 15min para zona {zona} intervalo_operacional {intervalo_operacional}"
+                f"No existe MAi 15min para zona {zona} "
+                f"intervalo_operacional {intervalo_operacional}"
             )
 
         if barra_norm not in norm_to_fm:
@@ -780,27 +771,33 @@ def build_dvc_15min_rows(
         mai = float(mai_by_interval[intervalo_operacional])
         dvc = energia_eq_mwh * mai
 
-        rows.append(
+        record = dvc_interval_from_mapping(
             {
                 **{field: energy_row.get(field, "") for field in OPERATIONAL_FIELDS},
+                "periodo": period,
                 "zona": zona,
-                "barra_pto_compra": barra_display,
-                "Barra_Pto_Compra": barra_display,
-                "energia_pto_compra_kwh": f"{energia_kwh:.12f}",
-                "fm": f"{fm:.12f}",
-                "fm_po": f"{fm_po:.12f}",
+                "barra_punto_compra": barra_display,
+                "energia_punto_compra_kwh": f"{energia_kwh:.12f}",
+                "fm_punto_compra": f"{fm:.12f}",
+                "fm_punto_oferta": f"{fm_po:.12f}",
                 "factor_modulacion": f"{factor_modulacion:.12f}",
-                "energia_eq_mwh": f"{energia_eq_mwh:.12f}",
+                "energia_equivalente_mwh": f"{energia_eq_mwh:.12f}",
                 "mai_usd_mwh": f"{mai:.12f}",
                 "dvc_usd": f"{dvc:.12f}",
                 "source_rows_count": int(energy_row.get("source_rows_count") or 0),
                 "metodologia_calculo": METHODOLOGY_ID,
-                "sign_convention": "energia_eq_mwh = energia_pto_compra_kwh * (fm/fmPO) / -1000",
-            }
+            },
+            period=period,
         )
+        rows.append(record.to_csv_row())
 
-    rows.sort(key=lambda row: (interval_sort_key(row), str(row["zona"]), str(row["barra_pto_compra"])))
-
+    rows.sort(
+        key=lambda row: (
+            interval_sort_key(row),
+            str(row["zona"]),
+            str(row["barra_punto_compra"]),
+        )
+    )
     return rows
 
 
@@ -816,8 +813,11 @@ def hourly_timestamp_reference(fecha_operacional: str, hora_operacional: int) ->
 
 def build_hourly_rows(
     *,
+    period: str,
     dvc_15min_rows: List[Dict[str, Any]],
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Any]]:
+    """Consolida DVC después de valorizar y valida el artefacto horario v2."""
+
     acc: Dict[Tuple[str, int], Dict[str, float]] = defaultdict(
         lambda: {
             "energia_eq_z2_mwh": 0.0,
@@ -826,12 +826,16 @@ def build_hourly_rows(
             "dvc_z3_usd": 0.0,
         }
     )
+    interval_sets: Dict[Tuple[str, int], Dict[str, set[str]]] = defaultdict(
+        lambda: {"Z2": set(), "Z3": set()}
+    )
 
     for row in dvc_15min_rows:
         key = (str(row["fecha_operacional"]), int(row["hora_operacional"]))
         zone = str(row["zona"]).upper()
-        energia = parse_float(row["energia_eq_mwh"])
+        energia = parse_float(row["energia_equivalente_mwh"])
         dvc = parse_float(row["dvc_usd"])
+        interval_sets[key][zone].add(str(row["intervalo_operacional"]))
 
         if zone == "Z2":
             acc[key]["energia_eq_z2_mwh"] += energia
@@ -847,7 +851,6 @@ def build_hourly_rows(
 
     hourly_rows: List[Dict[str, Any]] = []
     maeq_rows: List[Dict[str, Any]] = []
-
     zero_energy_z2 = 0
     zero_energy_z3 = 0
 
@@ -877,27 +880,38 @@ def build_hourly_rows(
             zero_z3 = "SI"
             zero_energy_z3 += 1
 
-        fecha_hora, timestamp_ambigua = hourly_timestamp_reference(fecha_operacional, hora_operacional)
+        fecha_hora, timestamp_ambigua = hourly_timestamp_reference(
+            fecha_operacional,
+            hora_operacional,
+        )
 
-        row = {
-            "fecha_hora": fecha_hora,
-            "fecha_operacional": fecha_operacional,
-            "hora_operacional": hora_operacional,
-            "hora_mes_operacional": hora_mes,
-            "hora": hora_mes,
-            "timestamp_referencia_hora": fecha_hora,
-            "timestamp_referencia_ambigua": timestamp_ambigua,
-            "energia_eq_z2_mwh": f"{e_z2:.12f}",
-            "energia_eq_z3_mwh": f"{e_z3:.12f}",
-            "energia_eq_total_mwh": f"{(e_z2 + e_z3):.12f}",
-            "dvc_z2_usd": f"{d_z2:.12f}",
-            "dvc_z3_usd": f"{d_z3:.12f}",
-            "dvc_total_usd": f"{(d_z2 + d_z3):.12f}",
-            "mai_eq_z2_usd_mwh": f"{maeq_z2:.12f}" if maeq_z2 != "" else "",
-            "mai_eq_z3_usd_mwh": f"{maeq_z3:.12f}" if maeq_z3 != "" else "",
-            "metodologia_calculo": METHODOLOGY_ID,
-        }
-        hourly_rows.append(row)
+        record = dvc_hour_from_mapping(
+            {
+                "periodo": period,
+                "fecha_operacional": fecha_operacional,
+                "hora_operacional": hora_operacional,
+                "hora_mes_operacional": hora_mes,
+                "timestamp_referencia_hora": fecha_hora,
+                "timestamp_referencia_ambigua": timestamp_ambigua,
+                "intervalos_z2": len(interval_sets[key]["Z2"]),
+                "intervalos_z3": len(interval_sets[key]["Z3"]),
+                "energia_equivalente_z2_mwh": f"{e_z2:.12f}",
+                "energia_equivalente_z3_mwh": f"{e_z3:.12f}",
+                "energia_equivalente_total_mwh": f"{(e_z2 + e_z3):.12f}",
+                "dvc_z2_usd": f"{d_z2:.12f}",
+                "dvc_z3_usd": f"{d_z3:.12f}",
+                "dvc_total_usd": f"{(d_z2 + d_z3):.12f}",
+                "mai_equivalente_z2_usd_mwh": (
+                    f"{maeq_z2:.12f}" if maeq_z2 != "" else ""
+                ),
+                "mai_equivalente_z3_usd_mwh": (
+                    f"{maeq_z3:.12f}" if maeq_z3 != "" else ""
+                ),
+                "metodologia_calculo": METHODOLOGY_ID,
+            },
+            period=period,
+        )
+        hourly_rows.append(record.to_csv_row())
 
         maeq_rows.append(
             {
@@ -924,9 +938,15 @@ def build_hourly_rows(
         "dvc_z2_usd": sum(parse_float(row["dvc_z2_usd"]) for row in hourly_rows),
         "dvc_z3_usd": sum(parse_float(row["dvc_z3_usd"]) for row in hourly_rows),
         "dvc_total_usd": sum(parse_float(row["dvc_total_usd"]) for row in hourly_rows),
-        "energia_eq_z2_mwh": sum(parse_float(row["energia_eq_z2_mwh"]) for row in hourly_rows),
-        "energia_eq_z3_mwh": sum(parse_float(row["energia_eq_z3_mwh"]) for row in hourly_rows),
-        "energia_eq_total_mwh": sum(parse_float(row["energia_eq_total_mwh"]) for row in hourly_rows),
+        "energia_eq_z2_mwh": sum(
+            parse_float(row["energia_equivalente_z2_mwh"]) for row in hourly_rows
+        ),
+        "energia_eq_z3_mwh": sum(
+            parse_float(row["energia_equivalente_z3_mwh"]) for row in hourly_rows
+        ),
+        "energia_eq_total_mwh": sum(
+            parse_float(row["energia_equivalente_total_mwh"]) for row in hourly_rows
+        ),
     }
 
     return hourly_rows, maeq_rows, metrics
@@ -1266,6 +1286,7 @@ def main() -> None:
             row["uso"] = "punto_compra_utilizado"
 
     dvc_15min_z2_rows = build_dvc_15min_rows(
+        period=yyyymm,
         zona="Z2",
         energy_rows=energy_z2_rows,
         mai_by_interval=mai_z2_map,
@@ -1274,6 +1295,7 @@ def main() -> None:
         fm_po=fm_po_z2,
     )
     dvc_15min_z3_rows = build_dvc_15min_rows(
+        period=yyyymm,
         zona="Z3",
         energy_rows=energy_z3_rows,
         mai_by_interval=mai_z3_map,
@@ -1287,7 +1309,7 @@ def main() -> None:
         key=lambda row: (
             interval_sort_key(row),
             str(row["zona"]),
-            str(row["barra_pto_compra"]),
+            str(row["barra_punto_compra"]),
         )
     )
 
@@ -1298,6 +1320,7 @@ def main() -> None:
     assign_hora_mes_to_aux_rows(energy_z3_excel_rows, hour_mapping)
 
     hourly_rows, maeq_rows, hourly_metrics = build_hourly_rows(
+        period=yyyymm,
         dvc_15min_rows=dvc_15min_all_rows,
     )
 
@@ -1377,6 +1400,10 @@ def main() -> None:
             },
             "sign_convention": SIGN_CONVENTION,
         },
+        "schemas": {
+            "dvc_interval": DVCIntervalV2.schema_id,
+            "dvc_hour": DVCHourV2.schema_id,
+        },
         "metrics": {
             "dvc_15min_rows_total": len(dvc_15min_all_rows),
             "dvc_15min_rows_z2": len(dvc_15min_z2_rows),
@@ -1420,8 +1447,22 @@ def main() -> None:
         },
     }
 
-    write_csv(out_dvc_15min_csv, DVC_15MIN_FIELDS, dvc_15min_all_rows, delimiter=delimiter)
-    write_csv(out_dvc_hourly_csv, DVC_HOURLY_FIELDS, hourly_rows, delimiter=delimiter)
+    write_csv(
+        out_dvc_15min_csv,
+        DVC_15MIN_FIELDS,
+        dvc_15min_all_rows,
+        delimiter=delimiter,
+        extrasaction="raise",
+        atomic=True,
+    )
+    write_csv(
+        out_dvc_hourly_csv,
+        DVC_HOURLY_FIELDS,
+        hourly_rows,
+        delimiter=delimiter,
+        extrasaction="raise",
+        atomic=True,
+    )
     out_summary_json.write_text(
         json.dumps(summary, ensure_ascii=False, indent=2),
         encoding="utf-8",
@@ -1496,6 +1537,18 @@ def main() -> None:
             "manifest": str(out_manifest),
         },
         "schema": {
+            "dvc_interval": {
+                "schema_id": DVCIntervalV2.schema_id,
+                "schema_version": "2.0.0",
+                "artifact_type": DVCIntervalV2.artifact_type_value.value,
+                "fields": DVC_15MIN_FIELDS,
+            },
+            "dvc_hour": {
+                "schema_id": DVCHourV2.schema_id,
+                "schema_version": "2.0.0",
+                "artifact_type": DVCHourV2.artifact_type_value.value,
+                "fields": DVC_HOURLY_FIELDS,
+            },
             "dvc_15min_fields": DVC_15MIN_FIELDS,
             "dvc_hourly_fields": DVC_HOURLY_FIELDS,
             "maeq_fields": MAEQ_FIELDS,

@@ -14,7 +14,11 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Set, Tuple
 
+from licitacion_2025_02.application.artifact_adapters import (
+    purchase_point_energy_from_mapping,
+)
 from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.artifacts import EnergiaPuntoCompraIntervalV2
 from licitacion_2025_02.domain.calendar import (
     calendar_metrics_from_interval_metas,
     expected_profile_for_period,
@@ -44,25 +48,7 @@ SIGN_CONVENTION = {
     "conversion_to_mwh_for_dvc": "energia_mwh = energia_pto_compra_kwh / -1000",
 }
 
-FINAL_OUTPUT_FIELDS = [
-    "fecha",
-    "hora",
-    "cuarto_hora",
-    "timestamp_intervalo",
-    "fecha_operacional",
-    "hora_operacional",
-    "hora_mes_operacional",
-    "intervalo_operacional",
-    "timestamp_referencia",
-    "timestamp_referencia_ambigua",
-    "zona",
-    "barra_pto_compra",
-    "Barra_Pto_Compra",
-    "energia_pto_compra_kwh",
-    "medida_3",
-    "source_rows_count",
-    "sign_convention",
-]
+FINAL_OUTPUT_FIELDS = list(EnergiaPuntoCompraIntervalV2.csv_fields())
 
 AUDIT_FIELDS = [
     "fecha",
@@ -671,6 +657,18 @@ def process_zone_streaming(
             raise ValueError(f"No se pudo leer encabezado: {input_zone_path}")
 
         norm_map = {normalize_header(header): header for header in reader.fieldnames}
+        compatibility_aliases = {
+            "nombre_barra": "nombre_barra_retiro",
+            "tension": "tension_retiro_kv",
+            "medida_3": "energia_asignada_kwh",
+            "factor_licitacion_2025_02": "factor_asignacion",
+            "medida_3_original": "energia_retiro_original_kwh",
+            "fecha_medicion": "fecha_medicion_origen",
+        }
+        for historical_name, canonical_name in compatibility_aliases.items():
+            if historical_name not in norm_map and canonical_name in norm_map:
+                norm_map[historical_name] = norm_map[canonical_name]
+
         available = set(norm_map.keys())
         require_columns(available, required, source_name=input_zone_path.name)
 
@@ -1039,6 +1037,7 @@ def write_final_zone_output(
     zone_code: str,
     observed_intervals: Dict[str, Dict[str, Any]],
     expected_profile: Optional[Dict[str, Any]],
+    period: str,
     delimiter: str = ";",
 ) -> Dict[str, Any]:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -1063,7 +1062,7 @@ def write_final_zone_output(
             file,
             fieldnames=FINAL_OUTPUT_FIELDS,
             delimiter=delimiter,
-            extrasaction="ignore",
+            extrasaction="raise",
         )
         writer.writeheader()
 
@@ -1086,18 +1085,18 @@ def write_final_zone_output(
                 energy_max = energy if energy_max is None else max(energy_max, energy)
                 rows_output += 1
 
-                writer.writerow(
+                record = purchase_point_energy_from_mapping(
                     {
                         **meta_interval,
+                        "periodo": period,
                         "zona": zone_code,
-                        "barra_pto_compra": barra_pc,
-                        "Barra_Pto_Compra": barra_pc,
-                        "energia_pto_compra_kwh": f"{energy:.12f}",
-                        "medida_3": f"{energy:.12f}",
+                        "barra_punto_compra": barra_pc,
+                        "energia_punto_compra_kwh": f"{energy:.12f}",
                         "source_rows_count": count_acc.get(key, 0),
-                        "sign_convention": "mantiene_signo_balance_kwh",
-                    }
+                    },
+                    period=period,
                 )
+                writer.writerow(record.to_csv_row())
 
     calendar_metrics_output = calendar_metrics_from_interval_metas(
         observed_intervals.values(),
@@ -1398,6 +1397,7 @@ def main() -> None:
             zone_code="Z2",
             observed_intervals=result_z2["observed_intervals"],
             expected_profile=expected_profile,
+            period=yyyymm,
             delimiter=delimiter,
         )
         summary_z3 = write_final_zone_output(
@@ -1407,6 +1407,7 @@ def main() -> None:
             zone_code="Z3",
             observed_intervals=result_z3["observed_intervals"],
             expected_profile=expected_profile,
+            period=yyyymm,
             delimiter=delimiter,
         )
 
@@ -1528,6 +1529,11 @@ def main() -> None:
                 "manifest": str(manifest_out_path),
             },
             "schema": {
+                "schema_id": EnergiaPuntoCompraIntervalV2.schema_id,
+                "schema_version": "2.0.0",
+                "artifact_type": (
+                    EnergiaPuntoCompraIntervalV2.artifact_type_value.value
+                ),
                 "final_output_fields": FINAL_OUTPUT_FIELDS,
                 "audit_fields": AUDIT_FIELDS,
                 "fr_adjustment_fields": FR_ADJUST_FIELDS,

@@ -788,6 +788,12 @@ def main() -> None:
             template_path,
             relative_to=repo_root,
         ).to_dict(),
+        "input_schema": {
+            "schema_id": MAIntervalV2.schema_id,
+            "schema_version": "2.0.0",
+            "artifact_type": MAIntervalV2.artifact_type_value.value,
+            "fields": list(MAIntervalV2.csv_fields()),
+        },
         "inputs": loads,
         "output": fingerprint_file(
             output_xlsx,

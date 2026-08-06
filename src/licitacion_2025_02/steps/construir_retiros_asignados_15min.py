@@ -13,7 +13,11 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
+from licitacion_2025_02.application.artifact_adapters import (
+    assigned_withdrawal_from_mapping,
+)
 from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.artifacts import RetiroAsignadoIntervalV2
 from licitacion_2025_02.domain.calendar import (
     calendar_issues,
     calendar_metrics_from_qh,
@@ -37,31 +41,7 @@ DATE_TIME_RE = re.compile(
     r"\s*$"
 )
 
-OUTPUT_FIELDS = [
-    "nombre_barra",
-    "tension",
-    "clave",
-    "Cuarto de Hora",
-    "Fecha_Medicion",
-    "fecha",
-    "hora",
-    "cuarto_hora",
-    "timestamp_intervalo",
-    "fecha_operacional",
-    "hora_operacional",
-    "hora_mes_operacional",
-    "intervalo_operacional",
-    "timestamp_referencia",
-    "timestamp_referencia_ambigua",
-    "descripcion",
-    "medida_3",
-    "medida_3_original",
-    "factor_licitacion_2025_02",
-    "zona_licitacion",
-    "metodo_asignacion",
-    "Zona",
-    "Nombre_Corto",
-]
+OUTPUT_FIELDS = list(RetiroAsignadoIntervalV2.csv_fields())
 
 DIAGNOSTIC_FIELDS = [
     "motivo",
@@ -519,26 +499,39 @@ def build_output_row(
     zona_licitacion: str,
     metodo_asignacion: str,
     interval_meta: Mapping[str, Any],
+    period: str,
 ) -> Dict[str, Any]:
     energia_original = parse_float(source_row.get("medida_3", ""))
     energia_asignada = energia_original * factor
 
-    return {
-        "nombre_barra": str(source_row.get("nombre_barra", "")).strip(),
-        "tension": str(source_row.get("tension", "")).strip(),
-        "clave": str(source_row.get("clave", "")).strip(),
-        "Cuarto de Hora": str(source_row.get("Cuarto de Hora", "")).strip(),
-        "Fecha_Medicion": str(source_row.get("Fecha_Medicion", "")).strip(),
-        **dict(interval_meta),
-        "descripcion": str(source_row.get("descripcion", "")).strip(),
-        "medida_3": f"{energia_asignada:.12f}",
-        "medida_3_original": f"{energia_original:.12f}",
-        "factor_licitacion_2025_02": f"{factor:.12f}",
-        "zona_licitacion": zona_licitacion,
-        "metodo_asignacion": metodo_asignacion,
-        "Zona": str(source_row.get("Zona", "")).strip(),
-        "Nombre_Corto": str(source_row.get("Nombre_Corto", "")).strip(),
-    }
+    record = assigned_withdrawal_from_mapping(
+        {
+            **dict(interval_meta),
+            "periodo": period,
+            "zona": zona_licitacion,
+            "nombre_barra_retiro": str(
+                source_row.get("nombre_barra", "")
+            ).strip(),
+            "tension_retiro_kv": str(source_row.get("tension", "")).strip(),
+            "clave": str(source_row.get("clave", "")).strip(),
+            "nombre_corto": str(source_row.get("Nombre_Corto", "")).strip(),
+            "descripcion": str(source_row.get("descripcion", "")).strip(),
+            "metodo_asignacion": metodo_asignacion,
+            "factor_asignacion": f"{factor:.12f}",
+            "energia_retiro_original_kwh": f"{energia_original:.12f}",
+            "energia_asignada_kwh": f"{energia_asignada:.12f}",
+            "fecha_medicion_origen": str(
+                source_row.get("Fecha_Medicion", "")
+            ).strip(),
+            "Cuarto de Hora": str(
+                source_row.get("Cuarto de Hora", "")
+            ).strip(),
+            "zona_balance_origen": str(source_row.get("Zona", "")).strip(),
+        },
+        period=period,
+    )
+    return record.to_csv_row()
+
 
 
 def diagnostic_row(
@@ -713,13 +706,13 @@ def construir_retiros_asignados_15min(
                     z2_file,
                     fieldnames=OUTPUT_FIELDS,
                     delimiter=delimiter,
-                    extrasaction="ignore",
+                    extrasaction="raise",
                 )
                 z3_writer = csv.DictWriter(
                     z3_file,
                     fieldnames=OUTPUT_FIELDS,
                     delimiter=delimiter,
-                    extrasaction="ignore",
+                    extrasaction="raise",
                 )
 
                 z2_writer.writeheader()
@@ -863,6 +856,7 @@ def construir_retiros_asignados_15min(
                             zona_licitacion=zona_licitacion,
                             metodo_asignacion=metodo_asignacion,
                             interval_meta=interval_meta,
+                            period=period,
                         )
 
                         factor_counter[f"{factor:.12f}"] += 1
@@ -1056,6 +1050,11 @@ def construir_retiros_asignados_15min(
                 "manifest": str(manifest_path) if manifest_path else None,
             },
             "schema": {
+                "schema_id": RetiroAsignadoIntervalV2.schema_id,
+                "schema_version": "2.0.0",
+                "artifact_type": (
+                    RetiroAsignadoIntervalV2.artifact_type_value.value
+                ),
                 "output_fields": OUTPUT_FIELDS,
                 "diagnostic_fields": DIAGNOSTIC_FIELDS,
             },
