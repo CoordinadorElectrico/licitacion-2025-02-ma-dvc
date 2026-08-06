@@ -106,7 +106,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "Pipeline MA para Licitación 2025/02. "
-            "Flujo productivo v0.2.0: CMg 15min -> MAi 15min -> reporte MA 15min."
+            "Flujo productivo v0.4.0: CMg 15min -> MAi Python -> reporte MA."
         )
     )
 
@@ -131,7 +131,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help=(
             "Ejecuta además agregar_cmg_a_horario.py como salida legacy/diagnóstico. "
-            "No forma parte del cálculo productivo v0.2.0."
+            "No forma parte del cálculo productivo v0.4.0."
         ),
     )
     parser.add_argument(
@@ -239,7 +239,7 @@ def main() -> None:
                 args=[*common_args, *config_args],
                 role=(
                     "Genera CMg horario promedio solo como salida legacy/diagnóstico. "
-                    "No alimenta el cálculo productivo MA/DVC v0.2.0."
+                    "No alimenta el cálculo productivo MA/DVC v0.4.0."
                 ),
             )
         )
@@ -250,7 +250,7 @@ def main() -> None:
                 name="calcular_mai_15min",
                 script=steps_dir / "calcular_mai_15min.py",
                 args=[*common_args, *config_args, *methodology_args],
-                role="Calcula MAi productivo con granularidad quinceminutal.",
+                role="Calcula PrecioEnergía, PCi y MAi en Python con granularidad quinceminutal.",
             )
         )
 

@@ -2,9 +2,9 @@
   "methodology": {
     "methodology_id": "ma_dvc_15min_valoriza_luego_agrega",
     "methodology_extension_id": "calendario_operacional_v0_3_0",
-    "version_target": "v0.3.0",
+    "version_target": "v0.4.0",
     "status": "productive",
-    "description": "Metodología productiva para calcular MA y DVC con granularidad quinceminutal, valorizando primero cada intervalo de 15 minutos y consolidando posteriormente a nivel horario operacional y mensual. La versión v0.3.0 incorpora soporte explícito de calendario operacional para meses con cambio de hora.",
+    "description": "Metodología productiva para calcular PrecioEnergía, PCi, MA y DVC con granularidad quinceminutal, motor contractual Python y consolidación posterior por hora operacional y mes.",
     "source_granularity": "15min",
     "calculation_granularity": "15min",
     "report_granularity": "1h_operational",
@@ -70,9 +70,16 @@
       "intervalo_operacional",
       "hora_mes_operacional",
       "cmg_usd_mwh",
+      "precio_energia_indexado_usd_mwh",
+      "pci_usd_mwh",
       "mai_usd_mwh",
-      "banda_ma"
-    ]
+      "banda_ma",
+      "motor_calculo"
+    ],
+    "calculation_engine": "python_decimal",
+    "excel_required_for_calculation": false,
+    "excel_role": "reporte_y_control_independiente_opcional",
+    "price_index_rule": "ventana_cpi_completa_6_meses_con_rezago_contractual"
   },
   "dvc": {
     "calculation_granularity": "15min",

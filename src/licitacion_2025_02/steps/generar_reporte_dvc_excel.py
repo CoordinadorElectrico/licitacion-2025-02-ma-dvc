@@ -141,7 +141,8 @@ MAI_SHEET_FIELDS = [
     "barra_oferta",
     "tension",
     "cmg_usd_mwh",
-    "precio_contrato_usd_mwh",
+    "precio_energia_indexado_usd_mwh",
+    "pci_usd_mwh",
     "mai_usd_mwh",
     "banda_ma",
     "metodologia",
@@ -598,20 +599,51 @@ def load_mai_15min(
         mai_by_interval[intervalo_operacional] = mai_value
         interval_meta_by_key[intervalo_operacional] = interval
 
+        pci_raw = get_first(
+            raw,
+            (
+                "pci_usd_mwh",
+                "precio_contrato_usd_mwh",
+                "PCi",
+                "pci",
+            ),
+            default="",
+        )
+        price_raw = get_first(
+            raw,
+            (
+                "precio_energia_indexado_usd_mwh",
+                "precio_energia_usd_mwh",
+                "PrecioEnergia",
+            ),
+            default="",
+        )
+
+        if str(price_raw).strip() == "" and str(pci_raw).strip() != "":
+            price_raw = parse_float(pci_raw) - mai_value
+
         rows_out.append(
             {
                 **interval,
                 "zona": zona,
-                "barra_oferta": get_first(raw, ["barra_oferta", "nombre_barra", "barra"]),
-                "tension": get_first(raw, ["tension", "kv"]),
-                "cmg_usd_mwh": get_first(raw, ["cmg_usd_mwh", "CMg", "cmg"]),
-                "precio_contrato_usd_mwh": get_first(
+                "barra_oferta": get_first(
                     raw,
-                    ["precio_contrato_usd_mwh", "PCi", "pci", "precio_contrato"],
+                    ["barra_oferta", "nombre_barra", "barra"],
                 ),
+                "tension": get_first(raw, ["tension", "kv"]),
+                "cmg_usd_mwh": get_first(
+                    raw,
+                    ["cmg_usd_mwh", "CMg", "cmg"],
+                ),
+                "precio_energia_indexado_usd_mwh": price_raw,
+                "pci_usd_mwh": pci_raw,
                 "mai_usd_mwh": f"{mai_value:.12f}",
                 "banda_ma": get_first(raw, ["banda_ma", "banda"]),
-                "metodologia": get_first(raw, ["metodologia", "methodology"], METHODOLOGY_ID),
+                "metodologia": get_first(
+                    raw,
+                    ["metodologia", "methodology"],
+                    METHODOLOGY_ID,
+                ),
             }
         )
 
