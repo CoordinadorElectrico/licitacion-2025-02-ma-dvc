@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import platform
 import sys
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -12,6 +13,8 @@ from rich.console import Console
 from rich.table import Table
 
 from ._version import __version__, __version_label__
+from .application.configuration_validation import validate_project_configuration
+from .domain.errors import MaDvcError
 
 APPLICATION_NAME = "ma-dvc"
 APPLICATION_TITLE = "MA/DVC · Licitación de Suministro 2025/02"
@@ -29,6 +32,16 @@ app = typer.Typer(
     rich_markup_mode="rich",
     pretty_exceptions_enable=False,
 )
+
+config_app = typer.Typer(
+    name="config",
+    help="Valida y examina la configuración contractual y sus referencias oficiales.",
+    no_args_is_help=True,
+    add_completion=False,
+    rich_markup_mode="rich",
+    pretty_exceptions_enable=False,
+)
+app.add_typer(config_app, name="config")
 
 
 def _root_version_callback(value: bool) -> None:
@@ -113,3 +126,83 @@ def version_command(
     table.add_row("Plataforma", str(payload["platform"]))
     table.add_row("Ejecutable", str(payload["executable"]))
     console.print(table)
+
+
+@config_app.command("check")
+def config_check_command(
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto. Por defecto se detecta desde el directorio actual.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    contract: Annotated[
+        Path | None,
+        typer.Option(
+            "--contract",
+            help="Override de la configuración contractual TOML.",
+            file_okay=True,
+            dir_okay=False,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Entrega el informe completo en JSON."),
+    ] = False,
+) -> None:
+    """Valida configuración, hashes, vigencias y cobertura del contrato."""
+
+    try:
+        report = validate_project_configuration(root, contract_path=contract)
+    except (MaDvcError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps(
+                    {"status": "FAIL", "error": str(exc)},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            console.print(f"[bold red]Configuración inválida:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    if json_output:
+        typer.echo(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+        raise typer.Exit(code=0 if report.passed else 2)
+
+    status_style = {"PASS": "bold green", "WARNING": "bold yellow", "FAIL": "bold red"}
+    console.print(
+        f"[{status_style[report.status]}]Configuración {report.status}[/{status_style[report.status]}] "
+        f"· {report.contract_id}"
+    )
+
+    summary = Table(title="Parámetros contractuales", show_header=False, box=None)
+    summary.add_column("Campo", style="bold")
+    summary.add_column("Valor")
+    summary.add_row("Precio base", f"{report.summary['price_base_usd_mwh']} US$/MWh")
+    summary.add_row("PMMe", f"{report.summary['pmme_usd_mwh']} US$/MWh")
+    summary.add_row("Último CPI", str(report.summary["latest_cpi_month"]))
+    summary.add_row(
+        "Último precio calculable",
+        str(report.summary["latest_calculable_price_period"]),
+    )
+    console.print(summary)
+
+    checks_table = Table(title="Controles", show_lines=False)
+    checks_table.add_column("Estado", justify="center")
+    checks_table.add_column("Control")
+    checks_table.add_column("Resultado")
+    for check in report.checks:
+        checks_table.add_row(
+            f"[{status_style[check.status]}]{check.status}[/{status_style[check.status]}]",
+            check.check_id,
+            check.message,
+        )
+    console.print(checks_table)
+    raise typer.Exit(code=0 if report.passed else 2)

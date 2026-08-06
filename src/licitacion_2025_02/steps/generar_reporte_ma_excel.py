@@ -20,6 +20,7 @@ from openpyxl import load_workbook
 from openpyxl.formula.translate import Translator
 from openpyxl.workbook.properties import CalcProperties
 
+from licitacion_2025_02.application.project_configuration import load_project_configuration
 from licitacion_2025_02.application.run_context import utc_now_iso
 from licitacion_2025_02.domain.period import period_ids, year_month_from_yymm
 from licitacion_2025_02.infrastructure.config import load_json
@@ -44,14 +45,6 @@ MONTHS_ES = [
     "Octubre",
     "Noviembre",
     "Diciembre",
-]
-
-PMME_THRESHOLDS = [
-    ("1.7x", 146.3324),
-    ("1.5x", 129.1080),
-    ("1.0x", 86.0720),
-    ("0.5x", 43.0360),
-    ("0.3x", 25.8216),
 ]
 
 
@@ -164,53 +157,6 @@ def normalize_tension(value: Any) -> str:
         return str(int(float(text)))
     except ValueError:
         return str(value).strip()
-
-
-def infer_zone(target: Dict[str, Any]) -> str:
-    if target.get("zona") is not None and str(target.get("zona")).strip():
-        return str(target["zona"]).strip().lower()
-
-    barra = normalize_barra(target.get("barra", ""))
-
-    if barra == "A.JAHUEL":
-        return "z2"
-
-    if barra == "CHARRUA":
-        return "z3"
-
-    raise ValueError(f"No se pudo inferir zona para target: {target}")
-
-
-def load_targets(cmg_config: Dict[str, Any]) -> List[Dict[str, Any]]:
-    targets_cfg = cmg_config.get("targets") or []
-
-    if not isinstance(targets_cfg, list) or not targets_cfg:
-        raise ValueError("No se encontraron targets en config/cmg_extract.json")
-
-    targets: List[Dict[str, Any]] = []
-
-    for item in targets_cfg:
-        if not isinstance(item, dict):
-            raise ValueError(f"Target inválido en config: {item}")
-
-        if "barra" not in item or "tension" not in item:
-            raise ValueError(f"Target incompleto en config: {item}")
-
-        barra = str(item["barra"]).strip()
-        tension = int(float(str(item["tension"]).replace(",", ".")))
-        zona = infer_zone(item)
-        role = str(item.get("role")).strip() if item.get("role") is not None else None
-
-        targets.append(
-            {
-                "barra": barra,
-                "tension": tension,
-                "zona": zona,
-                "role": role,
-            }
-        )
-
-    return targets
 
 
 def configure_workbook_recalc_on_open(wb) -> None:
@@ -506,7 +452,7 @@ def fill_values_from_csv_15min(
     return len(csv_rows)
 
 
-def add_chart_cmg_vs_pci(ws, last_row: int) -> None:
+def add_chart_cmg_vs_pci(ws, last_row: int, thresholds: List[Tuple[str, float]]) -> None:
     """
     Gráfico informativo CMg[USD/MWh] vs PCi, con bandas PMM_e.
 
@@ -524,11 +470,11 @@ def add_chart_cmg_vs_pci(ws, last_row: int) -> None:
         return
 
     start_col = 27
-    end_col = start_col + len(PMME_THRESHOLDS) - 1
+    end_col = start_col + len(thresholds) - 1
 
     clear_helper_columns(ws, start_col=start_col, end_col=end_col, start_row=1)
 
-    for index, (label, value) in enumerate(PMME_THRESHOLDS):
+    for index, (label, value) in enumerate(thresholds):
         col_idx = start_col + index
         ws.cell(row=1, column=col_idx, value=label)
 
@@ -587,7 +533,7 @@ def add_chart_cmg_vs_pci(ws, last_row: int) -> None:
         ("BFBFBF", 10000, "sysDash"),
     ]
 
-    for index in range(len(PMME_THRESHOLDS)):
+    for index in range(len(thresholds)):
         series = chart.series[index]
         line = ensure_line(series)
         color, width, dash = band_styles[index]
@@ -596,8 +542,8 @@ def add_chart_cmg_vs_pci(ws, last_row: int) -> None:
         line.prstDash = dash
         no_markers(series)
 
-    cmg_idx = len(PMME_THRESHOLDS)
-    pci_idx = len(PMME_THRESHOLDS) + 1
+    cmg_idx = len(thresholds)
+    pci_idx = len(thresholds) + 1
 
     cmg_series = chart.series[cmg_idx]
     cmg_line = ensure_line(cmg_series)
@@ -748,6 +694,7 @@ def main() -> None:
         else (repo_root / "config" / "calculation_methodology.json").resolve()
     )
 
+    project_config = load_project_configuration(repo_root)
     cmg_config = load_json(cmg_config_path)
     methodology_config = load_json(methodology_config_path)
 
@@ -773,7 +720,21 @@ def main() -> None:
     delimiter = args.delimiter if args.delimiter is not None else str(input_cfg.get("delimiter", ";"))
     encoding = args.encoding if args.encoding is not None else str(input_cfg.get("encoding", "utf-8"))
 
-    targets = load_targets(cmg_config)
+    targets = [
+        {
+            "barra": point.source_bar_name,
+            "tension": point.tension_kv,
+            "zona": point.zone.value.lower(),
+            "role": "barra_oferta_contractual",
+        }
+        for point in project_config.contract.offer_points
+    ]
+    thresholds = [
+        (label, float(value))
+        for label, value in reversed(
+            tuple(project_config.contract.thresholds.as_labelled_mapping().items())
+        )
+    ]
 
     out_dir = (reports_dir / "ma" / yyyymm).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -857,7 +818,7 @@ def main() -> None:
         fill_down_formulas(ws, start_row=2, end_row=last_row, col_letter="J")
         fill_down_formulas(ws, start_row=2, end_row=last_row, col_letter="K")
 
-        add_chart_cmg_vs_pci(ws, last_row=last_row)
+        add_chart_cmg_vs_pci(ws, last_row=last_row, thresholds=thresholds)
         ws.freeze_panes = "A2"
 
         zone_key = str(target["zona"]).lower()
@@ -915,8 +876,17 @@ def main() -> None:
             ),
         },
         "configs": {
+            "contract": str(project_config.contract_path),
             "cmg_extract": str(cmg_config_path),
             "calculation_methodology": str(methodology_config_path),
+        },
+        "contract_parameters": {
+            "pmme_usd_mwh": str(project_config.contract.ma.pmme_usd_mwh),
+            "thresholds_usd_mwh": {
+                key: str(value)
+                for key, value in project_config.contract.thresholds.as_labelled_mapping().items()
+            },
+            "offer_points": targets,
         },
         "template": {
             "path": str(template_path),

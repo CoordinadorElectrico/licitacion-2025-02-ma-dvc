@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from licitacion_2025_02.application.project_configuration import load_project_configuration
 from licitacion_2025_02.application.run_context import utc_now_iso
 from licitacion_2025_02.domain.period import period_ids
 from licitacion_2025_02.infrastructure.config import load_json_object as load_config_json
@@ -450,15 +451,35 @@ def main() -> None:
 
     output_dir = (processed_dir / yyyymm / domain_subdir / stage_15min).resolve()
 
+    project_config = load_project_configuration(repo_root)
     targets_cli = parse_targets_from_cli(args.target)
     if targets_cli:
         targets = targets_cli
-        LOGGER.info("Targets desde CLI: %s", [(t.barra, t.tension, t.zona) for t in targets])
+        LOGGER.warning(
+            "Se utilizará override CLI de puntos de oferta: %s",
+            [(t.barra, t.tension, t.zona) for t in targets],
+        )
     else:
-        targets = load_targets_from_config(config.get("targets") or [])
-        LOGGER.info("Targets desde config: %s", [(t.barra, t.tension, t.zona) for t in targets])
+        targets = [
+            Target(
+                barra=point.source_bar_name,
+                tension=point.tension_kv,
+                zona=point.zone.value.lower(),
+                role="barra_oferta_contractual",
+            )
+            for point in project_config.contract.offer_points
+        ]
+        LOGGER.info(
+            "Puntos de oferta desde contrato %s: %s",
+            project_config.contract.contract_id,
+            [(t.barra, t.tension, t.zona) for t in targets],
+        )
 
-    methodology_cfg = config.get("methodology") or {}
+    methodology_cfg = {
+        **(config.get("methodology") or {}),
+        "contract_id": project_config.contract.contract_id,
+        "contract_config": str(project_config.contract_path),
+    }
 
     manifest = extract_cmg_targets(
         input_path=input_path,

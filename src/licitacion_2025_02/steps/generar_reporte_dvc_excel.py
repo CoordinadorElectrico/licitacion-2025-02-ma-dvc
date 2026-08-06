@@ -18,6 +18,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.workbook.properties import CalcProperties
 
+from licitacion_2025_02.application.project_configuration import load_project_configuration
 from licitacion_2025_02.application.run_context import utc_now_iso
 from licitacion_2025_02.domain.calendar import (
     calendar_metrics_from_interval_rows,
@@ -25,7 +26,9 @@ from licitacion_2025_02.domain.calendar import (
     expected_profile_for_period,
     raise_if_critical,
 )
+from licitacion_2025_02.domain.contract import ZoneId
 from licitacion_2025_02.domain.period import period_ids_full as period_ids
+from licitacion_2025_02.domain.reference_data import ModulationFactor
 from licitacion_2025_02.infrastructure.config import load_calendar_config, load_json
 from licitacion_2025_02.infrastructure.csv_io import (
     csv_encoding,
@@ -515,6 +518,36 @@ def load_modulation_table(
 
     table_rows.sort(key=lambda item: normalize_text(item["Barra_Pto_Compra"]))
 
+    return table_rows, norm_to_fm, norm_to_display
+
+
+def build_modulation_table_from_factors(
+    factors: Iterable[ModulationFactor],
+) -> Tuple[List[Dict[str, Any]], Dict[str, float], Dict[str, str]]:
+    """Adapta factores tipados al formato requerido por el reporte DVC."""
+
+    table_rows: List[Dict[str, Any]] = []
+    norm_to_fm: Dict[str, float] = {}
+    norm_to_display: Dict[str, str] = {}
+
+    for factor in factors:
+        display_bar = f"{factor.bar_name} {factor.tension_kv}"
+        normalized = normalize_text(display_bar)
+        if normalized in norm_to_fm:
+            raise ValueError(f"Barra duplicada en modulación: {display_bar}")
+        fm = float(factor.factor_energy)
+        norm_to_fm[normalized] = fm
+        norm_to_display[normalized] = display_bar
+        table_rows.append(
+            {
+                "Barra_Pto_Compra": display_bar,
+                "fm": f"{fm:.12f}",
+                "normalizada": normalized,
+                "uso": "",
+            }
+        )
+
+    table_rows.sort(key=lambda item: normalize_text(item["Barra_Pto_Compra"]))
     return table_rows, norm_to_fm, norm_to_display
 
 
@@ -1010,7 +1043,11 @@ def main() -> None:
         else (repo_root / "config" / "dvc_report_excel.json").resolve()
     )
     cfg = load_json(cfg_path)
+    project_config = load_project_configuration(repo_root)
+    modulation_dataset = project_config.modulation_dataset(yyyymm)
+    modulation_factors = project_config.modulation_factors(yyyymm)
     LOGGER.info("Config cargado: %s", cfg_path)
+    LOGGER.info("Config contractual: %s", project_config.contract_path)
 
     calendar_cfg_path, calendar_cfg = load_calendar_config(repo_root)
     expected_profile = expected_profile_for_period(calendar_cfg, yyyymm) if calendar_cfg else None
@@ -1019,7 +1056,6 @@ def main() -> None:
     paths_cfg = cfg.get("paths") or {}
     processed_dir = resolve_path(repo_root, str(paths_cfg.get("processed_dir", "data/processed")))
     reports_dir = resolve_path(repo_root, str(paths_cfg.get("reports_dir", "reports")))
-    inputs_monthly_dir = resolve_path(repo_root, str(paths_cfg.get("inputs_monthly_dir", "inputs/monthly")))
 
     input_cfg = cfg.get("input") or {}
     output_cfg = cfg.get("output") or {}
@@ -1057,13 +1093,6 @@ def main() -> None:
     )
     ma_15min_z3_name = format_template(
         str(input_cfg.get("ma_15min_z3_filename_template", "mai_15min__z3__{yyyymm}.csv")),
-        yyyymm=yyyymm,
-        yymm=yymm,
-    )
-
-    modulacion_subdir = str(input_cfg.get("modulacion_monthly_subdir", "dvc/modulacion")).strip()
-    modulacion_name = format_template(
-        str(input_cfg.get("modulacion_filename_template", "modulacion_puntos_compra__{yyyymm}.csv")),
         yyyymm=yyyymm,
         yymm=yymm,
     )
@@ -1133,10 +1162,6 @@ def main() -> None:
     mai_z3_path = (
         processed_dir / yyyymm / ma_domain_subdir / ma_15min_stage_subdir / ma_15min_z3_name
     ).resolve()
-    modulacion_path = (
-        inputs_monthly_dir / yyyymm / Path(modulacion_subdir) / modulacion_name
-    ).resolve()
-
     out_dir = (reports_dir / reports_domain_subdir / yyyymm).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1150,7 +1175,7 @@ def main() -> None:
     LOGGER.info("MAi 15min Z3: %s", mai_z3_path)
     LOGGER.info("Energía punto compra 15min Z2: %s", energia_z2_path)
     LOGGER.info("Energía punto compra 15min Z3: %s", energia_z3_path)
-    LOGGER.info("Modulación: %s", modulacion_path)
+    LOGGER.info("Modulación: %s (%s)", modulation_dataset.dataset_id, modulation_dataset.path)
 
     mai_z2_map, mai_z2_rows, mai_z2_intervals = load_mai_15min(
         mai_z2_path,
@@ -1178,16 +1203,16 @@ def main() -> None:
         encoding=encoding,
     )
 
-    modulation_rows, norm_to_fm, norm_to_display = load_modulation_table(
-        modulacion_path,
-        delimiter=delimiter,
-        encoding=encoding,
+    modulation_rows, norm_to_fm, norm_to_display = build_modulation_table_from_factors(
+        modulation_factors
     )
 
+    offer_point_z2 = project_config.offer_point(ZoneId.Z2).modulation_bar_name
+    offer_point_z3 = project_config.offer_point(ZoneId.Z3).modulation_bar_name
     bars_needed = {
         row["barra_pto_compra"]
         for row in energy_z2_rows + energy_z3_rows
-    } | {"ALTO JAHUEL 220", "CHARRUA 220"}
+    } | {offer_point_z2, offer_point_z3}
 
     modulation_missing = sorted(
         bar for bar in bars_needed if normalize_text(bar) not in norm_to_fm
@@ -1195,15 +1220,15 @@ def main() -> None:
     if modulation_missing:
         raise ValueError(f"Faltan factores de modulación para barras: {modulation_missing}")
 
-    fm_po_z2 = norm_to_fm[normalize_text("ALTO JAHUEL 220")]
-    fm_po_z3 = norm_to_fm[normalize_text("CHARRUA 220")]
+    fm_po_z2 = norm_to_fm[normalize_text(offer_point_z2)]
+    fm_po_z3 = norm_to_fm[normalize_text(offer_point_z3)]
 
     bars_needed_norm = {normalize_text(bar) for bar in bars_needed}
     for row in modulation_rows:
         normalized = str(row["normalizada"])
-        if normalized == normalize_text("ALTO JAHUEL 220"):
+        if normalized == normalize_text(offer_point_z2):
             row["uso"] = "fmPO_Z2"
-        elif normalized == normalize_text("CHARRUA 220"):
+        elif normalized == normalize_text(offer_point_z3):
             row["uso"] = "fmPO_Z3"
         elif normalized in bars_needed_norm:
             row["uso"] = "punto_compra_utilizado"
@@ -1346,6 +1371,21 @@ def main() -> None:
             "expected_month_profile": expected_profile,
             "metrics": calendar_metrics,
         },
+        "references": {
+            "contract_config": str(project_config.contract_path),
+            "modulation": {
+                "dataset_id": modulation_dataset.dataset_id,
+                "source_document": modulation_dataset.source_document,
+                "effective_from": modulation_dataset.effective_from.isoformat(),
+                "effective_to": (
+                    modulation_dataset.effective_to.isoformat()
+                    if modulation_dataset.effective_to is not None
+                    else None
+                ),
+                "path": modulation_dataset.path,
+                "sha256": modulation_dataset.sha256,
+            },
+        },
     }
 
     write_csv(out_dvc_15min_csv, DVC_15MIN_FIELDS, dvc_15min_all_rows, delimiter=delimiter)
@@ -1412,7 +1452,9 @@ def main() -> None:
             "mai_15min_z3": str(mai_z3_path),
             "energia_pto_compra_15min_z2": str(energia_z2_path),
             "energia_pto_compra_15min_z3": str(energia_z3_path),
-            "modulacion": str(modulacion_path),
+            "contract_config": str(project_config.contract_path),
+            "modulation_registry": str(project_config.modulation_registry_path),
+            "modulation_dataset": modulation_dataset.path,
         },
         "outputs": {
             "workbook": str(out_xlsx),
@@ -1429,6 +1471,7 @@ def main() -> None:
         },
         "metrics": summary["metrics"],
         "operational_calendar": summary["operational_calendar"],
+        "references": summary["references"],
         "validations": validation_rows,
         "calendar_validations": calendar_validation_rows,
     }

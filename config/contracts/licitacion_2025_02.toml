@@ -1,0 +1,67 @@
+schema_version = "1.0.0"
+contract_id = "licitacion_2025_02"
+name = "Licitación de Suministro 2025/02 — MA y DVC"
+status = "productive"
+supplier_id = "ENEL_GENERACION"
+supplier_name = "Enel Generación Chile S.A."
+proposal_date = 2025-12-02
+supply_start = 2026-01-01
+supply_end = 2026-12-31
+price_base_usd_mwh = "98.699"
+currency = "USD"
+
+[indexation]
+coefficient_a1 = "0"
+coefficient_a2 = "1"
+index_1_id = "HENRY_HUB"
+index_2_id = "CPI_US_ALL_URBAN_NSA_CUUR0000SA0"
+lag_months = 3
+window_months = 6
+base_window_start = 2025-04-01
+base_window_end = 2025-09-01
+require_complete_window = true
+
+[ma]
+pmme_usd_mwh = "86.072"
+calculation_granularity = "15min"
+
+[ma.multipliers]
+lower_cap = "0.3"
+lower_trigger = "0.5"
+upper_trigger = "1.5"
+upper_cap = "1.7"
+
+[references]
+calendar_exceptions = "config/calendar/exceptions.toml"
+cpi_registry = "config/references/cpi.toml"
+modulation_registry = "config/references/modulation.toml"
+
+[[offer_points]]
+zone = "Z2"
+source_bar_name = "A.JAHUEL"
+official_bar_name = "ALTO JAHUEL"
+modulation_bar_name = "ALTO JAHUEL 220"
+tension_kv = 220
+aliases = ["A.JAHUEL", "ALTO JAHUEL", "ALTO JAHUEL 220"]
+
+[[offer_points]]
+zone = "Z3"
+source_bar_name = "CHARRUA"
+official_bar_name = "CHARRÚA"
+modulation_bar_name = "CHARRÚA 220"
+tension_kv = 220
+aliases = ["CHARRUA", "CHARRÚA", "CHARRUA 220", "CHARRÚA 220"]
+
+[[normative_sources]]
+source_id = "bases_licitacion_2025_02"
+document_type = "bases"
+title = "Bases de Licitación de Suministro 2025/02"
+reference = "Resolución Exenta CNE N°571/2025 y antecedentes del proceso"
+notes = "Fuente contractual de la indexación y del Mecanismo Especial de Ajuste de Precios."
+
+[[normative_sources]]
+source_id = "pncp_pmme"
+document_type = "informe_tecnico"
+title = "Informe Técnico Definitivo de Precio de Nudo de Corto Plazo aplicable al llamado"
+reference = "PMMe = 86,072 US$/MWh"
+notes = "Fuente de la componente de energía del Precio Medio de Mercado utilizada por las bandas."

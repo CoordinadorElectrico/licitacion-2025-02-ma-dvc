@@ -19,3 +19,7 @@ prune _entrega_cne
 global-exclude *.py[cod]
 global-exclude __pycache__
 global-exclude ~$*
+
+# Configuración contractual y referencias oficiales requeridas en replicación.
+recursive-include config *.toml *.json
+recursive-include inputs/reference *.csv *.md

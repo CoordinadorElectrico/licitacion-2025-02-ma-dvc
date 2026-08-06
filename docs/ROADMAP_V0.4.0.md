@@ -168,10 +168,18 @@ El baseline no se actualiza para hacer pasar una prueba.
 
 ### Fase 4 — Configuración contractual tipada
 
-- [ ] Crear contrato tipado de la Licitación 2025/02.
-- [ ] Derivar umbrales desde PMMe.
-- [ ] Estructurar CPI y referencias por vigencia.
-- [ ] Seleccionar modulación por vigencia.
+**Estado:** completada.
+
+- [x] Crear contrato tipado de la Licitación 2025/02.
+- [x] Derivar umbrales desde PMMe y multiplicadores.
+- [x] Estructurar CPI con trazabilidad y SHA-256.
+- [x] Registrar modulación por vigencia de decreto.
+- [x] Derivar perfiles mensuales desde excepciones del calendario.
+- [x] Generar JSON Schema desde modelos Pydantic.
+- [x] Incorporar `ma-dvc config check`.
+- [x] Retirar targets, PMMe, umbrales, puntos de oferta y modulación mensual hardcodeados del flujo productivo.
+
+**Criterio de salida:** configuración validada, referencias íntegras y ningún parámetro contractual crítico duplicado en scripts o gráficos.
 
 ### Fase 5 — Motor de precio y MA en Python
 

@@ -1,0 +1,65 @@
+{
+  "additionalProperties": false,
+  "description": "Observación mensual trazable del CPI aplicable.",
+  "properties": {
+    "downloaded_on": {
+      "format": "date",
+      "title": "Downloaded On",
+      "type": "string"
+    },
+    "is_substitution": {
+      "default": false,
+      "title": "Is Substitution",
+      "type": "boolean"
+    },
+    "month": {
+      "format": "date",
+      "title": "Month",
+      "type": "string"
+    },
+    "notes": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Notes"
+    },
+    "source": {
+      "minLength": 1,
+      "title": "Source",
+      "type": "string"
+    },
+    "source_document": {
+      "minLength": 1,
+      "title": "Source Document",
+      "type": "string"
+    },
+    "value": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Value"
+    }
+  },
+  "required": [
+    "month",
+    "value",
+    "source",
+    "source_document",
+    "downloaded_on"
+  ],
+  "title": "CpiObservation",
+  "type": "object"
+}

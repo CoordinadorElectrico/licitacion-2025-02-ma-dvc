@@ -34,6 +34,7 @@ classifiers = [
 ]
 dependencies = [
   "openpyxl>=3.1.5,<4",
+  "pydantic>=2.12,<3",
   "rich>=15.0,<16",
   "typer>=0.27.1,<0.28",
 ]
@@ -47,6 +48,7 @@ dev = [
   "pytest>=9.1,<10",
   "pytest-cov>=7.1,<8",
   "ruff>=0.16.1,<0.17",
+  "types-openpyxl==3.1.5.20260518",
 ]
 
 [project.urls]
@@ -82,6 +84,7 @@ markers = [
   "unit: pruebas unitarias aisladas del núcleo nuevo",
   "foundation: pruebas de las fundaciones compartidas de v0.4.0",
   "architecture: invariantes estructurales del código productivo",
+  "configuration: validaciones de configuración contractual y referencias",
 ]
 xfail_strict = true
 
@@ -182,6 +185,8 @@ files = [
   "tests/unit",
   "tests/smoke",
   "tests/architecture",
+  "tests/configuration",
+  "tools/config",
 ]
 exclude = [
   "^src/licitacion_2025_02/pipelines/",

@@ -107,16 +107,24 @@ def write_json_atomic(
 
 
 def load_calendar_config(repo_root: Path) -> tuple[Path | None, JsonObject]:
-    """Carga ``config/calendario_operacional.json`` si existe.
+    """Carga el calendario canónico y lo adapta al mapping histórico.
 
-    La ausencia se representa de forma explícita como ``(None, {})`` para
-    preservar la compatibilidad del motor estable durante la migración.
+    La fuente productiva es ``config/calendar/exceptions.toml``. El JSON de
+    ``v0.3.1`` se admite únicamente como fallback temporal para consumidores
+    externos que aún no hayan migrado.
     """
 
-    path = (repo_root / "config" / "calendario_operacional.json").resolve()
-    if not path.exists():
-        return None, {}
-    return path, load_json_object(path)
+    canonical_path = (repo_root / "config" / "calendar" / "exceptions.toml").resolve()
+    if canonical_path.exists():
+        from .project_config import load_operational_calendar_config
+
+        calendar = load_operational_calendar_config(canonical_path)
+        return canonical_path, cast(JsonObject, calendar.to_legacy_mapping())
+
+    legacy_path = (repo_root / "config" / "calendario_operacional.json").resolve()
+    if legacy_path.exists():
+        return legacy_path, load_json_object(legacy_path)
+    return None, {}
 
 
 # Alias temporal para migrar los scripts v0.3.1 sin duplicar la implementación.
