@@ -15,6 +15,7 @@ from rich.table import Table
 from ._version import __version__, __version_label__
 from .application.configuration_validation import validate_project_configuration
 from .application.excel_ma_validation import validate_excel_ma
+from .application.legacy_export import export_v03
 from .application.project_configuration import load_project_configuration
 from .domain.errors import MaDvcError
 
@@ -263,6 +264,86 @@ def validate_excel_ma_command(
 
     console.print(table)
     raise typer.Exit(code=0 if report.passed else 2)
+
+
+@app.command("export")
+def export_command(
+    period: Annotated[
+        str,
+        typer.Argument(help="Período a exportar en formato YYYY-MM, YYYYMM o YYMM."),
+    ],
+    schema: Annotated[
+        str,
+        typer.Option(
+            "--schema",
+            help="Esquema de compatibilidad. En v0.4.0 se admite únicamente v0.3.",
+        ),
+    ] = "v0.3",
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto. Por defecto se detecta automáticamente.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    output_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-dir",
+            help="Directorio de salida. Default: exports/v0.3/YYYYMM.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Entrega el informe de exportación en JSON."),
+    ] = False,
+) -> None:
+    """Exporta artefactos canónicos a un esquema histórico explícito."""
+
+    if schema.lower() != "v0.3":
+        raise typer.BadParameter(
+            "Solo se admite --schema v0.3. La salida productiva principal es v2."
+        )
+
+    try:
+        project = load_project_configuration(root or Path.cwd())
+        report = export_v03(
+            project.repo_root,
+            period,
+            output_dir=output_dir,
+        )
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps(
+                    {"status": "FAIL", "error": str(exc)},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            console.print(f"[bold red]Exportación fallida:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    payload = report.as_dict()
+    if json_output:
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+
+    console.print(f"[bold green]Exportación PASS[/bold green] · {report.period} · {report.schema}")
+    table = Table(title="Artefactos exportados")
+    table.add_column("Artefacto")
+    table.add_column("Filas", justify="right")
+    table.add_column("Salida")
+    for artifact in report.artifacts:
+        table.add_row(artifact.artifact, f"{artifact.rows:,}", artifact.output)
+    console.print(table)
 
 
 @config_app.command("check")

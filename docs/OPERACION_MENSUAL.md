@@ -296,9 +296,22 @@ ma-dvc validate excel-ma 2026-02
 
 Este comando compara las fórmulas históricas de la plantilla contra el motor Python. No alimenta la corrida productiva y no es requisito para calcular MA o DVC.
 
-### 7.6 Campos MAi canónicos
+### 7.6 Schema MAi canónico
 
-Las salidas nuevas deben contener:
+Las salidas MAi cumplen:
+
+```text
+ma_interval@2.0.0
+```
+
+Comienzan con:
+
+```text
+schema_version;artifact_type
+2.0.0;ma_interval
+```
+
+Y contienen, entre otros:
 
 ```text
 precio_energia_indexado_usd_mwh
@@ -487,6 +500,44 @@ dvc_resumen__202602.json
 DVC_Licitacion2025_02__202602__manifest.json
 ```
 
+### 8.8 Validar los contratos de artefactos
+
+Las fronteras productivas utilizan los siguientes schemas:
+
+```text
+ma_interval@2.0.0
+assigned_withdrawal_interval@2.0.0
+purchase_point_energy_interval@2.0.0
+dvc_interval@2.0.0
+dvc_hour@2.0.0
+```
+
+Verifica sincronización de los JSON Schema:
+
+```bat
+python tools\schemas\generate_artifact_schemas.py --check
+```
+
+Los CSV canónicos deben comenzar con:
+
+```text
+schema_version;artifact_type
+```
+
+Control rápido de encabezados para un período:
+
+```bat
+python -c "import csv; from pathlib import Path; files=[Path(r'data\processed602\ma\mai_15min\mai_15min__z2__202602.csv'),Path(r'data\processed602\dvc
+etiros_asignados_15min
+etiros_asignados_15min__z2__202602.csv'),Path(r'data\processed602\dvc\pto_compra_15min\energia_pto_compra_15min__z2__202602.csv'),Path(r'reports\dvc602\dvc_15min__202602.csv'),Path(r'reports\dvc602\dvc_horario__202602.csv')]; [(lambda r,p: print(p.name,r.fieldnames[:2]))(csv.DictReader(open(p,encoding='utf-8-sig',newline=''),delimiter=';'),p) for p in files]"
+```
+
+La descripción completa está en:
+
+```text
+docs/ESQUEMAS_ARTEFACTOS.md
+```
+
 ---
 
 ## 9. Validación de horas esperadas
@@ -587,6 +638,32 @@ diagnostico_calendario_operacional__202602.csv
 
 ---
 
+## 12.1 Exportación explícita de compatibilidad
+
+La operación productiva genera únicamente schemas `v2`.
+
+Cuando un consumidor existente requiera el layout histórico:
+
+```bat
+ma-dvc export 2026-02 --schema v0.3
+```
+
+Salida por defecto:
+
+```text
+exports/v0.3/202602/
+```
+
+Esta exportación:
+
+- no recalcula MA ni DVC;
+- no constituye una segunda metodología;
+- parte exclusivamente de artefactos canónicos validados;
+- no debe volver a alimentar el flujo productivo;
+- no se versiona en Git.
+
+---
+
 ## 13. Revisión de manifests
 
 Revisar especialmente:
@@ -606,6 +683,8 @@ granularidad_calculo = 15min
 granularidad_reporte = 1h_operacional
 primary_interval_key = intervalo_operacional
 timestamp_is_primary_key = false
+schema_dvc_interval = dvc_interval@2.0.0
+schema_dvc_hour = dvc_hour@2.0.0
 ```
 
 Validar que `dvc_horario__YYYYMM.csv` sea consolidación posterior, no cálculo horario directo.
@@ -632,13 +711,13 @@ El reporte mensual puede aprobarse cuando:
 
 1. el MA se ejecutó sin errores;
 2. existen `mai_15min__z2` y `mai_15min__z3`;
-3. las salidas MAi declaran `intervalo_operacional`;
-4. los retiros asignados 15min existen para Z2 y Z3;
-5. la energía punto compra 15min existe para Z2 y Z3;
+3. las salidas MAi declaran `ma_interval@2.0.0` e `intervalo_operacional`;
+4. los retiros asignados 15min existen para Z2 y Z3 y cumplen `assigned_withdrawal_interval@2.0.0`;
+5. la energía punto compra 15min existe para Z2 y Z3 y cumple `purchase_point_energy_interval@2.0.0`;
 6. el DVC final generó Excel, CSV 15min, CSV horario, resumen y manifest;
-7. `dvc_horario` tiene la cantidad correcta de horas operacionales;
-8. el manifest declara metodología, calendario operacional y política de timestamp;
-9. la comparación metodológica fue ejecutada, si existe baseline;
+7. `dvc_15min` y `dvc_horario` cumplen `dvc_interval@2.0.0` y `dvc_hour@2.0.0`;
+8. `dvc_horario` tiene la cantidad correcta de horas operacionales;
+9. el manifest declara metodología, calendario operacional, schemas y política de timestamp;
 10. no hay incidencias críticas sin explicación;
 11. los archivos de auditoría fueron revisados;
 12. el responsable técnico aprueba el resultado.

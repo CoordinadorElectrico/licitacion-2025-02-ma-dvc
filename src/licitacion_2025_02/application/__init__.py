@@ -10,6 +10,7 @@ from .excel_ma_validation import (
     ExcelMaZoneValidation,
     validate_excel_ma,
 )
+from .legacy_export import LegacyExportReport, export_v03
 from .project_configuration import (
     DEFAULT_CONTRACT_PATH,
     ProjectConfiguration,
@@ -23,8 +24,10 @@ __all__ = [
     "ConfigurationValidationReport",
     "ExcelMaValidationReport",
     "ExcelMaZoneValidation",
+    "LegacyExportReport",
     "ProjectConfiguration",
     "RunContext",
+    "export_v03",
     "load_project_configuration",
     "validate_excel_ma",
     "validate_project_configuration",

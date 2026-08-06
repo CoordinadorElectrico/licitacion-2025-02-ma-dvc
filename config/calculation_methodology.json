@@ -74,7 +74,22 @@
       "pci_usd_mwh",
       "mai_usd_mwh",
       "banda_ma",
-      "motor_calculo"
+      "motor_calculo",
+      "schema_version",
+      "artifact_type",
+      "periodo",
+      "zona",
+      "barra_oferta",
+      "tension_oferta_kv",
+      "timestamp_referencia",
+      "timestamp_referencia_ambigua",
+      "pmme_usd_mwh",
+      "limite_inferior_usd_mwh",
+      "limite_activacion_inferior_usd_mwh",
+      "limite_activacion_superior_usd_mwh",
+      "limite_superior_usd_mwh",
+      "fuente_cmg",
+      "metodologia_calculo"
     ],
     "calculation_engine": "python_decimal",
     "excel_required_for_calculation": false,
@@ -112,28 +127,48 @@
     },
     "recommended_output_fields": {
       "dvc_15min": [
+        "schema_version",
+        "artifact_type",
+        "periodo",
         "fecha_operacional",
         "hora_operacional",
         "cuarto_hora",
-        "intervalo_operacional",
         "hora_mes_operacional",
+        "intervalo_operacional",
+        "timestamp_referencia",
+        "timestamp_referencia_ambigua",
         "zona",
-        "barra_pto_compra",
+        "barra_punto_compra",
+        "energia_punto_compra_kwh",
+        "fm_punto_compra",
+        "fm_punto_oferta",
+        "factor_modulacion",
         "energia_equivalente_mwh",
         "mai_usd_mwh",
-        "dvc_usd"
+        "dvc_usd",
+        "source_rows_count",
+        "metodologia_calculo"
       ],
       "dvc_hourly": [
+        "schema_version",
+        "artifact_type",
+        "periodo",
         "fecha_operacional",
         "hora_operacional",
         "hora_mes_operacional",
-        "energia_eq_z2_mwh",
-        "energia_eq_z3_mwh",
+        "timestamp_referencia_hora",
+        "timestamp_referencia_ambigua",
+        "intervalos_z2",
+        "intervalos_z3",
+        "energia_equivalente_z2_mwh",
+        "energia_equivalente_z3_mwh",
+        "energia_equivalente_total_mwh",
         "dvc_z2_usd",
         "dvc_z3_usd",
         "dvc_total_usd",
-        "mai_eq_z2_usd_mwh",
-        "mai_eq_z3_usd_mwh"
+        "mai_equivalente_z2_usd_mwh",
+        "mai_equivalente_z3_usd_mwh",
+        "metodologia_calculo"
       ]
     }
   },
@@ -196,5 +231,89 @@
     "include_dst_event_if_applicable": true,
     "include_legacy_reference": true,
     "include_git_reference_when_available": true
+  },
+  "data_contracts": {
+    "productive_schema_version": "2.0.0",
+    "row_metadata": {
+      "schema_version_field": "schema_version",
+      "artifact_type_field": "artifact_type",
+      "qualified_schema_id_rule": "{artifact_type}@{schema_version}",
+      "run_id_policy": "run_id se registra en manifests desde la Fase 9 y no se repite en cada fila tabular"
+    },
+    "canonical_artifacts": {
+      "ma_interval": {
+        "schema_id": "ma_interval@2.0.0",
+        "model": "MAIntervalV2",
+        "primary_key": [
+          "zona",
+          "intervalo_operacional"
+        ],
+        "output_z2": "data/processed/{yyyymm}/ma/mai_15min/mai_15min__z2__{yyyymm}.csv",
+        "output_z3": "data/processed/{yyyymm}/ma/mai_15min/mai_15min__z3__{yyyymm}.csv"
+      },
+      "assigned_withdrawal_interval": {
+        "schema_id": "assigned_withdrawal_interval@2.0.0",
+        "model": "RetiroAsignadoIntervalV2",
+        "primary_key": [
+          "zona",
+          "clave",
+          "intervalo_operacional"
+        ],
+        "output_z2": "data/processed/{yyyymm}/dvc/retiros_asignados_15min/retiros_asignados_15min__z2__{yyyymm}.csv",
+        "output_z3": "data/processed/{yyyymm}/dvc/retiros_asignados_15min/retiros_asignados_15min__z3__{yyyymm}.csv"
+      },
+      "purchase_point_energy_interval": {
+        "schema_id": "purchase_point_energy_interval@2.0.0",
+        "model": "EnergiaPuntoCompraIntervalV2",
+        "primary_key": [
+          "zona",
+          "barra_punto_compra",
+          "intervalo_operacional"
+        ],
+        "output_z2": "data/processed/{yyyymm}/dvc/pto_compra_15min/energia_pto_compra_15min__z2__{yyyymm}.csv",
+        "output_z3": "data/processed/{yyyymm}/dvc/pto_compra_15min/energia_pto_compra_15min__z3__{yyyymm}.csv"
+      },
+      "dvc_interval": {
+        "schema_id": "dvc_interval@2.0.0",
+        "model": "DVCIntervalV2",
+        "primary_key": [
+          "zona",
+          "barra_punto_compra",
+          "intervalo_operacional"
+        ],
+        "output": "reports/dvc/{yyyymm}/dvc_15min__{yyyymm}.csv"
+      },
+      "dvc_hour": {
+        "schema_id": "dvc_hour@2.0.0",
+        "model": "DVCHourV2",
+        "primary_key": [
+          "fecha_operacional",
+          "hora_operacional"
+        ],
+        "output": "reports/dvc/{yyyymm}/dvc_horario__{yyyymm}.csv"
+      }
+    },
+    "canonical_rules": {
+      "column_naming": "snake_case",
+      "zones": [
+        "Z2",
+        "Z3"
+      ],
+      "units_in_field_names": true,
+      "duplicate_semantic_columns_forbidden": true,
+      "operational_interval_is_primary_temporal_key": true,
+      "timestamps_are_auxiliary": true,
+      "exact_header_order_required": true,
+      "csv_delimiter": ";",
+      "csv_encoding": "utf-8"
+    },
+    "compatibility_export": {
+      "enabled": true,
+      "command": "ma-dvc export {periodo} --schema v0.3",
+      "target_schema": "v0.3",
+      "productive": false,
+      "purpose": "compatibilidad temporal con consumidores existentes; no constituye una metodología alternativa",
+      "default_output_dir": "exports/v0.3/{yyyymm}"
+    }
   }
 }

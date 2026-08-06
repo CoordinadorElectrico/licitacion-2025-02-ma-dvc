@@ -86,6 +86,7 @@ markers = [
   "architecture: invariantes estructurales del código productivo",
   "configuration: validaciones de configuración contractual y referencias",
   "integration: pruebas de integración y regresión del motor contractual",
+  "artifact: contratos y schemas de artefactos productivos",
 ]
 xfail_strict = true
 
@@ -190,6 +191,7 @@ files = [
   "tests/integration",
   "tools/config",
   "tools/validation",
+  "tools/schemas",
 ]
 exclude = [
   "^src/licitacion_2025_02/pipelines/",

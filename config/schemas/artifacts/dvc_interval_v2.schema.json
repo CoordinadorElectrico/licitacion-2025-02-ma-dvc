@@ -1,0 +1,231 @@
+{
+  "$defs": {
+    "ZoneId": {
+      "description": "Zonas contractuales implementadas por la Licitación 2025/02.",
+      "enum": [
+        "Z2",
+        "Z3"
+      ],
+      "title": "ZoneId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Valorización DVC de un punto de compra en un intervalo.",
+  "properties": {
+    "schema_version": {
+      "const": "2.0.0",
+      "default": "2.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "artifact_type": {
+      "const": "dvc_interval",
+      "default": "dvc_interval",
+      "title": "Artifact Type",
+      "type": "string"
+    },
+    "periodo": {
+      "pattern": "^\\d{6}$",
+      "title": "Periodo",
+      "type": "string"
+    },
+    "fecha_operacional": {
+      "format": "date",
+      "title": "Fecha Operacional",
+      "type": "string"
+    },
+    "hora_operacional": {
+      "maximum": 25,
+      "minimum": 1,
+      "title": "Hora Operacional",
+      "type": "integer"
+    },
+    "cuarto_hora": {
+      "maximum": 4,
+      "minimum": 1,
+      "title": "Cuarto Hora",
+      "type": "integer"
+    },
+    "hora_mes_operacional": {
+      "minimum": 1,
+      "title": "Hora Mes Operacional",
+      "type": "integer"
+    },
+    "intervalo_operacional": {
+      "pattern": "^\\d{8}_\\d{2}_[1-4]$",
+      "title": "Intervalo Operacional",
+      "type": "string"
+    },
+    "timestamp_referencia": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Timestamp Referencia"
+    },
+    "timestamp_referencia_ambigua": {
+      "default": false,
+      "title": "Timestamp Referencia Ambigua",
+      "type": "boolean"
+    },
+    "zona": {
+      "$ref": "#/$defs/ZoneId"
+    },
+    "barra_punto_compra": {
+      "minLength": 1,
+      "title": "Barra Punto Compra",
+      "type": "string"
+    },
+    "energia_punto_compra_kwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Energia Punto Compra Kwh"
+    },
+    "fm_punto_compra": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Fm Punto Compra"
+    },
+    "fm_punto_oferta": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Fm Punto Oferta"
+    },
+    "factor_modulacion": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Factor Modulacion"
+    },
+    "energia_equivalente_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Energia Equivalente Mwh"
+    },
+    "mai_usd_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Mai Usd Mwh"
+    },
+    "dvc_usd": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Dvc Usd"
+    },
+    "source_rows_count": {
+      "minimum": 0,
+      "title": "Source Rows Count",
+      "type": "integer"
+    },
+    "metodologia_calculo": {
+      "minLength": 1,
+      "title": "Metodologia Calculo",
+      "type": "string"
+    }
+  },
+  "required": [
+    "periodo",
+    "fecha_operacional",
+    "hora_operacional",
+    "cuarto_hora",
+    "hora_mes_operacional",
+    "intervalo_operacional",
+    "zona",
+    "barra_punto_compra",
+    "energia_punto_compra_kwh",
+    "fm_punto_compra",
+    "fm_punto_oferta",
+    "factor_modulacion",
+    "energia_equivalente_mwh",
+    "mai_usd_mwh",
+    "dvc_usd",
+    "source_rows_count",
+    "metodologia_calculo"
+  ],
+  "title": "dvc_interval@2.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:dvc_interval@2.0.0",
+  "x-artifact-type": "dvc_interval",
+  "x-schema-version": "2.0.0",
+  "x-csv-column-order": [
+    "schema_version",
+    "artifact_type",
+    "periodo",
+    "fecha_operacional",
+    "hora_operacional",
+    "cuarto_hora",
+    "hora_mes_operacional",
+    "intervalo_operacional",
+    "timestamp_referencia",
+    "timestamp_referencia_ambigua",
+    "zona",
+    "barra_punto_compra",
+    "energia_punto_compra_kwh",
+    "fm_punto_compra",
+    "fm_punto_oferta",
+    "factor_modulacion",
+    "energia_equivalente_mwh",
+    "mai_usd_mwh",
+    "dvc_usd",
+    "source_rows_count",
+    "metodologia_calculo"
+  ]
+}
