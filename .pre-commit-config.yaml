@@ -55,7 +55,7 @@ repos:
         language: system
         pass_filenames: false
         files: >-
-          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration|integration)/.*\.py|tools/(config|validation)/.*\.py)$
+          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration|integration)/.*\.py|tools/(config|validation|schemas)/.*\.py)$
 
       - id: pytest-foundations
         name: pytest · fundaciones compartidas
@@ -65,7 +65,7 @@ repos:
         stages: [pre-push]
         always_run: true
         files: >-
-          ^(src/licitacion_2025_02/(domain|infrastructure|application)/.*\.py|tests/(unit|architecture|configuration|integration)/.*\.py|config/(contracts|calendar|references|schemas)/.*|inputs/reference/.*|tools/config/.*\.py)$
+          ^(src/licitacion_2025_02/(domain|infrastructure|application)/.*\.py|tests/(unit|architecture|configuration|integration)/.*\.py|config/(contracts|calendar|references|schemas)/.*|inputs/reference/.*|tools/(config|schemas)/.*\.py)$
 
       - id: configuration-check
         name: configuración · contrato y referencias
@@ -82,6 +82,14 @@ repos:
         pass_filenames: false
         files: >-
           ^(config/schemas/.*\.json|src/licitacion_2025_02/domain/(contract|calendar_config|reference_data)\.py|tools/config/generate_schemas\.py)$
+
+      - id: artifact-schemas
+        name: artefactos · JSON Schema sincronizados
+        entry: uv run --locked --extra dev python tools/schemas/generate_artifact_schemas.py --check
+        language: system
+        pass_filenames: false
+        files: >-
+          ^(config/schemas/artifacts/.*\.json|src/licitacion_2025_02/domain/artifacts\.py|tools/schemas/generate_artifact_schemas\.py)$
 
       - id: pytest-smoke
         name: pytest · smoke del paquete

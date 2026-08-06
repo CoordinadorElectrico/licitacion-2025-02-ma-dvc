@@ -1,0 +1,288 @@
+{
+  "$defs": {
+    "MaBand": {
+      "description": "Cinco casos regulatorios del Mecanismo de Ajuste de Precios.",
+      "enum": [
+        "inferior_limitado",
+        "inferior_activo",
+        "central_sin_ajuste",
+        "superior_activo",
+        "superior_limitado"
+      ],
+      "title": "MaBand",
+      "type": "string"
+    },
+    "ZoneId": {
+      "description": "Zonas contractuales implementadas por la Licitación 2025/02.",
+      "enum": [
+        "Z2",
+        "Z3"
+      ],
+      "title": "ZoneId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Resultado canónico del MA para un intervalo y una zona.",
+  "properties": {
+    "schema_version": {
+      "const": "2.0.0",
+      "default": "2.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "artifact_type": {
+      "const": "ma_interval",
+      "default": "ma_interval",
+      "title": "Artifact Type",
+      "type": "string"
+    },
+    "periodo": {
+      "pattern": "^\\d{6}$",
+      "title": "Periodo",
+      "type": "string"
+    },
+    "fecha_operacional": {
+      "format": "date",
+      "title": "Fecha Operacional",
+      "type": "string"
+    },
+    "hora_operacional": {
+      "maximum": 25,
+      "minimum": 1,
+      "title": "Hora Operacional",
+      "type": "integer"
+    },
+    "cuarto_hora": {
+      "maximum": 4,
+      "minimum": 1,
+      "title": "Cuarto Hora",
+      "type": "integer"
+    },
+    "hora_mes_operacional": {
+      "minimum": 1,
+      "title": "Hora Mes Operacional",
+      "type": "integer"
+    },
+    "intervalo_operacional": {
+      "pattern": "^\\d{8}_\\d{2}_[1-4]$",
+      "title": "Intervalo Operacional",
+      "type": "string"
+    },
+    "timestamp_referencia": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Timestamp Referencia"
+    },
+    "timestamp_referencia_ambigua": {
+      "default": false,
+      "title": "Timestamp Referencia Ambigua",
+      "type": "boolean"
+    },
+    "zona": {
+      "$ref": "#/$defs/ZoneId"
+    },
+    "barra_oferta": {
+      "minLength": 1,
+      "title": "Barra Oferta",
+      "type": "string"
+    },
+    "tension_oferta_kv": {
+      "exclusiveMinimum": 0,
+      "title": "Tension Oferta Kv",
+      "type": "integer"
+    },
+    "cmg_usd_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Cmg Usd Mwh"
+    },
+    "precio_energia_indexado_usd_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Precio Energia Indexado Usd Mwh"
+    },
+    "pci_usd_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Pci Usd Mwh"
+    },
+    "pmme_usd_mwh": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Pmme Usd Mwh"
+    },
+    "limite_inferior_usd_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Limite Inferior Usd Mwh"
+    },
+    "limite_activacion_inferior_usd_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Limite Activacion Inferior Usd Mwh"
+    },
+    "limite_activacion_superior_usd_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Limite Activacion Superior Usd Mwh"
+    },
+    "limite_superior_usd_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Limite Superior Usd Mwh"
+    },
+    "banda_ma": {
+      "$ref": "#/$defs/MaBand"
+    },
+    "mai_usd_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Mai Usd Mwh"
+    },
+    "fuente_cmg": {
+      "minLength": 1,
+      "title": "Fuente Cmg",
+      "type": "string"
+    },
+    "metodologia_calculo": {
+      "minLength": 1,
+      "title": "Metodologia Calculo",
+      "type": "string"
+    },
+    "motor_calculo": {
+      "minLength": 1,
+      "title": "Motor Calculo",
+      "type": "string"
+    }
+  },
+  "required": [
+    "periodo",
+    "fecha_operacional",
+    "hora_operacional",
+    "cuarto_hora",
+    "hora_mes_operacional",
+    "intervalo_operacional",
+    "zona",
+    "barra_oferta",
+    "tension_oferta_kv",
+    "cmg_usd_mwh",
+    "precio_energia_indexado_usd_mwh",
+    "pci_usd_mwh",
+    "pmme_usd_mwh",
+    "limite_inferior_usd_mwh",
+    "limite_activacion_inferior_usd_mwh",
+    "limite_activacion_superior_usd_mwh",
+    "limite_superior_usd_mwh",
+    "banda_ma",
+    "mai_usd_mwh",
+    "fuente_cmg",
+    "metodologia_calculo",
+    "motor_calculo"
+  ],
+  "title": "ma_interval@2.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:ma_interval@2.0.0",
+  "x-artifact-type": "ma_interval",
+  "x-schema-version": "2.0.0",
+  "x-csv-column-order": [
+    "schema_version",
+    "artifact_type",
+    "periodo",
+    "fecha_operacional",
+    "hora_operacional",
+    "cuarto_hora",
+    "hora_mes_operacional",
+    "intervalo_operacional",
+    "timestamp_referencia",
+    "timestamp_referencia_ambigua",
+    "zona",
+    "barra_oferta",
+    "tension_oferta_kv",
+    "cmg_usd_mwh",
+    "precio_energia_indexado_usd_mwh",
+    "pci_usd_mwh",
+    "pmme_usd_mwh",
+    "limite_inferior_usd_mwh",
+    "limite_activacion_inferior_usd_mwh",
+    "limite_activacion_superior_usd_mwh",
+    "limite_superior_usd_mwh",
+    "banda_ma",
+    "mai_usd_mwh",
+    "fuente_cmg",
+    "metodologia_calculo",
+    "motor_calculo"
+  ]
+}

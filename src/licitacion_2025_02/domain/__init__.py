@@ -1,5 +1,12 @@
 """Núcleo de dominio independiente de interfaces y formatos de archivo."""
 
+from .artifacts import (
+    DVCHourV2,
+    DVCIntervalV2,
+    EnergiaPuntoCompraIntervalV2,
+    MAIntervalV2,
+    RetiroAsignadoIntervalV2,
+)
 from .calendar_config import (
     CalendarException,
     CalendarExceptionKind,
@@ -38,8 +45,12 @@ __all__ = [
     "ContractConfig",
     "CpiDatasetConfig",
     "CpiObservation",
+    "DVCHourV2",
+    "DVCIntervalV2",
+    "EnergiaPuntoCompraIntervalV2",
     "IndexWindowResult",
     "IndexedEnergyPriceResult",
+    "MAIntervalV2",
     "MaBand",
     "MaCalculationResult",
     "MaThresholds",
@@ -49,6 +60,7 @@ __all__ = [
     "OfferPointConfig",
     "OperationalCalendarConfig",
     "Period",
+    "RetiroAsignadoIntervalV2",
     "ZoneId",
     "calculate_cpi_base_index",
     "calculate_cpi_period_index",

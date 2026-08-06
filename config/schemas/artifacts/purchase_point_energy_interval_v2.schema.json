@@ -1,0 +1,137 @@
+{
+  "$defs": {
+    "ZoneId": {
+      "description": "Zonas contractuales implementadas por la Licitación 2025/02.",
+      "enum": [
+        "Z2",
+        "Z3"
+      ],
+      "title": "ZoneId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Energía referenciada y expandida en un punto de compra.",
+  "properties": {
+    "schema_version": {
+      "const": "2.0.0",
+      "default": "2.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "artifact_type": {
+      "const": "purchase_point_energy_interval",
+      "default": "purchase_point_energy_interval",
+      "title": "Artifact Type",
+      "type": "string"
+    },
+    "periodo": {
+      "pattern": "^\\d{6}$",
+      "title": "Periodo",
+      "type": "string"
+    },
+    "fecha_operacional": {
+      "format": "date",
+      "title": "Fecha Operacional",
+      "type": "string"
+    },
+    "hora_operacional": {
+      "maximum": 25,
+      "minimum": 1,
+      "title": "Hora Operacional",
+      "type": "integer"
+    },
+    "cuarto_hora": {
+      "maximum": 4,
+      "minimum": 1,
+      "title": "Cuarto Hora",
+      "type": "integer"
+    },
+    "hora_mes_operacional": {
+      "minimum": 1,
+      "title": "Hora Mes Operacional",
+      "type": "integer"
+    },
+    "intervalo_operacional": {
+      "pattern": "^\\d{8}_\\d{2}_[1-4]$",
+      "title": "Intervalo Operacional",
+      "type": "string"
+    },
+    "timestamp_referencia": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Timestamp Referencia"
+    },
+    "timestamp_referencia_ambigua": {
+      "default": false,
+      "title": "Timestamp Referencia Ambigua",
+      "type": "boolean"
+    },
+    "zona": {
+      "$ref": "#/$defs/ZoneId"
+    },
+    "barra_punto_compra": {
+      "minLength": 1,
+      "title": "Barra Punto Compra",
+      "type": "string"
+    },
+    "energia_punto_compra_kwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Energia Punto Compra Kwh"
+    },
+    "source_rows_count": {
+      "minimum": 0,
+      "title": "Source Rows Count",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "periodo",
+    "fecha_operacional",
+    "hora_operacional",
+    "cuarto_hora",
+    "hora_mes_operacional",
+    "intervalo_operacional",
+    "zona",
+    "barra_punto_compra",
+    "energia_punto_compra_kwh",
+    "source_rows_count"
+  ],
+  "title": "purchase_point_energy_interval@2.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:purchase_point_energy_interval@2.0.0",
+  "x-artifact-type": "purchase_point_energy_interval",
+  "x-schema-version": "2.0.0",
+  "x-csv-column-order": [
+    "schema_version",
+    "artifact_type",
+    "periodo",
+    "fecha_operacional",
+    "hora_operacional",
+    "cuarto_hora",
+    "hora_mes_operacional",
+    "intervalo_operacional",
+    "timestamp_referencia",
+    "timestamp_referencia_ambigua",
+    "zona",
+    "barra_punto_compra",
+    "energia_punto_compra_kwh",
+    "source_rows_count"
+  ]
+}
