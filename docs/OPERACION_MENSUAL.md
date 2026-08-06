@@ -92,8 +92,17 @@ inputs/monthly/202602/dvc/asignacion_dx/Asignacion DX 2602Def.csv
 
 ### 3.4 Modulación por punto de compra
 
+La modulación se selecciona automáticamente por vigencia desde:
+
 ```text
-inputs/monthly/202602/dvc/modulacion/modulacion_puntos_compra__202602.csv
+config/references/modulation.toml
+inputs/reference/modulation/
+```
+
+No se debe copiar una tabla de modulación a la carpeta mensual. Antes de operar, verificar:
+
+```bat
+ma-dvc config check
 ```
 
 ### 3.5 Insumos semestrales
@@ -111,16 +120,19 @@ inputs/annual/2026/dvc/perdidas_zonales/
 inputs/annual/2026/dvc/restricciones_cge/
 ```
 
-### 3.7 Configuración de calendario
+### 3.7 Configuración contractual y calendario
 
 ```text
-config/calendario_operacional.json
+config/contracts/licitacion_2025_02.toml
+config/calendar/exceptions.toml
+config/references/cpi.toml
+config/references/modulation.toml
 ```
 
-Validar:
+Validar integralmente:
 
 ```bat
-python -m json.tool config\calendario_operacional.json > nul
+ma-dvc config check
 ```
 
 ---
@@ -640,10 +652,17 @@ data/raw/YYYYMM/
 
 ### 17.2 Falta modulación para una barra
 
-Revisar:
+Revisar la tabla seleccionada por vigencia:
+
+```bat
+ma-dvc config check --json
+```
+
+Archivos canónicos:
 
 ```text
-inputs/monthly/YYYYMM/dvc/modulacion/modulacion_puntos_compra__YYYYMM.csv
+config/references/modulation.toml
+inputs/reference/modulation/
 ```
 
 ### 17.3 Barras de retiro sin FR
@@ -682,7 +701,7 @@ data/processed/YYYYMM/dvc/pto_compra_15min/
 Error crítico. Revisar:
 
 ```text
-config/calendario_operacional.json
+config/calendar/exceptions.toml
 data/processed/YYYYMM/dvc/retiros_asignados_15min/
 reports/dvc/YYYYMM/dvc_horario__YYYYMM.csv
 ```
