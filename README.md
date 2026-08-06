@@ -22,7 +22,8 @@ El sistema está diseñado para:
 - consolidar DVC horario y mensual;
 - generar reportes Excel y CSV técnicos;
 - generar manifests y resúmenes JSON;
-- comparar resultados contra una línea base metodológica legacy.
+- validar artefactos mediante schemas canónicos versionados;
+- exportar layouts históricos únicamente cuando un consumidor lo requiera.
 
 ---
 
@@ -31,8 +32,8 @@ El sistema está diseñado para:
 La versión estable de referencia es `v0.3.1`. La versión en desarrollo es:
 
 ```text
-v0.4.0-dev — motor contractual Python, configuración tipada y calendario operacional
-````
+v0.4.0-dev — motor contractual Python, configuración tipada y schemas canónicos v2
+```
 
 Históricamente:
 
@@ -123,7 +124,59 @@ El campo `timestamp_intervalo` o cualquier timestamp calendario se trata como da
 
 ---
 
-## 5. Cambio de hora
+## 5. Esquemas canónicos de artefactos
+
+Las fronteras productivas utilizan cinco contratos versionados:
+
+```text
+ma_interval@2.0.0
+assigned_withdrawal_interval@2.0.0
+purchase_point_energy_interval@2.0.0
+dvc_interval@2.0.0
+dvc_hour@2.0.0
+```
+
+Reglas principales:
+
+- encabezados `snake_case`;
+- zonas `Z2` y `Z3`;
+- unidades en los nombres cuantitativos;
+- `intervalo_operacional` como clave temporal;
+- timestamps auxiliares;
+- ausencia de aliases duplicados;
+- `schema_version` y `artifact_type` en cada fila;
+- validación Pydantic y JSON Schema;
+- escritura atómica.
+
+Los schemas ejecutables se encuentran en:
+
+```text
+config/schemas/artifacts/
+```
+
+Su sincronización se verifica con:
+
+```bat
+python tools\schemas\generate_artifact_schemas.py --check
+```
+
+La salida productiva principal es `v2`. Para consumidores existentes se dispone de una exportación explícita de representación:
+
+```bat
+ma-dvc export 2026-06 --schema v0.3
+```
+
+Esta exportación no recalcula resultados y no constituye una metodología alternativa.
+
+Documentación completa:
+
+```text
+docs/ESQUEMAS_ARTEFACTOS.md
+```
+
+---
+
+## 6. Cambio de hora
 
 El sistema soporta meses con cantidad variable de horas operacionales.
 
@@ -162,7 +215,7 @@ Septiembre 2026: 719 filas
 
 ---
 
-## 6. Documentación principal
+## 7. Documentación principal
 
 ```text
 docs/ARQUITECTURA.md
@@ -182,7 +235,7 @@ Lectura recomendada:
 
 ---
 
-## 7. Estructura del repositorio
+## 8. Estructura del repositorio
 
 ```text
 .
@@ -237,7 +290,7 @@ Lectura recomendada:
 
 ---
 
-## 8. Requisitos técnicos
+## 9. Requisitos técnicos
 
 * Python 3.12 o superior.
 * Git.
@@ -266,7 +319,7 @@ python -c "import openpyxl; print(openpyxl.__version__)"
 
 ---
 
-## 9. Configuración
+## 10. Configuración
 
 Los scripts leen configuración desde:
 
@@ -300,7 +353,7 @@ python -m json.tool config\dvc_report_excel.json > nul
 
 ---
 
-## 10. Insumos
+## 11. Insumos
 
 ### 10.1 Insumos master
 
@@ -371,7 +424,7 @@ data/raw/202602/balance/Medidas_Valorizadas_15min_Sur Distribución.csv
 
 ---
 
-## 11. Flujo mensual productivo
+## 12. Flujo mensual productivo
 
 El flujo productivo de `v0.4.0` en desarrollo es:
 
@@ -395,7 +448,7 @@ El flujo productivo de `v0.4.0` en desarrollo es:
 
 ---
 
-## 12. Ejecución MA
+## 13. Ejecución MA
 
 Ejecutar:
 
@@ -438,7 +491,7 @@ timestamp_referencia_ambigua
 
 ---
 
-## 13. Ejecución DVC
+## 14. Ejecución DVC
 
 ### 13.1 Extraer retiros 15min
 
@@ -494,7 +547,7 @@ reports/dvc/202602/DVC_Licitacion2025_02__202602__manifest.json
 
 ---
 
-## 14. Semántica de `dvc_horario`
+## 15. Semántica de `dvc_horario`
 
 El archivo:
 
@@ -532,7 +585,7 @@ Septiembre 2026: 719 filas
 
 ---
 
-## 15. Validaciones especiales de cambio de hora
+## 16. Validaciones especiales de cambio de hora
 
 Para abril 2026:
 
@@ -556,7 +609,7 @@ No debe generarse hora sintética faltante.
 
 ---
 
-## 16. Comparación metodológica
+## 17. Comparación metodológica
 
 La comparación formal se ejecuta con:
 
@@ -584,7 +637,7 @@ No debe asumir 24 horas por día ni 720 horas por mes.
 
 ---
 
-## 17. Scripts
+## 18. Scripts
 
 ### 17.1 Pipeline
 
@@ -623,7 +676,7 @@ No debe asumir 24 horas por día ni 720 horas por mes.
 
 ---
 
-## 18. Convención de signo
+## 19. Convención de signo
 
 La energía se mantiene en kWh con el signo del balance.
 
@@ -638,7 +691,7 @@ Esta convención debe quedar explícita en el manifest del DVC.
 
 ---
 
-## 19. Trazabilidad
+## 20. Trazabilidad
 
 Cada etapa debe generar archivos de control, principalmente:
 
@@ -662,7 +715,7 @@ Los manifests deben permitir reconstruir:
 
 ---
 
-## 20. Archivos que se versionan
+## 21. Archivos que se versionan
 
 Se versionan:
 
@@ -683,7 +736,7 @@ pyproject.toml
 
 ---
 
-## 21. Archivos que no se versionan
+## 22. Archivos que no se versionan
 
 No se versionan:
 
@@ -701,7 +754,7 @@ __pycache__/
 
 ---
 
-## 22. Flujo Git recomendado
+## 23. Flujo Git recomendado
 
 Agregar cambios específicos:
 
@@ -730,7 +783,7 @@ _runs/
 
 ---
 
-## 23. Estado metodológico final
+## 24. Estado metodológico final
 
 ```text
 v0.1.0: línea base horaria legacy.

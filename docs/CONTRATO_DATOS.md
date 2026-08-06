@@ -3,9 +3,9 @@
 ## Licitación de Suministro 2025/02 — MA y DVC
 
 **Identificador:** `DATA-MA-DVC-2025-02`
-**Versión documental:** `1.0.0`
+**Versión documental:** `1.1.0`
 **Versión objetivo del software:** `v0.4.0`
-**Estado:** aprobado para implementación
+**Estado:** implementado para los artefactos productivos de la Fase 6
 **Responsable técnico principal:** Álvaro Arteaga
 
 ---
@@ -34,7 +34,7 @@ Este documento describe el esquema canónico objetivo. Las salidas actuales de `
 2. **Unidad en el nombre:** todo valor físico o monetario declara su unidad.
 3. **Signo explícito:** los campos energéticos documentan su convención.
 4. **Claves estables:** los cruces no dependen de posiciones de filas ni timestamps ambiguos.
-5. **Schema versionado:** cada artefacto declara `schema_id` y `schema_version`.
+5. **Schema versionado:** cada fila declara `artifact_type` y `schema_version`; el identificador calificado se registra como `{artifact_type}@{schema_version}` en schemas y manifests.
 6. **Lineage:** cada salida registra archivo, hash y fila de origen cuando corresponde.
 7. **Null controlado:** los nulos solo se permiten donde el contrato los autoriza.
 8. **No duplicación semántica:** no coexistirán dos columnas con el mismo significado.
@@ -105,21 +105,33 @@ No se debe usar una concatenación visual como única identidad si existe un ide
 
 ## 4. Campos comunes de trazabilidad
 
-Todo artefacto canónico producido por una corrida debe incluir, directamente o en su manifest:
+Todo artefacto tabular productivo incluye al comienzo de cada fila:
 
 | Campo | Tipo | Obligatorio | Descripción |
 |---|---|---:|---|
-| `schema_id` | `code` | sí | identificador del esquema |
-| `schema_version` | `string` | sí | versión semántica del esquema |
-| `run_id` | `code` | sí | identificador inmutable de la corrida |
-| `periodo` | `code` | sí | mes `YYYYMM` |
-| `created_at_utc` | `datetime` | en manifest | fecha de creación |
-| `app_version` | `string` | en manifest | versión de la aplicación |
-| `git_commit` | `string` | en manifest | commit de origen |
-| `config_sha256` | `sha256` | en manifest | hash de configuración efectiva |
-| `input_sha256` | `sha256` | en lineage | hash del archivo fuente |
-| `source_file` | `string` | cuando aplica | ruta lógica o nombre del archivo fuente |
-| `source_row_number` | `integer` | cuando aplica | fila física de origen, comenzando en 2 para datos CSV |
+| `schema_version` | `string` | sí | versión semántica del schema |
+| `artifact_type` | `code` | sí | tipo estable de artefacto |
+| `periodo` | `code` | sí | mes `YYYYMM`, salvo artefactos sin dimensión mensual |
+
+El identificador calificado se construye como:
+
+```text
+{artifact_type}@{schema_version}
+```
+
+La aplicación no repite una columna adicional `schema_id`, porque sería semánticamente redundante. Los JSON Schema y manifests sí registran el identificador calificado.
+
+Los metadatos de corrida se registran en el manifest, no se repiten en millones de filas:
+
+| Campo de manifest | Tipo | Descripción |
+|---|---|---|
+| `run_id` | `code` | identificador inmutable de la corrida, desde la Fase 9 |
+| `created_at_utc` | `datetime` | fecha de creación |
+| `app_version` | `string` | versión de la aplicación |
+| `git_commit` | `string` | commit de origen |
+| `config_sha256` | `sha256` | hash de configuración efectiva |
+| `input_sha256` | `sha256` | hash del archivo fuente |
+| `output_sha256` | `sha256` | hash del artefacto generado |
 
 Las rutas publicadas deben ser relativas o lógicas. No deben contener rutas personales como `C:\Trabajo\...`.
 
@@ -195,46 +207,52 @@ Representa los costos marginales quinceminutales recibidos para el período.
 
 ## 7. Salida `ma_interval@2.0.0`
 
-### 7.1 Clave primaria
+La implementación ejecutable corresponde a `MAIntervalV2`.
+
+Clave primaria:
 
 ```text
 zona + intervalo_operacional
 ```
 
-### 7.2 Campos
+Campos canónicos, en orden:
 
-| Campo | Tipo | Null | Unidad | Descripción |
-|---|---|---:|---|---|
-| `schema_id` | `code` | no | — | `ma_interval` |
-| `schema_version` | `string` | no | — | `2.0.0` |
-| `run_id` | `code` | no | — | corrida de origen |
-| `periodo` | `code` | no | — | `YYYYMM` |
-| campos temporales comunes | — | no | — | contrato temporal |
-| `zona` | `enum` | no | — | `Z2` o `Z3` |
-| `barra_oferta_nombre` | `string` | no | — | Alto Jahuel o Charrúa |
-| `barra_oferta_tension_kv` | `integer` | no | kV | tensión nominal |
-| `cmg_usd_mwh` | `decimal` | no | US$/MWh | costo marginal fuente |
-| `precio_energia_indexado_usd_mwh` | `decimal` | no | US$/MWh | precio mensual del contrato |
-| `pmme_usd_mwh` | `decimal` | no | US$/MWh | PMMe contractual |
-| `limite_03_usd_mwh` | `decimal` | no | US$/MWh | `0,3 × PMMe` |
-| `limite_05_usd_mwh` | `decimal` | no | US$/MWh | `0,5 × PMMe` |
-| `limite_15_usd_mwh` | `decimal` | no | US$/MWh | `1,5 × PMMe` |
-| `limite_17_usd_mwh` | `decimal` | no | US$/MWh | `1,7 × PMMe` |
-| `banda_ma` | `enum` | no | — | uno de cinco códigos canónicos |
-| `pci_usd_mwh` | `decimal` | no | US$/MWh | precio auxiliar resultante de banda |
-| `mai_usd_mwh` | `decimal` | no | US$/MWh | `PCi - PrecioEnergía` |
-| `source_file` | `string` | no | — | fuente CMg lógica |
-| `source_row_number` | `integer` | sí | — | fila de origen |
+```text
+schema_version
+artifact_type
+periodo
+fecha_operacional
+hora_operacional
+cuarto_hora
+hora_mes_operacional
+intervalo_operacional
+timestamp_referencia
+timestamp_referencia_ambigua
+zona
+barra_oferta
+tension_oferta_kv
+cmg_usd_mwh
+precio_energia_indexado_usd_mwh
+pci_usd_mwh
+pmme_usd_mwh
+limite_inferior_usd_mwh
+limite_activacion_inferior_usd_mwh
+limite_activacion_superior_usd_mwh
+limite_superior_usd_mwh
+banda_ma
+mai_usd_mwh
+fuente_cmg
+metodologia_calculo
+motor_calculo
+```
 
-### 7.3 Invariantes
+Invariantes:
 
-- precio indexado único por mes;
-- `pci_usd_mwh` cumple la banda;
-- `mai_usd_mwh = pci_usd_mwh - precio_energia_indexado_usd_mwh`;
-- límites derivados desde PMMe;
-- un único registro por clave.
+```text
+mai_usd_mwh = pci_usd_mwh - precio_energia_indexado_usd_mwh
+```
 
----
+Los cuatro umbrales deben ser estrictamente crecientes y la zona solo puede ser `Z2` o `Z3`.
 
 ## 8. Entrada `balance_withdrawal_source@1.0.0`
 
@@ -329,32 +347,51 @@ periodo + propietario_nombre_corto
 
 ## 12. Salida `assigned_withdrawal_interval@2.0.0`
 
+La implementación ejecutable corresponde a `RetiroAsignadoIntervalV2`.
+
 Clave primaria de negocio:
 
 ```text
-clave_retiro + intervalo_operacional
+zona + clave + intervalo_operacional
 ```
 
-| Campo | Tipo | Null | Unidad | Descripción |
-|---|---|---:|---|---|
-| campos comunes y temporales | — | no | — | — |
-| `zona` | `enum` | no | — | Z2/Z3 contractual |
-| `clave_retiro` | `string` | no | — | retiro |
-| `propietario_nombre_corto` | `string` | no | — | propietario |
-| `metodo_asignacion` | `enum` | no | — | método |
-| `energia_retiro_original_kwh` | `decimal` | no | kWh | retiro fuente |
-| `factor_asignacion` | `decimal` | no | adimensional | factor mensual |
-| `energia_retiro_asignada_kwh` | `decimal` | no | kWh | original × factor |
+Campos canónicos, en orden:
+
+```text
+schema_version
+artifact_type
+periodo
+fecha_operacional
+hora_operacional
+cuarto_hora
+hora_mes_operacional
+intervalo_operacional
+timestamp_referencia
+timestamp_referencia_ambigua
+zona
+nombre_barra_retiro
+tension_retiro_kv
+clave
+nombre_corto
+descripcion
+metodo_asignacion
+factor_asignacion
+energia_retiro_original_kwh
+energia_asignada_kwh
+fecha_medicion_origen
+cuarto_hora_mes_origen
+zona_balance_origen
+```
 
 Invariante:
 
 ```text
-energia_retiro_asignada_kwh
+energia_asignada_kwh
 =
 energia_retiro_original_kwh × factor_asignacion
 ```
 
----
+La energía conserva el signo de la fuente de balance.
 
 ## 13. Salida `reference_factor@1.0.0`
 
@@ -418,57 +455,70 @@ En `v0.4.0` la selección debe realizarse por vigencia; no se debe copiar manual
 
 ## 16. Salida `purchase_point_energy_interval@2.0.0`
 
+La implementación ejecutable corresponde a `EnergiaPuntoCompraIntervalV2`.
+
 Clave primaria:
 
 ```text
 zona + barra_punto_compra + intervalo_operacional
 ```
 
-| Campo | Tipo | Null | Unidad | Descripción |
-|---|---|---:|---|---|
-| campos comunes y temporales | — | no | — | — |
-| `zona` | `enum` | no | — | Z2/Z3 |
-| `barra_punto_compra` | `string` | no | — | punto de compra |
-| `energia_punto_compra_kwh` | `decimal` | no | kWh | energía con signo del balance |
-| `source_rows_count` | `integer` | no | filas | cantidad de contribuciones |
-| `sign_convention` | `enum` | no | — | `BALANCE_WITHDRAWAL_NEGATIVE` |
-
-El detalle de auditoría debe conservar adicionalmente:
+Campos canónicos, en orden:
 
 ```text
-barra_retiro
-clave_retiro
-propietario
-factor_asignacion
-FR original
-FR ajustado
-factor_perdidas
-ajuste de restricciones
+schema_version
+artifact_type
+periodo
+fecha_operacional
+hora_operacional
+cuarto_hora
+hora_mes_operacional
+intervalo_operacional
+timestamp_referencia
+timestamp_referencia_ambigua
+zona
+barra_punto_compra
+energia_punto_compra_kwh
+source_rows_count
 ```
 
----
+`energia_punto_compra_kwh` mantiene el signo del balance y aún no incorpora el factor de modulación `fm/fmPO`.
 
 ## 17. Salida `dvc_interval@2.0.0`
 
+La implementación ejecutable corresponde a `DVCIntervalV2`.
+
 Clave primaria:
 
 ```text
 zona + barra_punto_compra + intervalo_operacional
 ```
 
-| Campo | Tipo | Null | Unidad | Descripción |
-|---|---|---:|---|---|
-| campos comunes y temporales | — | no | — | — |
-| `zona` | `enum` | no | — | Z2/Z3 |
-| `barra_punto_compra` | `string` | no | — | punto de compra |
-| `energia_punto_compra_kwh` | `decimal` | no | kWh | energía antes de modulación |
-| `fm_punto_compra` | `decimal` | no | adimensional | `fm(k)` |
-| `fm_punto_oferta` | `decimal` | no | adimensional | `fm_PO(z)` |
-| `factor_modulacion` | `decimal` | no | adimensional | `fm/fm_PO` |
-| `energia_equivalente_mwh` | `decimal` | no | MWh | energía de valorización |
-| `mai_usd_mwh` | `decimal` | no | US$/MWh | MAi de zona e intervalo |
-| `dvc_usd` | `decimal` | no | US$ | Eeq × MAi |
-| `source_rows_count` | `integer` | no | filas | contribuciones a E_pc |
+Campos canónicos, en orden:
+
+```text
+schema_version
+artifact_type
+periodo
+fecha_operacional
+hora_operacional
+cuarto_hora
+hora_mes_operacional
+intervalo_operacional
+timestamp_referencia
+timestamp_referencia_ambigua
+zona
+barra_punto_compra
+energia_punto_compra_kwh
+fm_punto_compra
+fm_punto_oferta
+factor_modulacion
+energia_equivalente_mwh
+mai_usd_mwh
+dvc_usd
+source_rows_count
+metodologia_calculo
+```
 
 Invariantes:
 
@@ -478,9 +528,9 @@ energia_equivalente_mwh = energia_punto_compra_kwh × factor_modulacion / -1000
 dvc_usd = energia_equivalente_mwh × mai_usd_mwh
 ```
 
----
-
 ## 18. Salida `dvc_hour@2.0.0`
+
+La implementación ejecutable corresponde a `DVCHourV2`.
 
 Clave primaria:
 
@@ -488,30 +538,44 @@ Clave primaria:
 fecha_operacional + hora_operacional
 ```
 
-| Campo | Tipo | Null | Unidad |
-|---|---|---:|---|
-| `periodo` | `code` | no | — |
-| `fecha_operacional` | `date` | no | — |
-| `hora_operacional` | `integer` | no | — |
-| `hora_mes_operacional` | `integer` | no | — |
-| `energia_equivalente_z2_mwh` | `decimal` | no | MWh |
-| `energia_equivalente_z3_mwh` | `decimal` | no | MWh |
-| `energia_equivalente_total_mwh` | `decimal` | no | MWh |
-| `dvc_z2_usd` | `decimal` | no | US$ |
-| `dvc_z3_usd` | `decimal` | no | US$ |
-| `dvc_total_usd` | `decimal` | no | US$ |
-| `ma_equivalente_z2_usd_mwh` | `decimal` | sí | US$/MWh |
-| `ma_equivalente_z3_usd_mwh` | `decimal` | sí | US$/MWh |
+Campos canónicos, en orden:
+
+```text
+schema_version
+artifact_type
+periodo
+fecha_operacional
+hora_operacional
+hora_mes_operacional
+timestamp_referencia_hora
+timestamp_referencia_ambigua
+intervalos_z2
+intervalos_z3
+energia_equivalente_z2_mwh
+energia_equivalente_z3_mwh
+energia_equivalente_total_mwh
+dvc_z2_usd
+dvc_z3_usd
+dvc_total_usd
+mai_equivalente_z2_usd_mwh
+mai_equivalente_z3_usd_mwh
+metodologia_calculo
+```
 
 Invariantes:
 
 ```text
-energia_total = energia_z2 + energia_z3
-dvc_total = dvc_z2 + dvc_z3
-MAeq_z = DVC_z / Eeq_z, si Eeq_z no es cero
+energia_equivalente_total_mwh = energia_equivalente_z2_mwh + energia_equivalente_z3_mwh
+dvc_total_usd = dvc_z2_usd + dvc_z3_usd
 ```
 
----
+Cuando la energía de una zona es distinta de cero:
+
+```text
+mai_equivalente_zona_usd_mwh = dvc_zona_usd / energia_equivalente_zona_mwh
+```
+
+Cuando la energía es cero, el MA equivalente debe ser nulo.
 
 ## 19. Salida `dvc_month@1.0.0`
 
@@ -591,9 +655,11 @@ row_count
 | `precio_contrato_usd_mwh` en MAi | `pci_usd_mwh` | cambio semántico obligatorio |
 | inexistente | `precio_energia_indexado_usd_mwh` | campo nuevo obligatorio |
 
-### Estado de implementación desde la Fase 5
+### Estado de implementación desde la Fase 6
 
-Las salidas nuevas del motor MA cumplen el esquema canónico:
+Los cinco artefactos productivos implementan schemas canónicos ejecutables mediante Pydantic y JSON Schema. El detalle exacto se publica en `docs/ESQUEMAS_ARTEFACTOS.md`.
+
+Las salidas MA nuevas cumplen el esquema canónico:
 
 - publican `precio_energia_indexado_usd_mwh`;
 - publican `pci_usd_mwh`;
@@ -613,7 +679,13 @@ Los lectores conservan temporalmente compatibilidad de entrada con el campo hist
 | `timestamp_intervalo` | `timestamp_referencia` | auxiliar, no clave |
 | `metodologia_calculo` por fila | manifest de corrida | retirar de cada fila cuando sea redundante |
 
-La capa de compatibilidad podrá exportar el esquema anterior durante el período definido por el ADR 0006. No se mantendrán aliases indefinidamente en el esquema canónico.
+La compatibilidad se implementa como exportación explícita:
+
+```bat
+ma-dvc export 2026-06 --schema v0.3
+```
+
+El exportador transforma representación, no recalcula resultados ni habilita una metodología alternativa. No se mantendrán aliases indefinidamente en el esquema canónico.
 
 ---
 
@@ -664,7 +736,7 @@ Los paquetes externos deben:
 
 ## 25. Criterio de implementación
 
-La Fase 6 de `plan0.4` implementará los schemas aquí definidos mediante modelos tipados, validadores y fixtures.
+La Fase 6 de `plan0.4` implementa estos schemas mediante modelos tipados, validadores, JSON Schema, pruebas de frontera y exportación de compatibilidad explícita.
 
 Un artefacto se considera conforme cuando:
 

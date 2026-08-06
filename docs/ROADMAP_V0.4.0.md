@@ -199,10 +199,22 @@ El baseline no se actualiza para hacer pasar una prueba.
 
 ### Fase 6 — Esquemas canónicos versionados
 
-- [ ] Implementar modelos definidos en `CONTRATO_DATOS.md`.
-- [ ] Unificar nombres, unidades y zonas.
-- [ ] Incorporar `schema_version`.
-- [ ] Implementar exportación de compatibilidad, si corresponde.
+**Estado:** completada.
+
+- [x] Implementar `MAIntervalV2`.
+- [x] Implementar `RetiroAsignadoIntervalV2`.
+- [x] Implementar `EnergiaPuntoCompraIntervalV2`.
+- [x] Implementar `DVCIntervalV2`.
+- [x] Implementar `DVCHourV2`.
+- [x] Unificar nombres `snake_case`, unidades y zonas `Z2`/`Z3`.
+- [x] Incorporar `schema_version` y `artifact_type` en cada fila.
+- [x] Exigir encabezados exactos y escritura atómica.
+- [x] Generar cinco JSON Schema desde Pydantic.
+- [x] Migrar las fronteras productivas a `v2`.
+- [x] Incorporar `ma-dvc export PERIODO --schema v0.3`.
+- [x] Documentar que la compatibilidad cambia representación y no metodología.
+
+**Criterio de salida:** cinco schemas canónicos ejecutables, artefactos productivos `v2`, exportación histórica explícita y pruebas de frontera aprobadas.
 
 ### Fase 7 — Modularización del DVC
 
@@ -329,9 +341,9 @@ Reglas:
 | 1 | Completada | `docs/040-especificacion-arquitectura` | 2026-08-05 | especificación, contrato y seis ADR |
 | 2 | Completada | `feat/040-empaquetado` | 2026-08-05 | empaquetado, CLI base, build y calidad inicial |
 | 3 | Completada | `feat/040-fundaciones` | 2026-08-05 | fundaciones compartidas, migración productiva y pruebas |
-| 4 | Pendiente |  |  |  |
-| 5 | Pendiente |  |  |  |
-| 6 | Pendiente |  |  |  |
+| 4 | Completada | `feat/040-configuracion-contractual` | 2026-08-06 | contrato tipado, CPI, calendario y modulación por vigencia |
+| 5 | Completada | `feat/040-motor-ma-python` | 2026-08-06 | PrecioEnergía, PCi y MAi en Python puro |
+| 6 | Completada | `feat/040-esquemas-datos` | 2026-08-06 | cinco schemas productivos v2 y exportador v0.3 |
 | 7 | Pendiente |  |  |  |
 | 8 | Pendiente |  |  |  |
 | 9 | Pendiente |  |  |  |
