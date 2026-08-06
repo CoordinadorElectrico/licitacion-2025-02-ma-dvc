@@ -25,6 +25,11 @@ def test_contract_parameters_and_derived_thresholds() -> None:
     assert contract.indexation.window_months == 6
     assert contract.indexation.lag_months == 3
     assert contract.ma.pmme_usd_mwh == Decimal("86.072")
+    assert contract.dvc.kwh_per_mwh == Decimal("1000")
+    assert contract.dvc.withdrawal_sign_multiplier == Decimal("-1")
+    assert contract.dvc.reference_sum_tolerance == Decimal("0.000001")
+    assert contract.dvc.factor_tolerance == Decimal("0.000000001")
+    assert contract.dvc.zero_energy_tolerance_mwh == Decimal("0.000000000001")
     assert contract.thresholds.lower_cap_usd_mwh == Decimal("25.8216")
     assert contract.thresholds.lower_trigger_usd_mwh == Decimal("43.0360")
     assert contract.thresholds.upper_trigger_usd_mwh == Decimal("129.1080")
@@ -48,4 +53,13 @@ def test_contract_rejects_coefficients_that_do_not_sum_one() -> None:
     payload["indexation"]["coefficient_a1"] = Decimal("0.2")
 
     with pytest.raises(ValidationError, match="sumar exactamente 1"):
+        ContractConfig.model_validate(payload)
+
+
+def test_contract_rejects_invalid_withdrawal_sign_multiplier() -> None:
+    contract = load_contract_config(CONTRACT_PATH)
+    payload = contract.model_dump()
+    payload["dvc"]["withdrawal_sign_multiplier"] = Decimal("2")
+
+    with pytest.raises(ValidationError, match="exactamente -1 o 1"):
         ContractConfig.model_validate(payload)

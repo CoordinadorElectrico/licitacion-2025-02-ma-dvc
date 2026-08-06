@@ -10,6 +10,85 @@
       "title": "ContractStatus",
       "type": "string"
     },
+    "DvcConfig": {
+      "additionalProperties": false,
+      "description": "Convenciones contractuales necesarias para construir energía y DVC.",
+      "properties": {
+        "factor_tolerance": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Factor Tolerance"
+        },
+        "kwh_per_mwh": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Kwh Per Mwh"
+        },
+        "reference_sum_tolerance": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Reference Sum Tolerance"
+        },
+        "withdrawal_sign_multiplier": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Withdrawal Sign Multiplier"
+        },
+        "zero_energy_tolerance_mwh": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Zero Energy Tolerance Mwh"
+        }
+      },
+      "required": [
+        "kwh_per_mwh",
+        "withdrawal_sign_multiplier",
+        "reference_sum_tolerance",
+        "factor_tolerance",
+        "zero_energy_tolerance_mwh"
+      ],
+      "title": "DvcConfig",
+      "type": "object"
+    },
     "IndexationConfig": {
       "additionalProperties": false,
       "description": "Parámetros de indexación de la oferta adjudicada.",
@@ -347,6 +426,9 @@
       "title": "Currency",
       "type": "string"
     },
+    "dvc": {
+      "$ref": "#/$defs/DvcConfig"
+    },
     "indexation": {
       "$ref": "#/$defs/IndexationConfig"
     },
@@ -437,6 +519,7 @@
     "currency",
     "indexation",
     "ma",
+    "dvc",
     "offer_points",
     "references"
   ],

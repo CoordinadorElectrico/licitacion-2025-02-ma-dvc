@@ -153,6 +153,22 @@ class MaThresholds(StrictModel):
         }
 
 
+class DvcConfig(StrictModel):
+    """Convenciones contractuales necesarias para construir energía y DVC."""
+
+    kwh_per_mwh: Decimal = Field(gt=Decimal("0"))
+    withdrawal_sign_multiplier: Decimal
+    reference_sum_tolerance: Decimal = Field(ge=Decimal("0"))
+    factor_tolerance: Decimal = Field(ge=Decimal("0"))
+    zero_energy_tolerance_mwh: Decimal = Field(ge=Decimal("0"))
+
+    @model_validator(mode="after")
+    def validate_sign(self) -> DvcConfig:
+        if self.withdrawal_sign_multiplier not in {Decimal("-1"), Decimal("1")}:
+            raise ValueError("withdrawal_sign_multiplier debe ser exactamente -1 o 1.")
+        return self
+
+
 class ReferencePaths(StrictModel):
     """Rutas versionadas de datos de referencia y excepciones."""
 
@@ -177,6 +193,7 @@ class ContractConfig(StrictModel):
     currency: str = Field(pattern=r"^[A-Z]{3}$")
     indexation: IndexationConfig
     ma: MaConfig
+    dvc: DvcConfig
     offer_points: tuple[OfferPointConfig, ...]
     references: ReferencePaths
     normative_sources: tuple[NormativeSource, ...] = ()
@@ -235,6 +252,7 @@ class ContractConfig(StrictModel):
 __all__ = [
     "ContractConfig",
     "ContractStatus",
+    "DvcConfig",
     "IndexationConfig",
     "MaBandMultipliers",
     "MaConfig",

@@ -31,6 +31,13 @@ lower_trigger = "0.5"
 upper_trigger = "1.5"
 upper_cap = "1.7"
 
+[dvc]
+kwh_per_mwh = "1000"
+withdrawal_sign_multiplier = "-1"
+reference_sum_tolerance = "0.000001"
+factor_tolerance = "0.000000001"
+zero_energy_tolerance_mwh = "0.000000000001"
+
 [references]
 calendar_exceptions = "config/calendar/exceptions.toml"
 cpi_registry = "config/references/cpi.toml"
