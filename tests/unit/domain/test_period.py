@@ -49,3 +49,11 @@ def test_period_rejects_invalid_values(value: str) -> None:
 def test_parse_period_is_idempotent() -> None:
     period = Period(2026, 2)
     assert parse_period(period) is period
+
+
+def test_period_shift_crosses_year_boundaries() -> None:
+    period = Period(2026, 1)
+
+    assert period.shift(-1) == Period(2025, 12)
+    assert period.shift(2) == Period(2026, 3)
+    assert Period(2026, 12).shift(1) == Period(2027, 1)

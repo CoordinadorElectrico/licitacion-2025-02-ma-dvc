@@ -2,7 +2,7 @@
 
 ## Licitación 2025/02 — MA y DVC
 
-**Estado:** Fases 0, 1, 2 y 3 completadas
+**Estado:** Fases 0, 1, 2, 3, 4 y 5 completadas
 **Versión base estable:** `v0.3.1`
 **Versión objetivo:** `v0.4.0`
 **Responsable técnico principal:** Álvaro Arteaga
@@ -183,12 +183,19 @@ El baseline no se actualiza para hacer pasar una prueba.
 
 ### Fase 5 — Motor de precio y MA en Python
 
-- [ ] Calcular `Index_2(0)` e `Index_2(m)`.
-- [ ] Exigir seis CPI válidos.
-- [ ] Calcular `PrecioEnergía`, `PCi` y `MAi`.
-- [ ] Corregir el límite superior a `146,3224`.
-- [ ] Implementar cinco bandas exactas.
-- [ ] Mantener Excel como reporte/control opcional.
+**Estado:** completada.
+
+- [x] Calcular `Index_2(0)` e `Index_2(m)` en Python puro.
+- [x] Exigir seis CPI válidos y rechazar ventanas incompletas.
+- [x] Calcular `PrecioEnergía`, `PCi` y `MAi` con `Decimal`.
+- [x] Corregir el límite superior a `146,3224`.
+- [x] Implementar las cinco bandas regulatorias exactas y sus bordes.
+- [x] Incorporar campos canónicos de precio, PCi y MAi.
+- [x] Generar el reporte Excel desde resultados calculados en Python.
+- [x] Incorporar control opcional `ma-dvc validate excel-ma`.
+- [x] Validar paridad de enero a junio de 2026.
+
+**Criterio de salida:** cálculo MA independiente de Excel, paridad 2026S1 y esquema semántico inequívoco.
 
 ### Fase 6 — Esquemas canónicos versionados
 
@@ -276,7 +283,7 @@ Ramas previstas:
 docs/040-especificacion-arquitectura
 feat/040-empaquetado
 feat/040-fundaciones
-feat/040-motor-ma
+feat/040-motor-ma-python
 feat/040-esquemas-dvc
 feat/040-cli-orquestador
 test/040-regresion-calidad

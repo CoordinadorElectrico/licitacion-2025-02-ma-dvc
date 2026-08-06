@@ -1,47 +1,57 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
+"""Calcula MAi quinceminutal mediante el motor contractual Python."""
 
 from __future__ import annotations
 
 import argparse
-import base64
-import csv
-import json
 import logging
-import os
 import re
-import subprocess
-import tempfile
-import unicodedata
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from openpyxl import load_workbook
-from openpyxl.formula.translate import Translator
-from openpyxl.workbook.properties import CalcProperties
-
-from licitacion_2025_02.application.project_configuration import load_project_configuration
+from licitacion_2025_02.application.project_configuration import (
+    ProjectConfiguration,
+    load_project_configuration,
+)
 from licitacion_2025_02.application.run_context import utc_now_iso
 from licitacion_2025_02.domain.calendar import (
+    OperationalInterval,
+    assign_hora_mes_operacional,
     calendar_metrics_from_rows,
-    expected_profile_for_period,
+    from_components,
     raise_if_critical,
 )
-from licitacion_2025_02.domain.period import period_ids, year_month as year_month_from_yyyymm
-from licitacion_2025_02.infrastructure.config import load_calendar_config, load_json
-from licitacion_2025_02.infrastructure.csv_io import parse_optional_float as parse_float
-from licitacion_2025_02.infrastructure.csv_io import write_csv
+from licitacion_2025_02.domain.contract import OfferPointConfig
+from licitacion_2025_02.domain.errors import DataContractError
+from licitacion_2025_02.domain.ma import calculate_ma
+from licitacion_2025_02.domain.period import Period, parse_period
+from licitacion_2025_02.domain.pricing import calculate_indexed_energy_price
+from licitacion_2025_02.domain.units import as_decimal, decimal_to_text
+from licitacion_2025_02.infrastructure.config import (
+    load_json_object,
+    write_json_atomic,
+)
+from licitacion_2025_02.infrastructure.csv_io import (
+    get_first,
+    parse_int_like,
+    read_csv_dicts,
+    write_csv,
+)
+from licitacion_2025_02.infrastructure.hashing import fingerprint_file
 from licitacion_2025_02.infrastructure.logging import configure_logging
-from licitacion_2025_02.infrastructure.paths import find_project_root, resolve_path
-
+from licitacion_2025_02.infrastructure.paths import (
+    find_project_root,
+    resolve_path,
+)
 
 LOGGER = logging.getLogger("mai_15min")
 
-
-METHODOLOGY_EXTENSION_ID = "calendario_operacional_v0_3_0"
+CALCULATION_ENGINE = "python_decimal"
+METHODOLOGY_ID = "ma_dvc_15min_valoriza_luego_agrega"
 
 OUTPUT_FIELDS = [
     "periodo",
@@ -60,1241 +70,726 @@ OUTPUT_FIELDS = [
     "barra_oferta",
     "tension",
     "cmg_usd_mwh",
-    "precio_contrato_usd_mwh",
+    "precio_energia_indexado_usd_mwh",
+    "pci_usd_mwh",
     "pmme_usd_mwh",
     "limite_inferior_usd_mwh",
+    "limite_activacion_inferior_usd_mwh",
+    "limite_activacion_superior_usd_mwh",
     "limite_superior_usd_mwh",
     "banda_ma",
     "mai_usd_mwh",
     "fuente_cmg",
     "metodologia",
+    "motor_calculo",
 ]
 
 
-@dataclass(frozen=True)
-class Target:
-    barra: str
-    tension: int
-    zona: str
-    role: Optional[str] = None
+@dataclass(frozen=True, slots=True)
+class TargetPaths:
+    """Rutas de entrada y salida asociadas a un punto de oferta."""
 
-
-@dataclass(frozen=True)
-class TargetRun:
-    target: Target
+    offer_point: OfferPointConfig
     input_path: Path
-    sheet_name: str
     output_path: Path
-    rows_loaded: int
 
 
-def normalize_key(value: Any) -> str:
-    s = str(value).strip().lower()
-    s = unicodedata.normalize("NFKD", s)
-    s = "".join(ch for ch in s if not unicodedata.combining(ch))
-    s = re.sub(r"[^a-z0-9]+", "_", s)
-    s = re.sub(r"_+", "_", s).strip("_")
-    return s
+def safe_filename(value: object) -> str:
+    """Normaliza un valor para utilizarlo en un nombre de archivo."""
+
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", str(value).strip())
 
 
-def normalize_barra(value: Any) -> str:
-    return str(value).strip().upper()
+def source_date(row: Mapping[str, Any]) -> Any:
+    """Obtiene la fecha operacional desde las columnas históricas de CMg."""
 
-
-def normalize_tension(value: Any) -> str:
-    s = str(value).strip().replace(",", ".")
-    if not s:
-        return ""
-    try:
-        return str(int(float(s)))
-    except ValueError:
-        return str(value).strip()
-
-
-def safe_filename(value: Any) -> str:
-    s = str(value).strip()
-    return re.sub(r"[^A-Za-z0-9._-]+", "_", s)
-
-
-def safe_sheet_name(name: str) -> str:
-    name = re.sub(r"[:\\/?*\[\]]+", "_", name.strip())
-    return name[:31] if len(name) > 31 else name
-
-
-def parse_number(value: Any) -> Any:
-    if value is None:
-        return ""
-
-    s = str(value).strip()
-    if s == "":
-        return ""
-
-    s_num = s.replace(",", ".")
-
-    if re.fullmatch(r"-?\d+", s_num):
-        try:
-            return int(s_num)
-        except Exception:
-            return s
-
-    if re.fullmatch(r"-?\d+(\.\d+)?", s_num):
-        try:
-            return float(s_num)
-        except Exception:
-            return s
-
-    return s
-
-
-def parse_optional_int(value: Any) -> Optional[int]:
-    if value is None:
-        return None
-
-    text = str(value).strip().replace(",", ".")
-    if not text:
-        return None
-
-    try:
-        number = float(text)
-    except ValueError:
-        return None
-
-    if not number.is_integer():
-        return None
-
-    return int(number)
-
-
-def parse_required_int(value: Any, *, field_name: str) -> int:
-    parsed = parse_optional_int(value)
-    if parsed is None:
-        raise ValueError(f"{field_name} inválido o vacío: {value!r}")
-    return parsed
-
-
-def read_csv_dicts(
-    path: Path,
-    delimiter: str = ";",
-    encoding: str = "utf-8",
-) -> tuple[List[str], List[Dict[str, str]]]:
-    if not path.exists():
-        raise FileNotFoundError(f"No existe CSV de entrada: {path}")
-
-    enc = "utf-8-sig" if encoding.lower().replace("_", "-") == "utf-8" else encoding
-
-    with path.open("r", encoding=enc, errors="replace", newline="") as f:
-        reader = csv.DictReader(f, delimiter=delimiter)
-        if reader.fieldnames is None:
-            raise ValueError(f"No se pudo leer encabezado CSV: {path}")
-        return list(reader.fieldnames), list(reader)
-
-
-def row_lookup(row: Dict[str, Any]) -> Dict[str, str]:
-    return {normalize_key(k): k for k in row.keys()}
-
-
-def get_by_candidates(row: Dict[str, Any], candidates: List[str]) -> Any:
-    lookup = row_lookup(row)
-
-    for candidate in candidates:
-        key = normalize_key(candidate)
-        if key in lookup:
-            return row.get(lookup[key])
-
-    return ""
-
-
-def find_value_containing(row: Dict[str, Any], fragments: List[str]) -> Any:
-    lookup = row_lookup(row)
-    norm_fragments = [normalize_key(f) for f in fragments]
-
-    for norm_key, original_key in lookup.items():
-        if all(fragment in norm_key for fragment in norm_fragments):
-            value = row.get(original_key)
-            if value not in (None, ""):
-                return value
-
-    return ""
-
-
-def parse_date_value(value: Any) -> Optional[date]:
-    if value is None:
-        return None
-
-    if isinstance(value, datetime):
-        return value.date()
-
-    if isinstance(value, date):
-        return value
-
-    s = str(value).strip()
-    if not s:
-        return None
-
-    if "T" in s:
-        s = s.replace("T", " ")
-
-    date_part = s.split()[0]
-
-    formats = [
-        "%Y-%m-%d",
-        "%Y/%m/%d",
-        "%Y%m%d",
-        "%d-%m-%Y",
-        "%d/%m/%Y",
-        "%d%m%Y",
-        "%d.%m.%Y",
-    ]
-
-    for fmt in formats:
-        try:
-            return datetime.strptime(date_part, fmt).date()
-        except ValueError:
-            continue
-
-    return None
-
-
-def parse_datetime_value(value: Any) -> Optional[datetime]:
-    if value is None:
-        return None
-
-    if isinstance(value, datetime):
-        return value.replace(second=0, microsecond=0)
-
-    s = str(value).strip()
-    if not s:
-        return None
-
-    s = s.replace("Z", "").replace("T", " ")
-
-    formats = [
-        "%Y-%m-%d %H:%M:%S",
-        "%Y-%m-%d %H:%M",
-        "%Y/%m/%d %H:%M:%S",
-        "%Y/%m/%d %H:%M",
-        "%d-%m-%Y %H:%M:%S",
-        "%d-%m-%Y %H:%M",
-        "%d/%m/%Y %H:%M:%S",
-        "%d/%m/%Y %H:%M",
-    ]
-
-    for fmt in formats:
-        try:
-            return datetime.strptime(s, fmt).replace(second=0, microsecond=0)
-        except ValueError:
-            continue
-
-    try:
-        return datetime.fromisoformat(s).replace(second=0, microsecond=0)
-    except ValueError:
-        return None
-
-
-def extract_fecha_from_source(source_row: Dict[str, Any]) -> str:
-    value = get_by_candidates(
-        source_row,
-        [
+    value = get_first(
+        row,
+        (
+            "fecha_operacional",
+            "FECHA",
             "fecha",
-            "Fecha",
             "Fecha_Medicion",
-            "fecha_medicion",
-            "fecha_medida",
-            "dia",
-        ],
+        ),
     )
-    return "" if value is None else str(value).strip()
+    if str(value).strip() == "":
+        raise DataContractError("Fila CMg sin fecha.")
+    return value
 
 
-def extract_hora_from_source(source_row: Dict[str, Any]) -> str:
-    value = get_by_candidates(
-        source_row,
-        [
-            "hora",
-            "Hora",
+def source_hour(row: Mapping[str, Any]) -> int:
+    """Obtiene la hora operacional desde una fila CMg."""
+
+    value = get_first(
+        row,
+        (
+            "hora_operacional",
             "HORA",
-            "Hora_Medicion",
-            "hora_medicion",
-        ],
+            "hora",
+        ),
     )
-    return "" if value is None else str(value).strip()
+    return parse_int_like(value, field_name="hora_operacional")
 
 
-def extract_minuto_from_source(source_row: Dict[str, Any]) -> Optional[int]:
-    value = get_by_candidates(
-        source_row,
-        [
-            "minuto",
-            "Minuto",
-            "MINUTO",
-        ],
-    )
+def source_quarter(row: Mapping[str, Any]) -> int:
+    """Deriva el cuarto dentro de la hora sin confundirlo con el correlativo mensual."""
 
-    if value not in (None, ""):
-        parsed = parse_float(value)
-        if parsed is not None:
-            return int(parsed)
+    minute_value = get_first(row, ("MINUTO", "minuto"), default="")
 
-    fecha_raw = extract_fecha_from_source(source_row)
-    dt = parse_datetime_value(fecha_raw)
-    if dt is not None:
-        return int(dt.minute)
-
-    return None
-
-
-def extract_cuarto_hora_from_source(source_row: Dict[str, Any], interval_index: int) -> int:
-    value = get_by_candidates(
-        source_row,
-        [
-            "Cuarto de Hora",
-            "cuarto_hora",
-            "Cuarto_Hora",
-            "qh",
-            "QH",
-        ],
-    )
-
-    parsed = parse_float(value)
-    if parsed is not None:
-        qh = int(parsed)
-        if qh in (1, 2, 3, 4):
-            return qh
-
-    minuto = extract_minuto_from_source(source_row)
-    if minuto is not None:
-        if minuto == 0:
-            return 1
-        if minuto == 15:
-            return 2
-        if minuto == 30:
-            return 3
-        if minuto == 45:
-            return 4
-
-    return ((interval_index - 1) % 4) + 1
-
-
-def build_timestamp_reference(
-    *,
-    fecha_operacional: date,
-    hora_operacional: int,
-    cuarto_hora: int,
-) -> tuple[str, str]:
-    if hora_operacional > 24:
-        return "", "SI"
-
-    dt = datetime.combine(fecha_operacional, datetime.min.time()) + timedelta(
-        hours=hora_operacional - 1,
-        minutes=(cuarto_hora - 1) * 15,
-    )
-    return dt.isoformat(timespec="minutes"), "NO"
-
-
-def build_operational_interval_metadata(
-    source_row: Dict[str, Any],
-    interval_index: int,
-) -> Dict[str, Any]:
-    fecha_raw = extract_fecha_from_source(source_row)
-    hora_raw = extract_hora_from_source(source_row)
-    minuto = extract_minuto_from_source(source_row)
-    cuarto_hora = extract_cuarto_hora_from_source(source_row, interval_index)
-
-    fecha_operacional = parse_date_value(fecha_raw)
-    dt_from_fecha = parse_datetime_value(fecha_raw)
-
-    if fecha_operacional is None and dt_from_fecha is not None:
-        fecha_operacional = dt_from_fecha.date()
-
-    if fecha_operacional is None:
-        raise ValueError(
-            f"No se pudo determinar fecha_operacional para intervalo {interval_index}: "
-            f"fecha={fecha_raw!r}"
-        )
-
-    hora_float = parse_float(hora_raw)
-
-    if hora_float is not None:
-        hora_int = int(hora_float)
-
-        if 1 <= hora_int <= 25:
-            hora_operacional = hora_int
-        elif 0 <= hora_int <= 23:
-            hora_operacional = hora_int + 1
-        else:
-            raise ValueError(
-                f"Hora operacional fuera de rango para intervalo {interval_index}: "
-                f"hora={hora_raw!r}"
+    if str(minute_value).strip() != "":
+        minute = parse_int_like(minute_value, field_name="minuto")
+        if minute not in {0, 15, 30, 45}:
+            raise DataContractError(
+                f"Minuto CMg fuera de la grilla 15min: {minute}."
             )
-    elif dt_from_fecha is not None:
-        hora_operacional = int(dt_from_fecha.hour) + 1
-    else:
-        hora_operacional = ((interval_index - 1) // 4) % 24 + 1
+        return minute // 15 + 1
 
-    if cuarto_hora not in {1, 2, 3, 4}:
-        if minuto in {0, 15, 30, 45}:
-            cuarto_hora = int(minuto / 15) + 1
-        else:
-            raise ValueError(
-                f"cuarto_hora fuera de rango para intervalo {interval_index}: {cuarto_hora}"
-            )
-
-    timestamp_ref, timestamp_ambigua = build_timestamp_reference(
-        fecha_operacional=fecha_operacional,
-        hora_operacional=hora_operacional,
-        cuarto_hora=cuarto_hora,
+    quarter_value = get_first(
+        row,
+        ("cuarto_hora", "Cuarto de Hora", "cuarto_de_hora"),
+        default="",
     )
 
-    fecha_compacta = fecha_operacional.strftime("%Y%m%d")
-    intervalo_operacional = f"{fecha_compacta}_{hora_operacional:02d}_{cuarto_hora}"
+    if str(quarter_value).strip() == "":
+        raise DataContractError(
+            "La fila CMg no contiene MINUTO ni Cuarto de Hora."
+        )
 
-    return {
-        "fecha_original": fecha_raw,
-        "hora_original": hora_raw,
-        "cuarto_hora": cuarto_hora,
-        "timestamp_intervalo": timestamp_ref,
-        "fecha_operacional": fecha_operacional.isoformat(),
-        "hora_operacional": hora_operacional,
-        "hora_mes_operacional": "",
-        "intervalo_operacional": intervalo_operacional,
-        "timestamp_referencia": timestamp_ref,
-        "timestamp_referencia_ambigua": timestamp_ambigua,
-    }
-
-
-def assign_hora_mes_operacional(rows: List[Dict[str, Any]]) -> None:
-    hour_keys = sorted(
-        {
-            (
-                str(row["fecha_operacional"]),
-                int(row["hora_operacional"]),
-            )
-            for row in rows
-        },
-        key=lambda item: (item[0], item[1]),
+    observed = parse_int_like(
+        quarter_value,
+        field_name="Cuarto de Hora",
     )
 
-    hour_mapping = {key: idx for idx, key in enumerate(hour_keys, start=1)}
+    if 1 <= observed <= 4:
+        return observed
 
-    for row in rows:
-        key = (
-            str(row["fecha_operacional"]),
-            int(row["hora_operacional"]),
-        )
-        row["hora_mes_operacional"] = hour_mapping[key]
+    return (observed - 1) % 4 + 1
 
 
-def derive_template_value(
-    *,
-    header: str,
-    source_row: Dict[str, Any],
-    interval_index: int,
-    target: Target,
-) -> Any:
-    if header in source_row:
-        return parse_number(source_row.get(header, ""))
+def source_global_quarter(row: Mapping[str, Any]) -> int | None:
+    """Obtiene el correlativo quinceminutal mensual cuando está disponible."""
 
-    lookup = row_lookup(source_row)
-    norm_header = normalize_key(header)
-
-    if norm_header in lookup:
-        return parse_number(source_row.get(lookup[norm_header], ""))
-
-    if norm_header in {"hora_correlativo", "correlativo", "intervalo_correlativo"}:
-        return interval_index
-
-    if norm_header in {"nombre_barra", "barra", "barra_oferta"}:
-        return target.barra
-
-    if norm_header in {"tension", "kv"}:
-        return target.tension
-
-    if "fecha" in norm_header:
-        value = get_by_candidates(
-            source_row,
-            [
-                "fecha",
-                "Fecha",
-                "Fecha_Medicion",
-                "fecha_medicion",
-                "fecha_medida",
-                "dia",
-            ],
-        )
-        return parse_number(value)
-
-    if norm_header in {"hora", "hora_medicion", "hora_medida"}:
-        value = get_by_candidates(
-            source_row,
-            [
-                "hora",
-                "Hora",
-                "HORA",
-                "Hora_Medicion",
-                "hora_medicion",
-            ],
-        )
-        return parse_number(value)
-
-    if "minuto" in norm_header:
-        value = get_by_candidates(
-            source_row,
-            [
-                "minuto",
-                "Minuto",
-                "MINUTO",
-            ],
-        )
-        return parse_number(value)
-
-    if "cuarto" in norm_header:
-        value = get_by_candidates(
-            source_row,
-            [
-                "Cuarto de Hora",
-                "cuarto_hora",
-                "Cuarto_Hora",
-                "qh",
-                "QH",
-            ],
-        )
-        if value not in (None, ""):
-            return parse_number(value)
-        return ((interval_index - 1) % 4) + 1
-
-    if "cmg" in norm_header or "costo_marginal" in norm_header:
-        value = find_value_containing(source_row, ["cmg"])
-        if value in (None, ""):
-            value = find_value_containing(source_row, ["costo", "marginal"])
-        return parse_number(value)
-
-    return ""
-
-
-def fill_values_from_csv_15min(
-    ws,
-    csv_rows: List[Dict[str, str]],
-    template_headers: List[str],
-    target: Target,
-) -> int:
-    for interval_index, row in enumerate(csv_rows, start=1):
-        excel_row = interval_index + 1
-
-        for col_idx, header in enumerate(template_headers, start=1):
-            value = derive_template_value(
-                header=header,
-                source_row=row,
-                interval_index=interval_index,
-                target=target,
-            )
-            ws.cell(row=excel_row, column=col_idx, value=value)
-
-    return len(csv_rows)
-
-
-def clear_data_area(ws, start_row: int = 2, end_col: int = 9) -> None:
-    max_row = ws.max_row
-    for row_idx in range(start_row, max_row + 1):
-        for col_idx in range(1, end_col + 1):
-            ws.cell(row=row_idx, column=col_idx).value = None
-
-
-def fill_down_formulas(ws, start_row: int, end_row: int, col_letter: str) -> None:
-    if end_row < start_row:
-        return
-
-    src_cell = f"{col_letter}{start_row}"
-    src_formula = ws[src_cell].value
-
-    if not src_formula or not isinstance(src_formula, str) or not src_formula.startswith("="):
-        raise ValueError(f"No hay fórmula en {ws.title}!{src_cell} para rellenar hacia abajo.")
-
-    for row_idx in range(start_row + 1, end_row + 1):
-        target_cell = f"{col_letter}{row_idx}"
-        ws[target_cell].value = Translator(src_formula, origin=src_cell).translate_formula(target_cell)
-
-
-def configure_workbook_recalc_on_open(wb) -> None:
-    wb.calculation = CalcProperties(
-        calcMode="auto",
-        fullCalcOnLoad=True,
-        forceFullCalc=True,
+    value = get_first(
+        row,
+        ("Cuarto de Hora", "cuarto_hora_mes", "qh_mes"),
+        default="",
     )
 
+    if str(value).strip() == "":
+        return None
 
-def recalc_workbook_with_excel(workbook_path: Path, timeout_seconds: int = 300) -> None:
-    if os.name != "nt":
-        raise RuntimeError("La automatización de Excel para recálculo solo está soportada en Windows.")
+    return parse_int_like(value, field_name="Cuarto de Hora mensual")
 
-    workbook_ps = str(workbook_path).replace("'", "''")
 
-    powershell_script = f"""
-$ErrorActionPreference = 'Stop'
-$WorkbookPath = '{workbook_ps}'
+def build_operational_intervals(
+    rows: list[dict[str, str]],
+) -> list[OperationalInterval]:
+    """Construye y numera las identidades operacionales de un dataset CMg."""
 
-$excel = $null
-$workbook = $null
+    intervals = [
+        from_components(
+            source_date(row),
+            source_hour(row),
+            source_quarter(row),
+            source="cmg_15min",
+        )
+        for row in rows
+    ]
 
-try {{
-    $excel = New-Object -ComObject Excel.Application
-    $excel.Visible = $false
-    $excel.DisplayAlerts = $false
-    $excel.EnableEvents = $false
-    $excel.AskToUpdateLinks = $false
+    assigned = assign_hora_mes_operacional(intervals)
+    observed_keys = [interval.intervalo_operacional for interval in assigned]
 
-    if (-not (Test-Path -LiteralPath $WorkbookPath)) {{
-        throw "No existe el workbook: $WorkbookPath"
-    }}
-
-    $workbook = $excel.Workbooks.Open($WorkbookPath, 0, $false)
-
-    $workbook.ForceFullCalculation = $true
-    $workbook.RefreshAll()
-    $excel.CalculateFullRebuild()
-
-    try {{
-        $excel.CalculateUntilAsyncQueriesDone()
-    }} catch {{
-    }}
-
-    Start-Sleep -Milliseconds 1000
-
-    $workbook.Save()
-    $workbook.Close($true)
-}}
-finally {{
-    if ($workbook -ne $null) {{
-        try {{ $workbook.Close($false) }} catch {{ }}
-    }}
-    if ($excel -ne $null) {{
-        try {{ $excel.Quit() }} catch {{ }}
-    }}
-
-    [System.GC]::Collect()
-    [System.GC]::WaitForPendingFinalizers()
-    [System.GC]::Collect()
-    [System.GC]::WaitForPendingFinalizers()
-}}
-"""
-
-    encoded_command = base64.b64encode(
-        powershell_script.encode("utf-16le")
-    ).decode("ascii")
-
-    result = subprocess.run(
-        [
-            "powershell",
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-EncodedCommand",
-            encoded_command,
-        ],
-        capture_output=True,
-        text=True,
-        timeout=timeout_seconds,
-    )
-
-    if result.returncode != 0:
-        raise RuntimeError(
-            "Falló el recálculo automático con Excel.\n"
-            f"STDOUT:\n{result.stdout}\n"
-            f"STDERR:\n{result.stderr}"
+    if len(observed_keys) != len(set(observed_keys)):
+        counter = Counter(observed_keys)
+        duplicates = sorted(
+            key for key, count in counter.items() if count > 1
+        )
+        raise DataContractError(
+            "Existen intervalos operacionales duplicados en el CMg: "
+            f"{duplicates[:10]}."
         )
 
-
-def create_sheet_from_base(wb, base_sheet_name: str, new_sheet_name: str):
-    if base_sheet_name not in wb.sheetnames:
-        raise ValueError(
-            f"No existe hoja base '{base_sheet_name}' en la plantilla. "
-            f"Hojas disponibles: {wb.sheetnames}"
-        )
-
-    final_name = safe_sheet_name(new_sheet_name)
-
-    if final_name in wb.sheetnames:
-        del wb[final_name]
-
-    ws = wb.copy_worksheet(wb[base_sheet_name])
-    ws.title = final_name
-    return ws
+    return assigned
 
 
-def get_template_headers(ws) -> List[str]:
-    headers: List[str] = []
-
-    for col_idx in range(1, 10):
-        value = ws.cell(row=1, column=col_idx).value
-        if value is None or str(value).strip() == "":
-            raise ValueError(
-                f"Falta encabezado en hoja '{ws.title}', columna {col_idx}. "
-                "La hoja base debe tener encabezados en A:I."
-            )
-        headers.append(str(value).strip())
-
-    return headers
-
-
-def classify_pmme_band(cmg: Optional[float], pmme: float) -> str:
-    if cmg is None:
-        return "sin_cmg"
-
-    if pmme == 0:
-        return "pmme_cero"
-
-    ratio = cmg / pmme
-
-    if ratio < 0.3:
-        return "menor_0_3_pmme"
-    if ratio < 0.5:
-        return "entre_0_3_y_0_5_pmme"
-    if ratio < 1.0:
-        return "entre_0_5_y_1_0_pmme"
-    if ratio < 1.5:
-        return "entre_1_0_y_1_5_pmme"
-    if ratio < 1.7:
-        return "entre_1_5_y_1_7_pmme"
-    return "mayor_igual_1_7_pmme"
-
-
-def set_month_in_template(wb, yyyymm: str) -> None:
-    if "Mecanismo_Ajuste_Precios" not in wb.sheetnames:
-        raise ValueError("La plantilla no contiene la hoja 'Mecanismo_Ajuste_Precios'.")
-
-    year, month = year_month_from_yyyymm(yyyymm)
-    ws = wb["Mecanismo_Ajuste_Precios"]
-    ws["M2"].value = date(year, month, 1)
-    ws["M2"].number_format = "mmmm yyyy"
-
-
-def input_path_for_target(
+def input_path_for_offer_point(
     *,
     processed_dir: Path,
-    yyyymm: str,
-    yymm: str,
-    target: Target,
-    cmg_config: Dict[str, Any],
+    period: Period,
+    offer_point: OfferPointConfig,
+    config: Mapping[str, Any],
 ) -> Path:
-    output_cfg = cmg_config.get("output") or {}
+    """Resuelve el CMg 15min de un punto de oferta."""
+
+    output = config.get("output")
+    output_cfg = output if isinstance(output, Mapping) else {}
 
     domain_subdir = str(output_cfg.get("domain_subdir", "ma")).strip()
-    stage_subdir_15min = str(output_cfg.get("stage_subdir_15min", "15min")).strip()
-    template_15min = str(output_cfg.get("template_15min", "{base}__{barra}__{tension}.csv"))
-
-    base = f"cmg{yymm}_15min"
-
-    filename = template_15min.format(
-        base=base,
-        barra=safe_filename(target.barra),
-        tension=safe_filename(str(target.tension)),
-        yyyymm=yyyymm,
-        yymm=yymm,
+    stage_subdir = str(
+        output_cfg.get("stage_subdir_15min", "15min")
+    ).strip()
+    template = str(
+        output_cfg.get(
+            "template_15min",
+            "{base}__{barra}__{tension}.csv",
+        )
     )
 
-    return (processed_dir / yyyymm / domain_subdir / stage_subdir_15min / filename).resolve()
+    filename = template.format(
+        base=f"cmg{period.yymm}_15min",
+        barra=safe_filename(offer_point.source_bar_name),
+        tension=offer_point.tension_kv,
+        yyyymm=period.yyyymm,
+        yymm=period.yymm,
+    )
+
+    return (
+        processed_dir
+        / period.yyyymm
+        / domain_subdir
+        / stage_subdir
+        / filename
+    ).resolve()
 
 
-def output_path_for_target(
+def output_path_for_offer_point(
     *,
     processed_dir: Path,
-    yyyymm: str,
-    target: Target,
-    cmg_config: Dict[str, Any],
+    period: Period,
+    offer_point: OfferPointConfig,
+    config: Mapping[str, Any],
+    output_dir_override: Path | None,
 ) -> Path:
-    output_cfg = cmg_config.get("output") or {}
+    """Resuelve el CSV MAi de una zona."""
+
+    output = config.get("output")
+    output_cfg = output if isinstance(output, Mapping) else {}
+
+    zone = offer_point.zone.value.lower()
+
+    if output_dir_override is not None:
+        return (
+            output_dir_override.resolve()
+            / f"mai_15min__{zone}__{period.yyyymm}.csv"
+        )
 
     domain_subdir = str(output_cfg.get("domain_subdir", "ma")).strip()
-    stage_subdir_mai_15min = str(output_cfg.get("stage_subdir_mai_15min", "mai_15min")).strip()
-
-    zona = target.zona.lower()
-
-    if zona == "z2":
-        filename_template = str(
-            output_cfg.get("template_mai_15min_z2", "mai_15min__z2__{yyyymm}.csv")
+    stage_subdir = str(
+        output_cfg.get("stage_subdir_mai_15min", "mai_15min")
+    ).strip()
+    template = str(
+        output_cfg.get(
+            f"template_mai_15min_{zone}",
+            f"mai_15min__{zone}__{{yyyymm}}.csv",
         )
-    elif zona == "z3":
-        filename_template = str(
-            output_cfg.get("template_mai_15min_z3", "mai_15min__z3__{yyyymm}.csv")
-        )
-    else:
-        filename_template = f"mai_15min__{zona}__{{yyyymm}}.csv"
+    )
 
-    filename = filename_template.format(yyyymm=yyyymm)
+    return (
+        processed_dir
+        / period.yyyymm
+        / domain_subdir
+        / stage_subdir
+        / template.format(yyyymm=period.yyyymm)
+    ).resolve()
 
-    return (processed_dir / yyyymm / domain_subdir / stage_subdir_mai_15min / filename).resolve()
 
-
-def extract_mai_rows_from_recalculated_sheet(
+def target_paths(
     *,
-    workbook_path: Path,
-    sheet_name: str,
-    source_rows: List[Dict[str, str]],
-    target: Target,
-    yyyymm: str,
-    yymm: str,
-    input_path: Path,
-    methodology_id: str,
-    pmme_usd_mwh: float,
-    pmme_limits: Dict[str, float],
-) -> List[Dict[str, Any]]:
-    wb = load_workbook(workbook_path, data_only=True)
+    project: ProjectConfiguration,
+    processed_dir: Path,
+    period: Period,
+    config: Mapping[str, Any],
+    output_dir_override: Path | None,
+) -> tuple[TargetPaths, ...]:
+    """Construye las rutas de ambos puntos de oferta desde el contrato."""
 
-    if sheet_name not in wb.sheetnames:
-        raise ValueError(
-            f"No existe hoja '{sheet_name}' en workbook recalculado. "
-            f"Hojas disponibles: {wb.sheetnames}"
+    return tuple(
+        TargetPaths(
+            offer_point=offer_point,
+            input_path=input_path_for_offer_point(
+                processed_dir=processed_dir,
+                period=period,
+                offer_point=offer_point,
+                config=config,
+            ),
+            output_path=output_path_for_offer_point(
+                processed_dir=processed_dir,
+                period=period,
+                offer_point=offer_point,
+                config=config,
+                output_dir_override=output_dir_override,
+            ),
+        )
+        for offer_point in project.contract.offer_points
+    )
+
+
+def calculate_target_rows(
+    *,
+    rows: list[dict[str, str]],
+    intervals: list[OperationalInterval],
+    target: TargetPaths,
+    period: Period,
+    price_energy_usd_mwh: Decimal,
+    project: ProjectConfiguration,
+) -> list[dict[str, Any]]:
+    """Aplica el motor MA a todas las filas de un punto de oferta."""
+
+    if len(rows) != len(intervals):
+        raise DataContractError(
+            "La cantidad de filas CMg no coincide con los intervalos "
+            "operacionales construidos."
         )
 
-    ws = wb[sheet_name]
-    out: List[Dict[str, Any]] = []
+    thresholds = project.contract.thresholds
+    zone = target.offer_point.zone.value.lower()
+    output_rows: list[dict[str, Any]] = []
 
-    for interval_index, source_row in enumerate(source_rows, start=1):
-        excel_row = interval_index + 1
+    for row, interval in zip(rows, intervals, strict=True):
+        cmg = as_decimal(
+            get_first(
+                row,
+                ("CMg[USD/MWh]", "cmg_usd_mwh", "CMg", "cmg"),
+            ),
+            field_name="cmg_usd_mwh",
+        )
+        result = calculate_ma(
+            cmg,
+            price_energy_usd_mwh,
+            thresholds,
+        )
+        fecha_original = str(source_date(row)).strip()
+        hora_original = source_hour(row)
+        global_quarter = source_global_quarter(row)
 
-        cmg = parse_float(ws.cell(row=excel_row, column=7).value)   # G
-        pci = parse_float(ws.cell(row=excel_row, column=10).value)  # J
-        mai = parse_float(ws.cell(row=excel_row, column=11).value)  # K
-
-        if mai is None:
-            raise ValueError(
-                f"La hoja '{sheet_name}' sigue sin valor calculado en K{excel_row} "
-                "después del recálculo automático."
-            )
-
-        interval_meta = build_operational_interval_metadata(source_row, interval_index)
-
-        out.append(
+        output_rows.append(
             {
-                "periodo": yyyymm,
-                "yymm": yymm,
-                "fecha": interval_meta["fecha_original"],
-                "hora": interval_meta["hora_original"],
-                "cuarto_hora": interval_meta["cuarto_hora"],
-                "timestamp_intervalo": interval_meta["timestamp_intervalo"],
-                "fecha_operacional": interval_meta["fecha_operacional"],
-                "hora_operacional": interval_meta["hora_operacional"],
-                "hora_mes_operacional": interval_meta["hora_mes_operacional"],
-                "intervalo_operacional": interval_meta["intervalo_operacional"],
-                "timestamp_referencia": interval_meta["timestamp_referencia"],
-                "timestamp_referencia_ambigua": interval_meta["timestamp_referencia_ambigua"],
-                "zona": target.zona.lower(),
-                "barra_oferta": target.barra,
-                "tension": int(target.tension),
-                "cmg_usd_mwh": "" if cmg is None else cmg,
-                "precio_contrato_usd_mwh": "" if pci is None else pci,
-                "pmme_usd_mwh": pmme_usd_mwh,
-                "limite_inferior_usd_mwh": pmme_limits["0.3x"],
-                "limite_superior_usd_mwh": pmme_limits["1.7x"],
-                "banda_ma": classify_pmme_band(cmg, pmme_usd_mwh),
-                "mai_usd_mwh": mai,
-                "fuente_cmg": str(input_path),
-                "metodologia": methodology_id,
+                "periodo": period.yyyymm,
+                "yymm": period.yymm,
+                "fecha": fecha_original,
+                "hora": hora_original,
+                "cuarto_hora": interval.cuarto_hora,
+                "timestamp_intervalo": interval.timestamp_referencia,
+                "fecha_operacional": interval.fecha_operacional,
+                "hora_operacional": interval.hora_operacional,
+                "hora_mes_operacional": interval.hora_mes_operacional,
+                "intervalo_operacional": interval.intervalo_operacional,
+                "timestamp_referencia": interval.timestamp_referencia,
+                "timestamp_referencia_ambigua": (
+                    "SI"
+                    if interval.timestamp_referencia_ambigua
+                    else "NO"
+                ),
+                "zona": zone,
+                "barra_oferta": target.offer_point.source_bar_name,
+                "tension": target.offer_point.tension_kv,
+                "cmg_usd_mwh": decimal_to_text(result.cmg_usd_mwh),
+                "precio_energia_indexado_usd_mwh": decimal_to_text(
+                    result.price_energy_usd_mwh
+                ),
+                "pci_usd_mwh": decimal_to_text(result.pci_usd_mwh),
+                "pmme_usd_mwh": decimal_to_text(project.contract.ma.pmme_usd_mwh),
+                "limite_inferior_usd_mwh": decimal_to_text(
+                    thresholds.lower_cap_usd_mwh
+                ),
+                "limite_activacion_inferior_usd_mwh": decimal_to_text(
+                    thresholds.lower_trigger_usd_mwh
+                ),
+                "limite_activacion_superior_usd_mwh": decimal_to_text(
+                    thresholds.upper_trigger_usd_mwh
+                ),
+                "limite_superior_usd_mwh": decimal_to_text(
+                    thresholds.upper_cap_usd_mwh
+                ),
+                "banda_ma": result.band.value,
+                "mai_usd_mwh": decimal_to_text(result.mai_usd_mwh),
+                "fuente_cmg": target.input_path.as_posix(),
+                "metodologia": METHODOLOGY_ID,
+                "motor_calculo": CALCULATION_ENGINE,
+                "_cuarto_hora_mes_fuente": global_quarter,
             }
         )
 
-    assign_hora_mes_operacional(out)
-    return out
+    for output_row in output_rows:
+        output_row.pop("_cuarto_hora_mes_fuente", None)
+
+    return output_rows
 
 
-def numeric_values(rows: List[Dict[str, Any]], field: str) -> List[float]:
-    out: List[float] = []
-    for row in rows:
-        value = parse_float(row.get(field))
-        if value is not None:
-            out.append(value)
-    return out
+def summarize_rows(rows: list[dict[str, Any]]) -> dict[str, object]:
+    """Construye estadísticas determinísticas de una salida MAi."""
 
-
-def summarize_rows(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
-    cmg_values = numeric_values(rows, "cmg_usd_mwh")
-    mai_values = numeric_values(rows, "mai_usd_mwh")
-    band_counter = Counter(str(row.get("banda_ma", "")) for row in rows)
+    cmg_values = [
+        as_decimal(row["cmg_usd_mwh"], field_name="cmg_usd_mwh")
+        for row in rows
+    ]
+    mai_values = [
+        as_decimal(row["mai_usd_mwh"], field_name="mai_usd_mwh")
+        for row in rows
+    ]
+    bands = Counter(str(row["banda_ma"]) for row in rows)
 
     return {
         "rows": len(rows),
-        "cmg_min": min(cmg_values) if cmg_values else None,
-        "cmg_max": max(cmg_values) if cmg_values else None,
-        "cmg_promedio_simple": sum(cmg_values) / len(cmg_values) if cmg_values else None,
-        "mai_min": min(mai_values) if mai_values else None,
-        "mai_max": max(mai_values) if mai_values else None,
-        "mai_promedio_simple": sum(mai_values) / len(mai_values) if mai_values else None,
-        "intervalos_con_mai_distinto_de_cero": sum(1 for value in mai_values if abs(value) > 1e-12),
-        "conteo_por_banda": dict(sorted(band_counter.items())),
+        "cmg_min_usd_mwh": str(min(cmg_values)),
+        "cmg_max_usd_mwh": str(max(cmg_values)),
+        "cmg_average_usd_mwh": str(
+            sum(cmg_values, start=Decimal("0"))
+            / Decimal(len(cmg_values))
+        ),
+        "mai_min_usd_mwh": str(min(mai_values)),
+        "mai_max_usd_mwh": str(max(mai_values)),
+        "mai_average_usd_mwh": str(
+            sum(mai_values, start=Decimal("0"))
+            / Decimal(len(mai_values))
+        ),
+        "non_zero_mai_intervals": sum(
+            value != 0 for value in mai_values
+        ),
+        "band_counts": dict(sorted(bands.items())),
     }
 
 
-def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description=(
-            "Calcula MAi con granularidad quinceminutal usando la misma fórmula "
-            "de la plantilla Excel del MA."
+def output_control_paths(
+    *,
+    targets: tuple[TargetPaths, ...],
+    period: Period,
+    config: Mapping[str, Any],
+    output_dir_override: Path | None,
+) -> tuple[Path, Path]:
+    """Resuelve resumen y manifest junto a las salidas MAi."""
+
+    if not targets:
+        raise DataContractError("No existen puntos de oferta configurados.")
+
+    output = config.get("output")
+    output_cfg = output if isinstance(output, Mapping) else {}
+    output_dir = (
+        output_dir_override.resolve()
+        if output_dir_override is not None
+        else targets[0].output_path.parent
+    )
+    summary_template = str(
+        output_cfg.get(
+            "template_mai_15min_summary",
+            "mai_15min__{yyyymm}__resumen.json",
+        )
+    )
+    manifest_template = str(
+        output_cfg.get(
+            "template_mai_15min_manifest",
+            "mai_15min__{yyyymm}__manifest.json",
         )
     )
 
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--periodo", type=str, help="Periodo 'YYYY-MM' o 'YYYYMM' (ej: 2026-02).")
-    group.add_argument("--yymm", type=str, help="YYMM directo (ej: 2602).")
+    return (
+        output_dir
+        / summary_template.format(yyyymm=period.yyyymm),
+        output_dir
+        / manifest_template.format(yyyymm=period.yyyymm),
+    )
 
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    """Construye la interfaz histórica del step productivo."""
+
+    parser = argparse.ArgumentParser(
+        description=(
+            "Calcula PrecioEnergía, PCi y MAi a 15 minutos mediante "
+            "el motor contractual Python; Microsoft Excel no es requerido."
+        )
+    )
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument(
+        "--periodo",
+        help="Período YYYY-MM o YYYYMM.",
+    )
+    group.add_argument(
+        "--yymm",
+        help="Período histórico YYMM.",
+    )
     parser.add_argument(
         "--config",
-        type=str,
         default=None,
-        help="Ruta a config/cmg_extract.json. Default: <repo>/config/cmg_extract.json",
+        help=(
+            "Ruta de config/cmg_extract.json. "
+            "Por defecto se utiliza la configuración del repositorio."
+        ),
     )
     parser.add_argument(
         "--methodology-config",
-        type=str,
         default=None,
-        help="Ruta a config/calculation_methodology.json. Default: <repo>/config/calculation_methodology.json",
+        help=(
+            "Ruta de config/calculation_methodology.json. "
+            "Se conserva por compatibilidad y trazabilidad."
+        ),
     )
     parser.add_argument(
-        "--template",
-        type=str,
+        "--output-dir",
         default=None,
-        help="Ruta a plantilla MA. Default: paths.template_ma_path del config.",
+        help=(
+            "Directorio alternativo de salida, útil para validaciones "
+            "sin sobrescribir resultados productivos."
+        ),
     )
     parser.add_argument(
-        "--base-sheet",
-        type=str,
-        default="cmgYYMM_1h__BARRA",
-        help="Hoja base de la plantilla que contiene fórmulas J/K.",
+        "--delimiter",
+        default=None,
+        help="Override del delimitador CSV.",
     )
-    parser.add_argument("--delimiter", type=str, default=None, help="Override delimitador CSV.")
-    parser.add_argument("--encoding", type=str, default=None, help="Override encoding CSV.")
-    parser.add_argument("--keep-temp-workbook", action="store_true", help="Conserva workbook temporal de cálculo.")
-    parser.add_argument("--log-level", type=str, default="INFO", help="DEBUG, INFO, WARNING, ERROR")
-
+    parser.add_argument(
+        "--encoding",
+        default=None,
+        help="Override del encoding CSV.",
+    )
+    parser.add_argument(
+        "--log-level",
+        default="INFO",
+        help="DEBUG, INFO, WARNING o ERROR.",
+    )
     return parser
 
 
 def main() -> None:
-    args = build_arg_parser().parse_args()
+    """Ejecuta el cálculo MAi para ambos puntos de oferta."""
 
+    args = build_arg_parser().parse_args()
     configure_logging(args.log_level)
 
-    periodo_input = args.yymm.strip() if args.yymm else args.periodo.strip()
-    yyyymm, yymm = period_ids(periodo_input)
-
-    script_path = Path(__file__).resolve()
-    repo_root = find_project_root(script_path.parent)
-
-    cmg_config_path = (
+    period = parse_period(args.yymm or args.periodo)
+    repo_root = find_project_root(Path(__file__).resolve().parent)
+    config_path = (
         Path(args.config).resolve()
         if args.config
         else (repo_root / "config" / "cmg_extract.json").resolve()
     )
-    methodology_config_path = (
+    methodology_path = (
         Path(args.methodology_config).resolve()
         if args.methodology_config
-        else (repo_root / "config" / "calculation_methodology.json").resolve()
+        else (
+            repo_root
+            / "config"
+            / "calculation_methodology.json"
+        ).resolve()
     )
-    project_config = load_project_configuration(repo_root)
-    calendar_config_path, calendar_config = load_calendar_config(repo_root)
-    expected_profile = expected_profile_for_period(calendar_config, yyyymm) if calendar_config else None
-    pmme_usd_mwh = float(project_config.contract.ma.pmme_usd_mwh)
-    pmme_limits = {
-        key: float(value)
-        for key, value in project_config.contract.thresholds.as_labelled_mapping().items()
+    output_dir_override = (
+        None
+        if args.output_dir is None
+        else Path(args.output_dir).resolve()
+    )
+
+    project = load_project_configuration(repo_root)
+    cmg_config = load_json_object(config_path)
+    methodology = load_json_object(methodology_path)
+    methodology_id = str(
+        (
+            methodology.get("methodology")
+            if isinstance(methodology.get("methodology"), Mapping)
+            else {}
+        ).get("methodology_id", METHODOLOGY_ID)
+    )
+
+    paths = cmg_config.get("paths")
+    paths_cfg = paths if isinstance(paths, Mapping) else {}
+    processed_dir = resolve_path(
+        repo_root,
+        str(paths_cfg.get("processed_dir", "data/processed")),
+    )
+
+    input_config = cmg_config.get("input")
+    input_cfg = (
+        input_config if isinstance(input_config, Mapping) else {}
+    )
+    delimiter = (
+        args.delimiter
+        if args.delimiter is not None
+        else str(input_cfg.get("delimiter", ";"))
+    )
+    encoding = (
+        args.encoding
+        if args.encoding is not None
+        else str(input_cfg.get("encoding", "utf-8"))
+    )
+
+    price_result = calculate_indexed_energy_price(
+        project.contract,
+        project.cpi_observations(),
+        period,
+    )
+    expected_profile = project.expected_calendar_profile(period)
+    targets = target_paths(
+        project=project,
+        processed_dir=processed_dir,
+        period=period,
+        config=cmg_config,
+        output_dir_override=output_dir_override,
+    )
+    summary_path, manifest_path = output_control_paths(
+        targets=targets,
+        period=period,
+        config=cmg_config,
+        output_dir_override=output_dir_override,
+    )
+
+    LOGGER.info("Período: %s", period.iso)
+    LOGGER.info("Motor: %s", CALCULATION_ENGINE)
+    LOGGER.info(
+        "PrecioEnergía: %s US$/MWh",
+        price_result.price_energy_usd_mwh,
+    )
+
+    zones: dict[str, object] = {}
+    inputs: dict[str, object] = {}
+    outputs: dict[str, object] = {}
+    calendar_by_zone: dict[str, object] = {}
+
+    for target in targets:
+        rows = read_csv_dicts(
+            target.input_path,
+            delimiter=delimiter,
+            encoding=encoding,
+        )
+
+        if not rows:
+            raise DataContractError(
+                f"CSV CMg sin filas: {target.input_path}."
+            )
+
+        intervals = build_operational_intervals(rows)
+        output_rows = calculate_target_rows(
+            rows=rows,
+            intervals=intervals,
+            target=target,
+            period=period,
+            price_energy_usd_mwh=(
+                price_result.price_energy_usd_mwh
+            ),
+            project=project,
+        )
+        calendar_metrics = calendar_metrics_from_rows(
+            output_rows,
+            scope_name=(
+                "mai_15min_"
+                f"{target.offer_point.zone.value.lower()}"
+            ),
+            expected_profile=expected_profile,
+        )
+        raise_if_critical(calendar_metrics["validation_issues"])
+
+        write_csv(
+            target.output_path,
+            OUTPUT_FIELDS,
+            output_rows,
+            delimiter,
+            encoding="utf-8",
+            atomic=True,
+        )
+
+        zone = target.offer_point.zone.value.lower()
+        input_fingerprint = fingerprint_file(
+            target.input_path,
+            relative_to=repo_root,
+        )
+        output_fingerprint = fingerprint_file(
+            target.output_path,
+            relative_to=repo_root,
+        )
+
+        inputs[zone] = input_fingerprint.to_dict()
+        outputs[zone] = output_fingerprint.to_dict()
+        calendar_by_zone[zone] = calendar_metrics
+        zones[zone] = {
+            "zone": zone,
+            "offer_point": target.offer_point.source_bar_name,
+            "tension_kv": target.offer_point.tension_kv,
+            "input": input_fingerprint.to_dict(),
+            "output": output_fingerprint.to_dict(),
+            "statistics": summarize_rows(output_rows),
+            "operational_calendar": calendar_metrics,
+        }
+
+        LOGGER.info(
+            "Zona %s OK · %s filas · %s",
+            zone.upper(),
+            f"{len(output_rows):,}",
+            target.output_path,
+        )
+
+    summary = {
+        "created_at_utc": utc_now_iso(),
+        "period": period.iso,
+        "yyyymm": period.yyyymm,
+        "yymm": period.yymm,
+        "methodology_id": methodology_id,
+        "calculation_engine": CALCULATION_ENGINE,
+        "source_granularity": "15min",
+        "output_granularity": "15min",
+        "price_calculation": price_result.as_dict(),
+        "contract_parameters": {
+            "pmme_usd_mwh": str(
+                project.contract.ma.pmme_usd_mwh
+            ),
+            "thresholds_usd_mwh": {
+                key: str(value)
+                for key, value in (
+                    project.contract.thresholds
+                    .as_labelled_mapping()
+                    .items()
+                )
+            },
+        },
+        "operational_calendar": {
+            "expected_month_profile": expected_profile,
+            "zones": calendar_by_zone,
+        },
+        "zones": zones,
     }
 
-    cmg_config = load_json(cmg_config_path)
-    methodology_config = load_json(methodology_config_path)
-
-    methodology_id = (
-        methodology_config.get("methodology", {}).get("methodology_id")
-        or "ma_dvc_15min_valoriza_luego_agrega"
-    )
-
-    paths_cfg = cmg_config.get("paths") or {}
-    processed_dir = resolve_path(repo_root, str(paths_cfg.get("processed_dir", "data/processed")))
-
-    template_cfg = args.template or str(
-        paths_cfg.get("template_ma_path", "templates/ma/MA_Licitacion2025_02_template.xlsx")
-    )
-    template_path = resolve_path(repo_root, template_cfg)
-
-    if not template_path.exists():
-        raise FileNotFoundError(f"No existe plantilla MA: {template_path}")
-
-    input_cfg = cmg_config.get("input") or {}
-    delimiter = args.delimiter if args.delimiter is not None else str(input_cfg.get("delimiter", ";"))
-    encoding = args.encoding if args.encoding is not None else str(input_cfg.get("encoding", "utf-8"))
-
-    targets = [
-        Target(
-            barra=point.source_bar_name,
-            tension=point.tension_kv,
-            zona=point.zone.value.lower(),
-            role="barra_oferta_contractual",
-        )
-        for point in project_config.contract.offer_points
-    ]
-
-    LOGGER.info("Periodo: %s", yyyymm)
-    LOGGER.info("Config CMg: %s", cmg_config_path)
-    LOGGER.info("Config metodología: %s", methodology_config_path)
-    LOGGER.info("Config contractual: %s", project_config.contract_path)
-    LOGGER.info("Config calendario operacional: %s", calendar_config_path)
-    LOGGER.info("Plantilla MA: %s", template_path)
-    LOGGER.info("Metodología: %s", methodology_id)
-
-    runs: List[TargetRun] = []
-    source_rows_by_sheet: Dict[str, List[Dict[str, str]]] = {}
-
-    temp_dir_obj = tempfile.TemporaryDirectory(prefix=f"mai_15min_{yyyymm}_")
-    temp_dir = Path(temp_dir_obj.name)
-
-    try:
-        temp_workbook = (temp_dir / f"MAi_15min_calc__{yyyymm}.xlsx").resolve()
-
-        wb = load_workbook(template_path)
-        configure_workbook_recalc_on_open(wb)
-        set_month_in_template(wb, yyyymm)
-
-        for target in targets:
-            input_path = input_path_for_target(
-                processed_dir=processed_dir,
-                yyyymm=yyyymm,
-                yymm=yymm,
-                target=target,
-                cmg_config=cmg_config,
-            )
-            output_path = output_path_for_target(
-                processed_dir=processed_dir,
-                yyyymm=yyyymm,
-                target=target,
-                cmg_config=cmg_config,
-            )
-
-            _csv_headers, csv_rows = read_csv_dicts(
-                input_path,
-                delimiter=delimiter,
-                encoding=encoding,
-            )
-
-            if not csv_rows:
-                raise ValueError(f"CSV CMg 15min sin filas: {input_path}")
-
-            sheet_name = safe_sheet_name(f"mai15_{target.zona}_{safe_filename(target.barra)}")
-            ws = create_sheet_from_base(wb, args.base_sheet, sheet_name)
-
-            template_headers = get_template_headers(ws)
-            clear_data_area(ws, start_row=2, end_col=9)
-
-            rows_loaded = fill_values_from_csv_15min(
-                ws=ws,
-                csv_rows=csv_rows,
-                template_headers=template_headers,
-                target=target,
-            )
-
-            last_row = rows_loaded + 1
-            fill_down_formulas(ws, start_row=2, end_row=last_row, col_letter="J")
-            fill_down_formulas(ws, start_row=2, end_row=last_row, col_letter="K")
-            ws.freeze_panes = "A2"
-
-            runs.append(
-                TargetRun(
-                    target=target,
-                    input_path=input_path,
-                    sheet_name=sheet_name,
-                    output_path=output_path,
-                    rows_loaded=rows_loaded,
-                )
-            )
-            source_rows_by_sheet[sheet_name] = csv_rows
-
-            LOGGER.info(
-                "Preparado cálculo 15min | zona=%s | barra=%s | filas=%s | input=%s",
-                target.zona,
-                target.barra,
-                f"{rows_loaded:,}",
-                input_path,
-            )
-
-        wb.save(temp_workbook)
-
-        LOGGER.info("Workbook temporal generado: %s", temp_workbook)
-        LOGGER.info("Iniciando recálculo automático con Excel...")
-        recalc_workbook_with_excel(temp_workbook)
-        LOGGER.info("Recálculo automático OK.")
-
-        summary_by_zone: Dict[str, Any] = {}
-        outputs: Dict[str, str] = {}
-        calendar_metrics_by_zone: Dict[str, Any] = {}
-
-        for run in runs:
-            rows = extract_mai_rows_from_recalculated_sheet(
-                workbook_path=temp_workbook,
-                sheet_name=run.sheet_name,
-                source_rows=source_rows_by_sheet[run.sheet_name],
-                target=run.target,
-                yyyymm=yyyymm,
-                yymm=yymm,
-                input_path=run.input_path,
-                methodology_id=methodology_id,
-                pmme_usd_mwh=pmme_usd_mwh,
-                pmme_limits=pmme_limits,
-            )
-
-            calendar_metrics = calendar_metrics_from_rows(
-                rows,
-                scope_name=f"mai_15min_{run.target.zona.lower()}",
-                expected_profile=expected_profile,
-            )
-            raise_if_critical(calendar_metrics["validation_issues"])
-
-            write_csv(run.output_path, OUTPUT_FIELDS, rows, delimiter=delimiter)
-
-            zone_key = run.target.zona.lower()
-            summary_by_zone[zone_key] = {
-                "zona": zone_key,
-                "barra_oferta": run.target.barra,
-                "tension": int(run.target.tension),
-                "input_path": str(run.input_path),
-                "output_path": str(run.output_path),
-                **summarize_rows(rows),
-                "operational_calendar": calendar_metrics,
-            }
-            calendar_metrics_by_zone[zone_key] = calendar_metrics
-            outputs[f"mai_15min_{zone_key}"] = str(run.output_path)
-
-            LOGGER.info(
-                "CSV MAi 15min OK | zona=%s | filas=%s | horas=%s | intervalos=%s | %s",
-                zone_key,
-                f"{len(rows):,}",
-                calendar_metrics["unique_operational_hours"],
-                calendar_metrics["unique_operational_15min_intervals"],
-                run.output_path,
-            )
-
-        output_cfg = cmg_config.get("output") or {}
-        domain_subdir = str(output_cfg.get("domain_subdir", "ma")).strip()
-        stage_subdir_mai_15min = str(output_cfg.get("stage_subdir_mai_15min", "mai_15min")).strip()
-        out_dir = (processed_dir / yyyymm / domain_subdir / stage_subdir_mai_15min).resolve()
-        out_dir.mkdir(parents=True, exist_ok=True)
-
-        summary_name = str(
-            output_cfg.get("template_mai_15min_summary", "mai_15min__{yyyymm}__resumen.json")
-        ).format(yyyymm=yyyymm)
-        manifest_name = str(
-            output_cfg.get("template_mai_15min_manifest", "mai_15min__{yyyymm}__manifest.json")
-        ).format(yyyymm=yyyymm)
-
-        summary_path = (out_dir / summary_name).resolve()
-        manifest_path = (out_dir / manifest_name).resolve()
-
-        summary = {
-            "created_at_utc": utc_now_iso(),
-            "yyyymm": yyyymm,
-            "yymm": yymm,
+    manifest = {
+        "created_at_utc": utc_now_iso(),
+        "script": Path(__file__).resolve().as_posix(),
+        "period": period.iso,
+        "yyyymm": period.yyyymm,
+        "methodology": {
             "methodology_id": methodology_id,
-            "methodology_extension_id": METHODOLOGY_EXTENSION_ID,
+            "calculation_engine": CALCULATION_ENGINE,
+            "excel_required_for_calculation": False,
             "source_granularity": "15min",
             "output_granularity": "15min",
-            "calendar_model": "operational_calendar",
             "primary_interval_key": "intervalo_operacional",
-            "timestamp_policy": {
-                "timestamp_intervalo": "auxiliary_only",
-                "timestamp_is_primary_key": False,
+        },
+        "configuration": {
+            "contract": project.contract_path.as_posix(),
+            "calendar": project.calendar_path.as_posix(),
+            "cpi_registry": project.cpi_registry_path.as_posix(),
+            "cmg_extract": config_path.as_posix(),
+            "calculation_methodology": methodology_path.as_posix(),
+        },
+        "price_calculation": price_result.as_dict(),
+        "inputs": inputs,
+        "outputs": {
+            **outputs,
+            "summary": summary_path.as_posix(),
+            "manifest": manifest_path.as_posix(),
+        },
+        "schema": {
+            "fields": OUTPUT_FIELDS,
+            "semantic_changes": {
+                "pci_field_is_explicit": True,
+                "indexed_energy_price_field_is_explicit": True,
             },
-            "pmme_usd_mwh": pmme_usd_mwh,
-            "pmme_limits": pmme_limits,
-            "operational_calendar": {
-                "calendar_config": str(calendar_config_path) if calendar_config_path else None,
-                "expected_month_profile": expected_profile,
-                "zones": calendar_metrics_by_zone,
-            },
-            "zones": summary_by_zone,
-        }
+        },
+        "operational_calendar": {
+            "expected_month_profile": expected_profile,
+            "zones": calendar_by_zone,
+        },
+    }
 
-        manifest = {
-            "created_at_utc": utc_now_iso(),
-            "script": str(Path(__file__).resolve()),
-            "yyyymm": yyyymm,
-            "yymm": yymm,
-            "methodology": {
-                "methodology_id": methodology_id,
-                "methodology_extension_id": METHODOLOGY_EXTENSION_ID,
-                "source_granularity": "15min",
-                "output_granularity": "15min",
-                "calendar_model": "operational_calendar",
-                "primary_interval_key": "intervalo_operacional",
-                "timestamp_policy": {
-                    "timestamp_intervalo": "auxiliary_only",
-                    "timestamp_is_primary_key": False,
-                    "rule": "No se usa timestamp calendario como clave primaria de cruce o agregación.",
-                },
-                "calculation_engine": "Plantilla Excel MA, columnas J/K recalculadas con Microsoft Excel COM",
-            },
-            "configs": {
-                "cmg_extract": str(cmg_config_path),
-                "calculation_methodology": str(methodology_config_path),
-                "contract": str(project_config.contract_path),
-                "calendario_operacional": str(calendar_config_path) if calendar_config_path else None,
-            },
-            "template": {
-                "path": str(template_path),
-                "base_sheet": args.base_sheet,
-            },
-            "inputs": {
-                f"{run.target.zona.lower()}": str(run.input_path)
-                for run in runs
-            },
-            "outputs": {
-                **outputs,
-                "summary": str(summary_path),
-                "manifest": str(manifest_path),
-            },
-            "schema": {
-                "output_fields": OUTPUT_FIELDS,
-            },
-            "parameters": {
-                "pmme_usd_mwh": pmme_usd_mwh,
-                "pmme_limits": pmme_limits,
-                "delimiter": delimiter,
-                "encoding": encoding,
-            },
-            "operational_calendar": {
-                "expected_month_profile": expected_profile,
-                "zones": calendar_metrics_by_zone,
-            },
-            "runs": [
-                {
-                    "zona": run.target.zona.lower(),
-                    "barra_oferta": run.target.barra,
-                    "tension": int(run.target.tension),
-                    "input_path": str(run.input_path),
-                    "sheet_name": run.sheet_name,
-                    "output_path": str(run.output_path),
-                    "rows_loaded": run.rows_loaded,
-                    "operational_calendar": calendar_metrics_by_zone.get(run.target.zona.lower()),
-                }
-                for run in runs
-            ],
-            "temporary_workbook": str(temp_workbook) if args.keep_temp_workbook else None,
-        }
+    write_json_atomic(summary_path, summary)
+    write_json_atomic(manifest_path, manifest)
 
-        summary_path.write_text(
-            json.dumps(summary, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
-        manifest_path.write_text(
-            json.dumps(manifest, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
-
-        LOGGER.info("Resumen OK | %s", summary_path)
-        LOGGER.info("Manifest OK | %s", manifest_path)
-
-        if args.keep_temp_workbook:
-            keep_path = (out_dir / f"MAi_15min_calc__{yyyymm}.xlsx").resolve()
-            temp_workbook.replace(keep_path)
-            LOGGER.info("Workbook temporal conservado en: %s", keep_path)
-
-    finally:
-        if not args.keep_temp_workbook:
-            temp_dir_obj.cleanup()
+    LOGGER.info("Resumen: %s", summary_path)
+    LOGGER.info("Manifest: %s", manifest_path)
 
 
 if __name__ == "__main__":

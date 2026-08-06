@@ -14,6 +14,8 @@ from rich.table import Table
 
 from ._version import __version__, __version_label__
 from .application.configuration_validation import validate_project_configuration
+from .application.excel_ma_validation import validate_excel_ma
+from .application.project_configuration import load_project_configuration
 from .domain.errors import MaDvcError
 
 APPLICATION_NAME = "ma-dvc"
@@ -42,6 +44,16 @@ config_app = typer.Typer(
     pretty_exceptions_enable=False,
 )
 app.add_typer(config_app, name="config")
+
+validate_app = typer.Typer(
+    name="validate",
+    help="Ejecuta controles independientes y conciliaciones técnicas.",
+    no_args_is_help=True,
+    add_completion=False,
+    rich_markup_mode="rich",
+    pretty_exceptions_enable=False,
+)
+app.add_typer(validate_app, name="validate")
 
 
 def _root_version_callback(value: bool) -> None:
@@ -126,6 +138,131 @@ def version_command(
     table.add_row("Plataforma", str(payload["platform"]))
     table.add_row("Ejecutable", str(payload["executable"]))
     console.print(table)
+
+
+@validate_app.command("excel-ma")
+def validate_excel_ma_command(
+    period: Annotated[
+        str,
+        typer.Argument(
+            help="Período a validar en formato YYYY-MM, YYYYMM o YYMM.",
+        ),
+    ],
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto. Por defecto se detecta automáticamente.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    tolerance: Annotated[
+        float,
+        typer.Option(
+            "--tolerance",
+            min=0.0,
+            help="Tolerancia absoluta para PCi, MAi y PrecioEnergía.",
+        ),
+    ] = 1e-9,
+    mai_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--mai-dir",
+            help=(
+                "Directorio alternativo con CSV MAi Python para controles "
+                "sin reemplazar salidas productivas."
+            ),
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    keep_workbook: Annotated[
+        Path | None,
+        typer.Option(
+            "--keep-workbook",
+            help="Conserva el workbook temporal de control en la ruta indicada.",
+            file_okay=True,
+            dir_okay=False,
+            resolve_path=True,
+        ),
+    ] = None,
+    output_json: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-json",
+            help="Guarda el informe de validación en JSON.",
+            file_okay=True,
+            dir_okay=False,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool,
+        typer.Option(
+            "--json",
+            help="Imprime el informe en JSON.",
+        ),
+    ] = False,
+) -> None:
+    """Compara el motor Python con las fórmulas históricas de Excel."""
+
+    try:
+        project = load_project_configuration(root or Path.cwd())
+        report = validate_excel_ma(
+            project,
+            period,
+            tolerance=tolerance,
+            output_json=output_json,
+            keep_workbook=keep_workbook,
+            mai_dir=mai_dir,
+        )
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps(
+                    {"status": "FAIL", "error": str(exc)},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            console.print(f"[bold red]Validación Excel MA fallida:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    payload = report.as_dict()
+
+    if json_output:
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        raise typer.Exit(code=0 if report.passed else 2)
+
+    style = "bold green" if report.passed else "bold red"
+    console.print(
+        f"[{style}]Excel MA {'PASS' if report.passed else 'FAIL'}[/{style}] · {report.period}"
+    )
+    table = Table(title="Paridad Python / Excel")
+    table.add_column("Zona")
+    table.add_column("Filas", justify="right")
+    table.add_column("Δ PCi máx.", justify="right")
+    table.add_column("Δ MAi máx.", justify="right")
+    table.add_column("Δ Precio máx.", justify="right")
+    table.add_column("Estado", justify="center")
+
+    for zone in report.zones:
+        zone_style = "green" if zone.passed else "red"
+        table.add_row(
+            zone.zone.upper(),
+            f"{zone.rows_compared:,}",
+            f"{zone.max_abs_pci_delta:.3e}",
+            f"{zone.max_abs_mai_delta:.3e}",
+            f"{zone.max_abs_price_delta:.3e}",
+            f"[{zone_style}]{'PASS' if zone.passed else 'FAIL'}[/{zone_style}]",
+        )
+
+    console.print(table)
+    raise typer.Exit(code=0 if report.passed else 2)
 
 
 @config_app.command("check")

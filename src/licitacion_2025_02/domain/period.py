@@ -64,6 +64,13 @@ class Period:
             f"Formato de período no reconocido: {value!r}. Use YYYY-MM, YYYYMM o YYMM."
         )
 
+    def shift(self, months: int) -> Period:
+        """Desplaza el período una cantidad entera de meses."""
+
+        absolute_month = self.year * 12 + (self.month - 1) + months
+        year, zero_based_month = divmod(absolute_month, 12)
+        return Period(year, zero_based_month + 1)
+
     @property
     def yyyymm(self) -> str:
         return f"{self.year}{self.month:02d}"

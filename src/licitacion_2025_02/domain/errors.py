@@ -63,6 +63,22 @@ class ValiditySelectionError(ConfigurationError):
     """No existe una única referencia aplicable para el período solicitado."""
 
 
+class PricingError(MaDvcError, ValueError):
+    """Error al construir índices o el precio mensual indexado."""
+
+
+class IncompleteIndexWindowError(PricingError):
+    """La ventana de indexación no contiene todas las observaciones requeridas."""
+
+
+class UnsupportedIndexationError(PricingError):
+    """La configuración requiere un índice cuya fuente aún no está implementada."""
+
+
+class MaCalculationError(MaDvcError, ValueError):
+    """Error al aplicar las bandas del Mecanismo de Ajuste de Precios."""
+
+
 class ExecutionError(MaDvcError):
     """Falla controlada durante la ejecución de una etapa o comando."""
 
@@ -76,12 +92,16 @@ __all__ = [
     "DataContractError",
     "DuplicateRecordError",
     "ExecutionError",
+    "IncompleteIndexWindowError",
+    "MaCalculationError",
     "MaDvcError",
     "MissingColumnsError",
     "NumericParseError",
     "PeriodError",
+    "PricingError",
     "ReferenceDataError",
     "ReferenceIntegrityError",
+    "UnsupportedIndexationError",
     "UserInputError",
     "ValiditySelectionError",
 ]

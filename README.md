@@ -28,10 +28,10 @@ El sistema está diseñado para:
 
 ## 2. Estado metodológico
 
-La versión productiva objetivo es:
+La versión estable de referencia es `v0.3.1`. La versión en desarrollo es:
 
 ```text
-v0.3.0 — metodología quinceminutal con calendario operacional
+v0.4.0-dev — motor contractual Python, configuración tipada y calendario operacional
 ````
 
 Históricamente:
@@ -93,7 +93,7 @@ La salida `dvc_horario__YYYYMM.csv` se conserva por continuidad operativa, pero 
 
 ## 4. Calendario operacional
 
-Desde `v0.3.0`, el cálculo usa calendario operacional.
+Desde `v0.3.0`, el cálculo usa calendario operacional. Desde la Fase 5 de `v0.4.0`, el precio indexado, PCi y MAi se calculan en Python puro.
 
 La clave primaria de intervalo es:
 
@@ -241,7 +241,7 @@ Lectura recomendada:
 
 * Python 3.12 o superior.
 * Git.
-* Microsoft Excel instalado para recálculo de plantillas MA y revisión de reportes.
+* Microsoft Excel es opcional y se utiliza únicamente para el control independiente `ma-dvc validate excel-ma`.
 * Acceso al repositorio privado.
 * Dependencias Python instaladas desde `requirements.txt`.
 
@@ -373,7 +373,7 @@ data/raw/202602/balance/Medidas_Valorizadas_15min_Sur Distribución.csv
 
 ## 11. Flujo mensual productivo
 
-El flujo productivo `v0.3.0` es:
+El flujo productivo de `v0.4.0` en desarrollo es:
 
 ```text
 1. Verificar insumos CMg 15min.
@@ -401,6 +401,12 @@ Ejecutar:
 
 ```bat
 python src\licitacion_2025_02\pipelines\procesar_cmg_pipeline.py --periodo 2026-02
+```
+
+El cálculo productivo no requiere Microsoft Excel. Como control opcional en Windows:
+
+```bat
+ma-dvc validate excel-ma 2026-02
 ```
 
 Salidas esperadas:
@@ -591,7 +597,7 @@ No debe asumir 24 horas por día ni 720 horas por mes.
 | Script                        | Estado     | Función                                  |
 | ----------------------------- | ---------- | ---------------------------------------- |
 | `extraer_cmg_barras.py`       | Productivo | Extrae CMg 15min para barras de oferta.  |
-| `calcular_mai_15min.py`       | Productivo | Calcula MAi 15min con clave operacional. |
+| `calcular_mai_15min.py`       | Productivo | Calcula PrecioEnergía, PCi y MAi 15min mediante el motor Python decimal. |
 | `generar_reporte_ma_excel.py` | Productivo | Genera reporte MA y salidas técnicas.    |
 | `agregar_cmg_a_horario.py`    | Legacy     | Agrega CMg a hora. Solo comparación.     |
 

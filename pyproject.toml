@@ -85,6 +85,7 @@ markers = [
   "foundation: pruebas de las fundaciones compartidas de v0.4.0",
   "architecture: invariantes estructurales del código productivo",
   "configuration: validaciones de configuración contractual y referencias",
+  "integration: pruebas de integración y regresión del motor contractual",
 ]
 xfail_strict = true
 
@@ -186,7 +187,9 @@ files = [
   "tests/smoke",
   "tests/architecture",
   "tests/configuration",
+  "tests/integration",
   "tools/config",
+  "tools/validation",
 ]
 exclude = [
   "^src/licitacion_2025_02/pipelines/",

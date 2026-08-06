@@ -5,6 +5,11 @@ from .configuration_validation import (
     ConfigurationValidationReport,
     validate_project_configuration,
 )
+from .excel_ma_validation import (
+    ExcelMaValidationReport,
+    ExcelMaZoneValidation,
+    validate_excel_ma,
+)
 from .project_configuration import (
     DEFAULT_CONTRACT_PATH,
     ProjectConfiguration,
@@ -16,8 +21,11 @@ __all__ = [
     "DEFAULT_CONTRACT_PATH",
     "ConfigurationCheck",
     "ConfigurationValidationReport",
+    "ExcelMaValidationReport",
+    "ExcelMaZoneValidation",
     "ProjectConfiguration",
     "RunContext",
     "load_project_configuration",
+    "validate_excel_ma",
     "validate_project_configuration",
 ]

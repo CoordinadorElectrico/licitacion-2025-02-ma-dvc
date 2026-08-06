@@ -590,6 +590,18 @@ row_count
 |---|---|---|
 | `precio_contrato_usd_mwh` en MAi | `pci_usd_mwh` | cambio semántico obligatorio |
 | inexistente | `precio_energia_indexado_usd_mwh` | campo nuevo obligatorio |
+
+### Estado de implementación desde la Fase 5
+
+Las salidas nuevas del motor MA cumplen el esquema canónico:
+
+- publican `precio_energia_indexado_usd_mwh`;
+- publican `pci_usd_mwh`;
+- no escriben `precio_contrato_usd_mwh`;
+- identifican `motor_calculo = python_decimal`;
+- utilizan el límite superior derivado `146,3224 US$/MWh`.
+
+Los lectores conservan temporalmente compatibilidad de entrada con el campo histórico, exclusivamente para abrir artefactos de `v0.3.1`.
 | `Barra_Pto_Compra` | `barra_punto_compra` | eliminar duplicación |
 | `barra_pto_compra` | `barra_punto_compra` | renombrar |
 | `medida_3` en retiros asignados | `energia_retiro_asignada_kwh` | renombrar según semántica |
