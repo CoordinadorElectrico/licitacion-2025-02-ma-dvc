@@ -92,3 +92,9 @@ _runs/
 # Se almacenan fuera del repositorio.
 # ============================================================
 _entrega_cne/
+
+# ============================================================
+# Exportaciones explícitas de compatibilidad
+# Se regeneran desde artefactos canónicos; no se versionan.
+# ============================================================
+exports/
