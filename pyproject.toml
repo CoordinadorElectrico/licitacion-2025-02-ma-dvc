@@ -61,6 +61,7 @@ ma-dvc = "licitacion_2025_02.cli:app"
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["licitacion_2025_02*"]
+exclude = ["licitacion_2025_02.legacy*"]
 
 [tool.setuptools.exclude-package-data]
 "*" = ["*.pyc", "__pycache__/*"]
@@ -99,8 +100,7 @@ omit = [
   # a cobertura desde las fases de refactorización del plan0.4.
   "src/licitacion_2025_02/pipelines/*",
   "src/licitacion_2025_02/steps/*",
-  "src/licitacion_2025_02/utils/*",
-  "src/licitacion_2025_02/validation/*",
+  "src/licitacion_2025_02/legacy/*",
   "src/licitacion_2025_02/__main__.py",
 ]
 
@@ -135,8 +135,7 @@ extend-exclude = [
   # al núcleo nuevo sin generar un diff masivo sobre el motor estable.
   "src/licitacion_2025_02/pipelines",
   "src/licitacion_2025_02/steps",
-  "src/licitacion_2025_02/utils",
-  "src/licitacion_2025_02/validation",
+  "src/licitacion_2025_02/legacy",
   "tools/baseline",
 ]
 
@@ -196,7 +195,6 @@ files = [
 exclude = [
   "^src/licitacion_2025_02/pipelines/",
   "^src/licitacion_2025_02/steps/",
-  "^src/licitacion_2025_02/utils/",
-  "^src/licitacion_2025_02/validation/",
+  "^src/licitacion_2025_02/legacy/",
   "^tools/baseline/",
 ]
