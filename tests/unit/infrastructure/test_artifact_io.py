@@ -15,6 +15,7 @@ from licitacion_2025_02.domain.models import MaBand
 from licitacion_2025_02.infrastructure.artifact_io import (
     read_artifact_csv,
     write_artifact_csv,
+    write_artifact_rows_atomic,
 )
 
 pytestmark = pytest.mark.artifact
@@ -67,3 +68,32 @@ def test_artifact_rejects_header_reordering(tmp_path: Path) -> None:
 
     with pytest.raises(DataContractError, match="Encabezado incompatible"):
         read_artifact_csv(path, MAIntervalV2)
+
+
+def test_fast_positional_writer_round_trip(tmp_path: Path) -> None:
+    path = tmp_path / "ma-fast.csv"
+    record = ma_record()
+    fields = MAIntervalV2.csv_fields()
+    serialized = record.to_csv_row()
+    metrics = write_artifact_rows_atomic(
+        path,
+        MAIntervalV2,
+        [tuple(serialized[field] for field in fields)],
+        validate_first_rows=1,
+        validate_every_rows=1,
+    )
+
+    assert metrics.rows == 1
+    assert metrics.validated_rows == 1
+    assert read_artifact_csv(path, MAIntervalV2) == [record]
+
+
+def test_fast_positional_writer_removes_partial_file_on_failure(tmp_path: Path) -> None:
+    path = tmp_path / "invalid.csv"
+    path.write_text("resultado anterior", encoding="utf-8")
+
+    with pytest.raises(DataContractError, match="columnas"):
+        write_artifact_rows_atomic(path, MAIntervalV2, [("solo-una",)])
+
+    assert path.read_text(encoding="utf-8") == "resultado anterior"
+    assert not list(tmp_path.glob("*.tmp"))
