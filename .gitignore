@@ -101,3 +101,6 @@ exports/
 
 # Estado local del orquestador, caché de hashes y reportes de ejecución.
 .ma-dvc/
+
+# Corridas inmutables, almacén de contenido y publicaciones locales.
+runs/

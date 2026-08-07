@@ -1,0 +1,67 @@
+"""Pruebas smoke de la interfaz de corridas inmutables."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from licitacion_2025_02.cli import app
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNNER = CliRunner()
+
+
+@pytest.mark.smoke
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["run", "--help"],
+        ["publish", "--help"],
+        ["verify", "--help"],
+        ["doctor", "--help"],
+        ["runs", "list", "--help"],
+        ["runs", "show", "--help"],
+    ],
+)
+def test_phase9_commands_expose_help(arguments: list[str]) -> None:
+    result = RUNNER.invoke(app, arguments)
+
+    assert result.exit_code == 0
+
+
+@pytest.mark.smoke
+def test_run_help_exposes_immutability_and_lineage_options() -> None:
+    result = RUNNER.invoke(app, ["run", "--help"])
+
+    assert result.exit_code == 0
+    for option in (
+        "--parent-run",
+        "--snapshot-mode",
+        "--allow-dirty",
+        "--runs-dir",
+        "--in-place",
+    ):
+        assert option in result.stdout
+
+
+@pytest.mark.smoke
+def test_runs_list_empty_period_as_json(tmp_path: Path) -> None:
+    result = RUNNER.invoke(
+        app,
+        [
+            "runs",
+            "list",
+            "2026-06",
+            "--root",
+            str(ROOT),
+            "--runs-dir",
+            str(tmp_path / "runs"),
+            "--json",
+        ],
+    )
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == []

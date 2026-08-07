@@ -91,6 +91,14 @@ repos:
         files: >-
           ^(config/schemas/artifacts/.*\.json|src/licitacion_2025_02/domain/artifacts\.py|tools/schemas/generate_artifact_schemas\.py)$
 
+      - id: run-schemas
+        name: corridas · JSON Schema sincronizados
+        entry: uv run --locked --extra dev python tools/schemas/generate_run_schemas.py --check
+        language: system
+        pass_filenames: false
+        files: >-
+          ^(config/schemas/runs/.*\.json|src/licitacion_2025_02/domain/runs\.py|tools/schemas/generate_run_schemas\.py)$
+
       - id: pytest-smoke
         name: pytest · smoke del paquete
         entry: uv run --locked --extra dev pytest -q -m smoke
