@@ -1,7 +1,7 @@
 {
   "methodology": {
     "methodology_id": "ma_dvc_15min_valoriza_luego_agrega",
-    "methodology_extension_id": "calendario_operacional_v0_3_0",
+    "methodology_extension_id": "calendario_operacional_v1",
     "version_target": "v0.4.0",
     "status": "productive",
     "description": "Metodología productiva para calcular PrecioEnergía, PCi, MA y DVC con granularidad quinceminutal, motor contractual Python y consolidación posterior por hora operacional y mes.",
@@ -11,7 +11,6 @@
     "monthly_granularity": "month",
     "hourly_consolidation_rule": "posterior_a_valorizacion_por_hora_operacional",
     "productive_methodology": "15min_operational_calendar",
-    "legacy_methodology": "1h_promedio_cmg",
     "primary_interval_key": "intervalo_operacional",
     "timestamp_policy": "timestamp_intervalo_es_auxiliar_no_clave_primaria"
   },
@@ -170,52 +169,10 @@
         "mai_equivalente_z3_usd_mwh",
         "metodologia_calculo"
       ]
-    }
-  },
-  "legacy": {
-    "enabled": true,
-    "purpose": "comparacion_metodologica_y_trazabilidad",
-    "methodology_id": "ma_dvc_1h_promedio_cmg",
-    "description": "Metodología inicial basada en agregación horaria previa del CMg quinceminutal. Se conserva para comparación, diagnóstico y trazabilidad histórica.",
-    "baseline_tag": "v0.1.0",
-    "baseline_dir": "_comparaciones/baseline_v0.1.0",
-    "generate_legacy_outputs": false,
-    "legacy_outputs_are_productive": false,
-    "legacy_calendar_policy": "Puede no soportar calendario operacional en meses con cambio de hora; no debe usarse como fuente productiva."
-  },
-  "comparison": {
-    "enabled": true,
-    "baseline_dir": "_comparaciones/baseline_v0.1.0",
-    "actual_root_dir": ".",
-    "output_dir_template": "reports/validation/{yyyymm}",
-    "workbook_filename_template": "comparacion_metodologias__{yyyymm}.xlsx",
-    "csv_filename_template": "comparacion_metodologias__{yyyymm}.csv",
-    "summary_filename_template": "comparacion_metodologias__{yyyymm}__resumen.json",
-    "manifest_filename_template": "comparacion_metodologias__{yyyymm}__manifest.json",
-    "bands_diagnostic_filename_template": "diagnostico_bandas_intrahora__{yyyymm}.csv",
-    "calendar_policy": {
-      "use_operational_calendar": true,
-      "compare_by_operational_hour": true,
-      "do_not_assume_24_hours_per_day": true,
-      "diagnose_23h_and_25h_days": true
     },
-    "tolerances": {
-      "hourly_delta_material_abs_usd": 100.0,
-      "monthly_delta_material_abs_usd": 1000.0,
-      "monthly_delta_material_pct": 0.0001,
-      "energy_zero_tolerance_mwh": 1e-09,
-      "numeric_rounding_decimals": 6
-    },
-    "metrics": {
-      "compare_monthly_total": true,
-      "compare_by_zone": true,
-      "compare_by_day": true,
-      "compare_by_operational_hour": true,
-      "identify_top_hourly_deltas": true,
-      "identify_intrahour_band_changes": true,
-      "identify_zero_equivalent_energy_hours": true,
-      "identify_operational_calendar_anomalies": true
-    }
+    "engine": "python_decimal_modular",
+    "contract_parameters_source": "config/contracts/{contract_id}.toml",
+    "equivalent_energy_rule": "energia_punto_compra_kwh * (fm_punto_compra / fm_punto_oferta) * withdrawal_sign_multiplier / kwh_per_mwh"
   },
   "manifest": {
     "include_methodology_id": true,
@@ -229,7 +186,6 @@
     "include_15min_interval_count": true,
     "include_day_hour_distribution": true,
     "include_dst_event_if_applicable": true,
-    "include_legacy_reference": true,
     "include_git_reference_when_available": true
   },
   "data_contracts": {

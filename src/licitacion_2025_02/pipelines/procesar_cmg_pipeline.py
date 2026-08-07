@@ -127,14 +127,6 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Ruta a config/calculation_methodology.json. Default: <repo>/config/calculation_methodology.json",
     )
     parser.add_argument(
-        "--include-legacy-1h",
-        action="store_true",
-        help=(
-            "Ejecuta además agregar_cmg_a_horario.py como salida legacy/diagnóstico. "
-            "No forma parte del cálculo productivo v0.4.0."
-        ),
-    )
-    parser.add_argument(
         "--skip-extract",
         action="store_true",
         help="Omite extraer_cmg_barras.py. Usar solo si los CMg 15min ya existen.",
@@ -231,19 +223,6 @@ def main() -> None:
             )
         )
 
-    if args.include_legacy_1h:
-        steps.append(
-            PipelineStep(
-                name="agregar_cmg_a_horario_legacy",
-                script=steps_dir / "agregar_cmg_a_horario.py",
-                args=[*common_args, *config_args],
-                role=(
-                    "Genera CMg horario promedio solo como salida legacy/diagnóstico. "
-                    "No alimenta el cálculo productivo MA/DVC v0.4.0."
-                ),
-            )
-        )
-
     if not args.skip_mai:
         steps.append(
             PipelineStep(
@@ -280,14 +259,13 @@ def main() -> None:
         / f"procesar_cmg_pipeline__{yyyymm}__manifest.json"
     ).resolve()
 
-    LOGGER.info("Pipeline MA v0.2.0")
+    LOGGER.info("Pipeline MA v0.4.0")
     LOGGER.info("Repo root: %s", repo_root)
     LOGGER.info("Periodo: %s", yyyymm)
     LOGGER.info("Metodología: %s", methodology_id)
     LOGGER.info("Python: %s", args.python_exe)
     LOGGER.info("Config CMg: %s", cmg_config_path)
     LOGGER.info("Config metodología: %s", methodology_config_path)
-    LOGGER.info("Include legacy 1h: %s", args.include_legacy_1h)
     LOGGER.info("Dry run: %s", args.dry_run)
 
     started_at = utc_now_iso()
@@ -320,7 +298,6 @@ def main() -> None:
                 "methodology_id": methodology_id,
                 "source_granularity": "15min",
                 "productive_ma_granularity": "15min",
-                "legacy_1h_executed": args.include_legacy_1h,
             },
             "configs": {
                 "cmg_extract": str(cmg_config_path),
@@ -344,14 +321,10 @@ def main() -> None:
             "source_granularity": "15min",
             "productive_ma_granularity": "15min",
             "report_role": "reporte_ma_quinceminutal",
-            "legacy_1h_executed": args.include_legacy_1h,
             "productive_flow": [
                 "extraer_cmg_barras.py",
                 "calcular_mai_15min.py",
                 "generar_reporte_ma_excel.py",
-            ],
-            "legacy_flow_optional": [
-                "agregar_cmg_a_horario.py"
             ],
         },
         "configs": {

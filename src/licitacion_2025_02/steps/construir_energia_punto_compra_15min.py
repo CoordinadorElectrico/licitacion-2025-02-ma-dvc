@@ -17,8 +17,17 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Set, Tuple
 from licitacion_2025_02.application.artifact_adapters import (
     purchase_point_energy_from_mapping,
 )
+from licitacion_2025_02.application.dvc_engine import (
+    calculate_purchase_point_distribution,
+)
+from licitacion_2025_02.application.project_configuration import (
+    load_project_configuration,
+)
 from licitacion_2025_02.application.run_context import utc_now_iso
 from licitacion_2025_02.domain.artifacts import EnergiaPuntoCompraIntervalV2
+from licitacion_2025_02.domain.contract import DvcConfig
+from licitacion_2025_02.domain.errors import DataContractError
+from licitacion_2025_02.domain.referencing import ReferenceFactor
 from licitacion_2025_02.domain.calendar import (
     calendar_metrics_from_interval_metas,
     expected_profile_for_period,
@@ -28,6 +37,8 @@ from licitacion_2025_02.domain.period import period_ids_full as period_ids
 from licitacion_2025_02.domain.period import semester_id_from_year_month
 from licitacion_2025_02.infrastructure.config import load_calendar_config, load_json
 from licitacion_2025_02.infrastructure.csv_io import csv_encoding, normalize_header, parse_float
+from licitacion_2025_02.domain.units import as_decimal
+from licitacion_2025_02.infrastructure.artifact_io import write_artifact_csv
 from licitacion_2025_02.infrastructure.logging import configure_logging
 from licitacion_2025_02.infrastructure.paths import find_project_root, resolve_path
 
@@ -610,6 +621,7 @@ def process_zone_streaming(
     puntos_compra_validos: Set[str],
     restricciones_cge: Dict[str, Set[str]],
     factor_perdidas_map: Dict[str, float],
+    dvc_config: DvcConfig,
     expected_profile: Optional[Dict[str, Any]],
     delimiter: str = ";",
     encoding: str = "utf-8",
@@ -838,24 +850,25 @@ def process_zone_streaming(
                 )
                 continue
 
-            ajuste_cge_aplicado = False
-            motivo_ajuste = ""
-
             metodo_asignacion = normalize_code(
                 row.get("metodo_asignacion", meta_owner["metodo_asignacion"])
             )
+            allowed_purchase_points: Set[str] | None = None
+            ajuste_cge_aplicado = cge_restriction_applies(metodo_asignacion)
+            motivo_ajuste = ""
 
-            if cge_restriction_applies(metodo_asignacion):
-                permitidas = restricciones_cge.get(zone_code, set())
-
-                if not permitidas:
-                    raise ValueError(f"No hay restricciones CGE cargadas para zona {zone_code}")
-
-                fr_habilitado_sum = sum(
-                    fr for barra_pc, fr in valid_entries if barra_pc in permitidas
+            if ajuste_cge_aplicado:
+                allowed_purchase_points = restricciones_cge.get(zone_code, set())
+                if not allowed_purchase_points:
+                    raise ValueError(
+                        f"No hay restricciones CGE cargadas para zona {zone_code}"
+                    )
+                enabled_sum = sum(
+                    fr
+                    for barra_pc, fr in valid_entries
+                    if barra_pc in allowed_purchase_points
                 )
-
-                if fr_habilitado_sum <= EPS:
+                if enabled_sum <= EPS:
                     rows_missing += 1
                     missing_counter["FR_CGE_SIN_BARRAS_PERMITIDAS"] += 1
                     missing_writer.writerow(
@@ -866,47 +879,27 @@ def process_zone_streaming(
                             metadata=meta_interval,
                             barra_fr=barra_fr,
                             sistema=sistema,
-                            detalle=f"permitidas={sorted(permitidas)}",
+                            detalle=f"permitidas={sorted(allowed_purchase_points)}",
                         )
                     )
                     continue
 
-                adjusted_entries = []
-
-                for barra_pc, fr in valid_entries:
-                    if barra_pc in permitidas:
-                        fr_adj = fr / fr_habilitado_sum
-                    else:
-                        fr_adj = 0.0
-                    adjusted_entries.append((barra_pc, fr, fr_adj))
-
-                ajuste_cge_aplicado = True
-                motivo_ajuste = "RESTRICCION_CGE_Y_REESCALADO"
-                cge_adjusted_rows += 1
-                rows_adjustments += 1
-
-                adjustments_writer.writerow(
-                    {
-                        **meta_interval,
-                        "zona": zone_code,
-                        "nombre_barra_retiro": nombre_barra,
-                        "tension_retiro": tension,
-                        "clave": clave,
-                        "fecha_medicion_original": str(row.get("fecha_medicion", "")).strip(),
-                        "Nombre_Corto": nombre_corto,
-                        "barra_fr": barra_fr,
-                        "sistema": sistema,
-                        "suma_fr_original": f"{sum(fr for _, fr in valid_entries):.12f}",
-                        "suma_fr_habilitada": f"{fr_habilitado_sum:.12f}",
-                        "suma_fr_ajustada": f"{sum(fr_adj for _, _, fr_adj in adjusted_entries):.12f}",
-                    }
+            try:
+                energia_retiro_kwh = parse_float(row["medida_3"])
+                energia_retiro_original_kwh = parse_float(
+                    row.get("medida_3_original", row["medida_3"])
                 )
-            else:
-                adjusted_entries = [(barra_pc, fr, fr) for barra_pc, fr in valid_entries]
-
-            suma_fr_final = sum(fr_adj for _, _, fr_adj in adjusted_entries)
-
-            if not math.isclose(suma_fr_final, 1.0, rel_tol=0.0, abs_tol=1e-6):
+                distribution = calculate_purchase_point_distribution(
+                    assigned_energy_kwh=str(energia_retiro_kwh),
+                    reference_factors=tuple(
+                        ReferenceFactor(barra_pc, as_decimal(str(fr)))
+                        for barra_pc, fr in valid_entries
+                    ),
+                    loss_factor=str(factor_perdidas),
+                    allowed_purchase_points=allowed_purchase_points,
+                    dvc_config=dvc_config,
+                )
+            except DataContractError as exc:
                 rows_missing += 1
                 missing_counter["SUMA_FR_FINAL_DISTINTA_DE_1"] += 1
                 missing_writer.writerow(
@@ -917,16 +910,10 @@ def process_zone_streaming(
                         metadata=meta_interval,
                         barra_fr=barra_fr,
                         sistema=sistema,
-                        detalle=f"suma_fr_final={suma_fr_final:.12f}",
+                        detalle=str(exc),
                     )
                 )
                 continue
-
-            try:
-                energia_retiro_kwh = parse_float(row["medida_3"])
-                energia_retiro_original_kwh = parse_float(
-                    row.get("medida_3_original", row["medida_3"])
-                )
             except ValueError as exc:
                 rows_missing += 1
                 missing_counter["MEDIDA_3_NO_NUMERICA"] += 1
@@ -943,22 +930,45 @@ def process_zone_streaming(
                 )
                 continue
 
+            if distribution.restriction.restriction_applied:
+                motivo_ajuste = "RESTRICCION_CGE_Y_REESCALADO"
+                cge_adjusted_rows += 1
+                rows_adjustments += 1
+                adjustments_writer.writerow(
+                    {
+                        **meta_interval,
+                        "zona": zone_code,
+                        "nombre_barra_retiro": nombre_barra,
+                        "tension_retiro": tension,
+                        "clave": clave,
+                        "fecha_medicion_original": str(
+                            row.get("fecha_medicion", "")
+                        ).strip(),
+                        "Nombre_Corto": nombre_corto,
+                        "barra_fr": barra_fr,
+                        "sistema": sistema,
+                        "suma_fr_original": f"{distribution.restriction.original_sum:.12f}",
+                        "suma_fr_habilitada": f"{distribution.restriction.enabled_sum:.12f}",
+                        "suma_fr_ajustada": f"{distribution.restriction.adjusted_sum:.12f}",
+                    }
+                )
+
             energy_retiro_kwh_total += energia_retiro_kwh
             bars_with_energy.add((nombre_barra, tension))
 
-            for barra_pc, fr_original, fr_ajustado in adjusted_entries:
-                if fr_ajustado <= EPS:
-                    continue
-
-                energia_pto_compra_kwh = energia_retiro_kwh * fr_ajustado * factor_perdidas
-                key = (barra_pc, str(meta_interval["intervalo_operacional"]))
+            for point in distribution.points:
+                energia_pto_compra_kwh = float(point.purchase_point_energy_kwh)
+                key = (
+                    point.purchase_point,
+                    str(meta_interval["intervalo_operacional"]),
+                )
 
                 energy_acc[key] += energia_pto_compra_kwh
                 count_acc[key] += 1
 
                 rows_audit += 1
                 energy_pto_compra_kwh_total += energia_pto_compra_kwh
-                purchase_points_with_energy.add(barra_pc)
+                purchase_points_with_energy.add(point.purchase_point)
 
                 audit_writer.writerow(
                     {
@@ -967,23 +977,29 @@ def process_zone_streaming(
                         "nombre_barra_retiro": nombre_barra,
                         "tension_retiro": tension,
                         "clave": clave,
-                        "fecha_medicion_original": str(row.get("fecha_medicion", "")).strip(),
+                        "fecha_medicion_original": str(
+                            row.get("fecha_medicion", "")
+                        ).strip(),
                         "descripcion": descripcion,
                         "Nombre_Corto": nombre_corto,
                         "metodo_asignacion": metodo_asignacion,
                         "barra_fr": barra_fr,
                         "sistema_fr": sistema,
-                        "barra_pto_compra": barra_pc,
-                        "Barra_Pto_Compra": barra_pc,
+                        "barra_pto_compra": point.purchase_point,
+                        "Barra_Pto_Compra": point.purchase_point,
                         "energia_retiro_kwh": f"{energia_retiro_kwh:.12f}",
-                        "energia_retiro_original_kwh": f"{energia_retiro_original_kwh:.12f}",
+                        "energia_retiro_original_kwh": (
+                            f"{energia_retiro_original_kwh:.12f}"
+                        ),
                         "factor_asignacion": f"{factor_dx:.12f}",
-                        "fr": f"{fr_ajustado:.12f}",
-                        "fr_original": f"{fr_original:.12f}",
-                        "fr_ajustado": f"{fr_ajustado:.12f}",
-                        "factor_perdidas": f"{factor_perdidas:.12f}",
-                        "energia_pto_compra_kwh": f"{energia_pto_compra_kwh:.12f}",
-                        "ajuste_cge_aplicado": "SI" if ajuste_cge_aplicado else "NO",
+                        "fr": f"{point.adjusted_reference_factor:.12f}",
+                        "fr_original": f"{point.original_reference_factor:.12f}",
+                        "fr_ajustado": f"{point.adjusted_reference_factor:.12f}",
+                        "factor_perdidas": f"{point.loss_factor:.12f}",
+                        "energia_pto_compra_kwh": f"{point.purchase_point_energy_kwh:.12f}",
+                        "ajuste_cge_aplicado": (
+                            "SI" if distribution.restriction.restriction_applied else "NO"
+                        ),
                         "motivo_ajuste": motivo_ajuste,
                         "sign_convention": "mantiene_signo_balance_kwh",
                     }
@@ -1040,52 +1056,40 @@ def write_final_zone_output(
     period: str,
     delimiter: str = ";",
 ) -> Dict[str, Any]:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    """Escribe atómicamente la energía canónica por zona y punto de compra."""
 
     purchase_points = {
         barra_pc
         for (barra_pc, _intervalo_operacional), energy in energy_acc.items()
         if abs(energy) > EPS
     }
-
     sorted_intervals = sorted(observed_intervals.values(), key=interval_sort_key)
 
-    rows_output = 0
+    records: List[EnergiaPuntoCompraIntervalV2] = []
     energy_total = 0.0
     energy_min: Optional[float] = None
     energy_max: Optional[float] = None
-
     seen_keys: Set[Tuple[str, str, str]] = set()
 
-    with path.open("w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(
-            file,
-            fieldnames=FINAL_OUTPUT_FIELDS,
-            delimiter=delimiter,
-            extrasaction="raise",
-        )
-        writer.writeheader()
+    for barra_pc in sorted(purchase_points):
+        for meta_interval in sorted_intervals:
+            intervalo_operacional = str(meta_interval["intervalo_operacional"])
+            key = (barra_pc, intervalo_operacional)
+            duplicate_key = (zone_code, barra_pc, intervalo_operacional)
 
-        for barra_pc in sorted(purchase_points):
-            for meta_interval in sorted_intervals:
-                intervalo_operacional = str(meta_interval["intervalo_operacional"])
-                key = (barra_pc, intervalo_operacional)
-                duplicate_key = (zone_code, barra_pc, intervalo_operacional)
+            if duplicate_key in seen_keys:
+                raise ValueError(
+                    "Duplicado en salida final por zona/barra_pto_compra/"
+                    f"intervalo_operacional: {duplicate_key}"
+                )
+            seen_keys.add(duplicate_key)
 
-                if duplicate_key in seen_keys:
-                    raise ValueError(
-                        "Duplicado en salida final por zona/barra_pto_compra/"
-                        f"intervalo_operacional: {duplicate_key}"
-                    )
-                seen_keys.add(duplicate_key)
-
-                energy = energy_acc.get(key, 0.0)
-                energy_total += energy
-                energy_min = energy if energy_min is None else min(energy_min, energy)
-                energy_max = energy if energy_max is None else max(energy_max, energy)
-                rows_output += 1
-
-                record = purchase_point_energy_from_mapping(
+            energy = energy_acc.get(key, 0.0)
+            energy_total += energy
+            energy_min = energy if energy_min is None else min(energy_min, energy)
+            energy_max = energy if energy_max is None else max(energy_max, energy)
+            records.append(
+                purchase_point_energy_from_mapping(
                     {
                         **meta_interval,
                         "periodo": period,
@@ -1096,7 +1100,15 @@ def write_final_zone_output(
                     },
                     period=period,
                 )
-                writer.writerow(record.to_csv_row())
+            )
+
+    write_artifact_csv(
+        path,
+        EnergiaPuntoCompraIntervalV2,
+        records,
+        delimiter=delimiter,
+        atomic=True,
+    )
 
     calendar_metrics_output = calendar_metrics_from_interval_metas(
         observed_intervals.values(),
@@ -1107,7 +1119,7 @@ def write_final_zone_output(
 
     return {
         "zona": zone_code,
-        "filas_output": rows_output,
+        "filas_output": len(records),
         "barras_pto_compra": len(purchase_points),
         "energia_pto_compra_kwh_total": energy_total,
         "energia_pto_compra_kwh_min": energy_min,
@@ -1134,6 +1146,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Ruta config JSON. Default: <repo>/config/dvc_pto_compra.json",
     )
+    parser.add_argument(
+        "--contract-config",
+        type=str,
+        default=None,
+        help=(
+            "Contrato TOML alternativo. Permite reutilizar el motor para una "
+            "licitación compatible sin modificar el código."
+        ),
+    )
     parser.add_argument("--log-level", type=str, default="INFO", help="DEBUG, INFO, WARNING, ERROR.")
 
     return parser
@@ -1149,6 +1170,15 @@ def main() -> None:
     semester_id = semester_id_from_year_month(year, month)
 
     repo_root = find_project_root(Path(__file__).resolve().parent)
+    contract_path = (
+        Path(args.contract_config).resolve()
+        if args.contract_config
+        else None
+    )
+    project_config = load_project_configuration(
+        repo_root,
+        contract_path=contract_path,
+    )
 
     cfg_path = (
         Path(args.config).resolve()
@@ -1367,6 +1397,7 @@ def main() -> None:
                 puntos_compra_validos=puntos_compra_validos,
                 restricciones_cge=restricciones_cge,
                 factor_perdidas_map=factor_perdidas_map,
+                dvc_config=project_config.contract.dvc,
                 expected_profile=expected_profile,
                 delimiter=delimiter,
                 encoding=encoding,
@@ -1385,6 +1416,7 @@ def main() -> None:
                 puntos_compra_validos=puntos_compra_validos,
                 restricciones_cge=restricciones_cge,
                 factor_perdidas_map=factor_perdidas_map,
+                dvc_config=project_config.contract.dvc,
                 expected_profile=expected_profile,
                 delimiter=delimiter,
                 encoding=encoding,
@@ -1438,11 +1470,12 @@ def main() -> None:
             "created_at_utc": utc_now_iso(),
             "yyyymm": yyyymm,
             "semester_id": semester_id,
+            "contract_id": project_config.contract.contract_id,
             "methodology": {
                 "status": "productive",
                 "script_role": "energia_punto_compra_quinceminutal",
                 "methodology_id": "ma_dvc_15min_valoriza_luego_agrega",
-                "methodology_extension_id": "calendario_operacional_v0_3_0",
+                "methodology_extension_id": "calendario_operacional_v1",
                 "source_granularity": "15min",
                 "output_granularity": "15min",
                 "calendar_model": "operational_calendar",
@@ -1455,13 +1488,19 @@ def main() -> None:
                     "solo_agregacion_entre_retiros_hacia_mismo_punto_compra_"
                     "e_intervalo_operacional"
                 ),
-                "productive_for_v0_3_0": True,
                 "timestamp_policy": {
                     "timestamp_intervalo": "auxiliary_only",
                     "timestamp_is_primary_key": False,
                     "rule": "No se usa timestamp calendario como clave primaria de cruce o agregacion.",
                 },
-                "sign_convention": SIGN_CONVENTION,
+                "sign_convention": {
+                    **SIGN_CONVENTION,
+                    "kwh_per_mwh": str(project_config.contract.dvc.kwh_per_mwh),
+                    "withdrawal_sign_multiplier": str(
+                        project_config.contract.dvc.withdrawal_sign_multiplier
+                    ),
+                    "source": project_config.contract_path.as_posix(),
+                },
                 "note": (
                     "Este paso mantiene granularidad quinceminutal operacional. Aplica FR, "
                     "restricciones CGE y factor de pérdidas mensual sobre retiros ya asignados "
@@ -1508,6 +1547,7 @@ def main() -> None:
             "methodology": summary["methodology"],
             "inputs": {
                 "config": str(cfg_path),
+                "contract_config": str(project_config.contract_path),
                 "calendar_config": str(calendar_cfg_path) if calendar_cfg_path else None,
                 "retiros_asignados_15min_z2": str(retiros_z2_path),
                 "retiros_asignados_15min_z3": str(retiros_z3_path),

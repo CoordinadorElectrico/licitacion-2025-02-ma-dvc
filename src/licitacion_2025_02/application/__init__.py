@@ -5,6 +5,13 @@ from .configuration_validation import (
     ConfigurationValidationReport,
     validate_project_configuration,
 )
+from .dvc_engine import (
+    PurchasePointDistributionCalculation,
+    PurchasePointEnergyCalculation,
+    aggregate_dvc_hour_records,
+    calculate_dvc_interval_record,
+    calculate_purchase_point_distribution,
+)
 from .excel_ma_validation import (
     ExcelMaValidationReport,
     ExcelMaZoneValidation,
@@ -26,7 +33,12 @@ __all__ = [
     "ExcelMaZoneValidation",
     "LegacyExportReport",
     "ProjectConfiguration",
+    "PurchasePointDistributionCalculation",
+    "PurchasePointEnergyCalculation",
     "RunContext",
+    "aggregate_dvc_hour_records",
+    "calculate_dvc_interval_record",
+    "calculate_purchase_point_distribution",
     "export_v03",
     "load_project_configuration",
     "validate_excel_ma",
