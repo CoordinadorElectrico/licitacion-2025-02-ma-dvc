@@ -366,7 +366,6 @@ def assign_hora_mes_to_rows(rows: List[Dict[str, Any]]) -> Dict[Tuple[str, int],
     for row in rows:
         hm = mapping[(str(row["fecha_operacional"]), int(row["hora_operacional"]))]
         row["hora_mes_operacional"] = hm
-        row["hora"] = hm
 
     return mapping
 

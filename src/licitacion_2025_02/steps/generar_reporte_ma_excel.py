@@ -22,6 +22,7 @@ from licitacion_2025_02.application.project_configuration import (
     load_project_configuration,
 )
 from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.artifacts import MAIntervalV2
 from licitacion_2025_02.domain.errors import DataContractError
 from licitacion_2025_02.domain.period import Period, parse_period
 from licitacion_2025_02.domain.pricing import calculate_indexed_energy_price
