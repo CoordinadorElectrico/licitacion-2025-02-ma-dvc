@@ -83,6 +83,26 @@ class ExecutionError(MaDvcError):
     """Falla controlada durante la ejecución de una etapa o comando."""
 
 
+class WorkflowError(MaDvcError):
+    """Error controlado del grafo mensual de ejecución."""
+
+
+class PreflightError(WorkflowError):
+    """La corrida no puede comenzar por insumos o dependencias faltantes."""
+
+
+class OutputConflictError(WorkflowError):
+    """Existen salidas previas y la política elegida no permite sobrescribirlas."""
+
+
+class WorkflowStageError(WorkflowError):
+    """Una etapa del flujo mensual terminó con error."""
+
+
+class MonthlyControlError(WorkflowError):
+    """Los controles mínimos posteriores a la valorización no fueron aprobados."""
+
+
 __all__ = [
     "CalendarError",
     "CalendarValidationError",
@@ -96,12 +116,17 @@ __all__ = [
     "MaCalculationError",
     "MaDvcError",
     "MissingColumnsError",
+    "MonthlyControlError",
     "NumericParseError",
+    "OutputConflictError",
     "PeriodError",
+    "PreflightError",
     "PricingError",
     "ReferenceDataError",
     "ReferenceIntegrityError",
     "UnsupportedIndexationError",
     "UserInputError",
     "ValiditySelectionError",
+    "WorkflowError",
+    "WorkflowStageError",
 ]

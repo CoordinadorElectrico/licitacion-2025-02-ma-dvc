@@ -72,3 +72,11 @@ document_type = "informe_tecnico"
 title = "Informe Técnico Definitivo de Precio de Nudo de Corto Plazo aplicable al llamado"
 reference = "PMMe = 86,072 US$/MWh"
 notes = "Fuente de la componente de energía del Precio Medio de Mercado utilizada por las bandas."
+
+[workflow]
+calculation_methodology = "config/calculation_methodology.json"
+cmg_extract = "config/cmg_extract.json"
+dvc_extract_withdrawals = "config/dvc_extract_retiros.json"
+dvc_transform_withdrawals = "config/dvc_transform_retiros.json"
+dvc_purchase_point = "config/dvc_pto_compra.json"
+dvc_report = "config/dvc_report_excel.json"

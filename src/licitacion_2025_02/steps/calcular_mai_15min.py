@@ -482,6 +482,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--contract-config",
+        default=None,
+        help=(
+            "Perfil contractual TOML. Por defecto utiliza el contrato "
+            "productivo configurado en el repositorio."
+        ),
+    )
+    parser.add_argument(
         "--output-dir",
         default=None,
         help=(
@@ -535,7 +543,15 @@ def main() -> None:
         else Path(args.output_dir).resolve()
     )
 
-    project = load_project_configuration(repo_root)
+    contract_path = (
+        resolve_path(repo_root, args.contract_config)
+        if args.contract_config
+        else None
+    )
+    project = load_project_configuration(
+        repo_root,
+        contract_path=contract_path,
+    )
     cmg_config = load_json_object(config_path)
     methodology = load_json_object(methodology_path)
     methodology_id = str(

@@ -18,6 +18,7 @@ from .contract import (
     DvcConfig,
     MaThresholds,
     OfferPointConfig,
+    WorkflowConfig,
     ZoneId,
 )
 from .dvc import (
@@ -65,6 +66,7 @@ from .referencing import (
     apply_purchase_point_restrictions,
     distribute_by_reference_factor,
 )
+from .workflow import ExecutionStatus, PlanStatus, WorkflowStage
 
 __all__ = [
     "DEFAULT_DVC_ENERGY_CONVENTION",
@@ -82,6 +84,7 @@ __all__ = [
     "DvcIntervalCalculation",
     "DvcIntervalContribution",
     "EnergiaPuntoCompraIntervalV2",
+    "ExecutionStatus",
     "IndexWindowResult",
     "IndexedEnergyPriceResult",
     "MAIntervalV2",
@@ -94,11 +97,14 @@ __all__ = [
     "OfferPointConfig",
     "OperationalCalendarConfig",
     "Period",
+    "PlanStatus",
     "PurchasePointAllocation",
     "ReferenceFactor",
     "ReferenceRestrictionResult",
     "RestrictedReferenceFactor",
     "RetiroAsignadoIntervalV2",
+    "WorkflowConfig",
+    "WorkflowStage",
     "ZoneId",
     "aggregate_dvc_hour",
     "apply_loss_factor",
