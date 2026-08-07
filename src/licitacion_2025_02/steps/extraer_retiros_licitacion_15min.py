@@ -621,7 +621,27 @@ def main() -> None:
     LOGGER.info("Total filas leídas: %s", f"{metrics['total_rows_read']:,}")
     LOGGER.info("Total filas extraídas: %s", f"{metrics['total_rows_extracted']:,}")
     LOGGER.info("Número de retiros únicos: %s", f"{summary['metrics']['numero_retiros']:,}")
-    LOGGER.info("Distribución por cuarto de hora: %s", metrics["quarter_hour_distribution"])
+    quarter_distribution = metrics["quarter_hour_distribution"]
+    numeric_distribution = {
+        int(key): int(value)
+        for key, value in quarter_distribution.items()
+        if str(key).isdigit()
+    }
+    anomalous_distribution = {
+        str(key): int(value)
+        for key, value in quarter_distribution.items()
+        if not str(key).isdigit()
+    }
+    LOGGER.info(
+        "Cuartos de hora | mínimo=%s | máximo=%s | distintos=%s | "
+        "frecuencia_mínima=%s | frecuencia_máxima=%s | anomalías=%s",
+        min(numeric_distribution) if numeric_distribution else None,
+        max(numeric_distribution) if numeric_distribution else None,
+        len(numeric_distribution),
+        min(numeric_distribution.values()) if numeric_distribution else None,
+        max(numeric_distribution.values()) if numeric_distribution else None,
+        anomalous_distribution or "ninguna",
+    )
 
     if summary["owners_not_found"]:
         LOGGER.warning(
