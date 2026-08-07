@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional
 from openpyxl import load_workbook
 
 from licitacion_2025_02.application.run_context import utc_now_iso
-from licitacion_2025_02.domain.period import period_year_month as period_ids
+from licitacion_2025_02.domain.period import period_ids_full as period_ids
 from licitacion_2025_02.infrastructure.config import load_json
 from licitacion_2025_02.infrastructure.csv_io import parse_optional_float as parse_float
 from licitacion_2025_02.infrastructure.csv_io import write_csv
