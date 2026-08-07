@@ -1,4 +1,4 @@
-"""Caché local por hashes para la planificación y reanudación mensual."""
+"""Caché por hashes para planificación y reanudación mensual."""
 
 from __future__ import annotations
 
@@ -71,7 +71,6 @@ class FileHashIndex:
             and cached.modified_ns == stat.st_mtime_ns
         ):
             return cached.sha256
-
         digest = sha256_file(resolved)
         self._entries[key] = CachedFileHash(
             size_bytes=stat.st_size,
@@ -114,18 +113,27 @@ class StageCacheRecord:
 
 
 class WorkflowCache:
-    """Persistencia local de firmas de etapas por contrato y período."""
+    """Persistencia de firmas de etapas por contrato y período."""
 
     def __init__(
         self,
         repo_root: Path,
         contract_id: str,
         period: str,
+        *,
+        base_dir: Path | None = None,
     ) -> None:
         self.repo_root = repo_root.resolve()
-        base = self.repo_root / ".ma-dvc"
+        base = (base_dir or self.repo_root / ".ma-dvc").resolve()
         self.hash_index = FileHashIndex(base / "hash-index.json")
         self.stage_dir = base / "cache" / contract_id / period
+
+    def _display(self, path: Path) -> str:
+        resolved = path.resolve()
+        try:
+            return resolved.relative_to(self.repo_root).as_posix()
+        except ValueError:
+            return resolved.as_posix()
 
     def stage_path(self, stage: WorkflowStage) -> Path:
         return self.stage_dir / f"{stage.value}.json"
@@ -135,21 +143,20 @@ class WorkflowCache:
             return None
         files = [
             {
-                "path": path.resolve().relative_to(self.repo_root).as_posix(),
+                "path": self._display(path),
                 "sha256": self.hash_index.digest(path),
             }
-            for path in sorted(definition.signature_inputs, key=lambda item: item.as_posix())
+            for path in sorted(
+                definition.signature_inputs,
+                key=lambda item: item.as_posix(),
+            )
         ]
-        commands = [command.to_dict() for command in definition.commands]
         payload = json.dumps(
             {
                 "stage": definition.stage.value,
-                "commands": commands,
+                "commands": [command.to_dict() for command in definition.commands],
                 "inputs": files,
-                "outputs": [
-                    path.resolve().relative_to(self.repo_root).as_posix()
-                    for path in definition.outputs
-                ],
+                "outputs": [self._display(path) for path in definition.outputs],
                 "internal_action": (
                     definition.internal_action.value
                     if definition.internal_action is not None
@@ -194,8 +201,7 @@ class WorkflowCache:
         for output in definition.outputs:
             if not output.is_file():
                 return False
-            relative = output.resolve().relative_to(self.repo_root).as_posix()
-            expected = record.outputs.get(relative)
+            expected = record.outputs.get(self._display(output))
             if expected is None or self.hash_index.digest(output) != expected:
                 return False
         self.hash_index.save()
@@ -209,7 +215,7 @@ class WorkflowCache:
         completed_at_utc: str,
     ) -> None:
         outputs = {
-            path.resolve().relative_to(self.repo_root).as_posix(): self.hash_index.digest(path)
+            self._display(path): self.hash_index.digest(path)
             for path in definition.outputs
             if path.is_file()
         }
