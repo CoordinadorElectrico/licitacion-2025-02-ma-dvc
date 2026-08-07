@@ -2,7 +2,7 @@
 
 ## Licitación 2025/02 — MA y DVC
 
-**Estado:** Fases 0, 1, 2, 3, 4 y 5 completadas
+**Estado:** Fases 0 a 7 completadas
 **Versión base estable:** `v0.3.1`
 **Versión objetivo:** `v0.4.0`
 **Responsable técnico principal:** Álvaro Arteaga
@@ -218,14 +218,24 @@ El baseline no se actualiza para hacer pasar una prueba.
 
 ### Fase 7 — Modularización del DVC
 
-- [ ] Separar asignación, referenciación, pérdidas, modulación, energía y DVC.
-- [ ] Centralizar signos y conversiones.
-- [ ] Incorporar escritura atómica.
-- [ ] Reducir funciones monolíticas.
+**Estado:** completada.
+
+- [x] Separar asignación, referenciación, pérdidas, modulación, energía y DVC.
+- [x] Centralizar signo, unidad y fórmula de energía equivalente.
+- [x] Componer las reglas mediante un servicio de aplicación.
+- [x] Integrar el motor modular en las fronteras productivas.
+- [x] Incorporar escritura atómica en artefactos, JSON y workbooks modificados.
+- [x] Validar paridad DVC contra resultados aprobados.
+- [x] Aislar los componentes horarios históricos fuera del producto distribuible.
+- [x] Reducir documentación redundante de la metodología descartada.
+
+**Criterio de salida:** motor DVC determinístico y testeable, paridad económica preservada y componentes históricos fuera del flujo productivo.
 
 ### Fase 8 — CLI y orquestador mensual
 
 - [ ] Implementar `version`, `doctor`, `plan`, `run`, `validate`, `inspect` y `publish`.
+- [ ] Incorporar selección explícita de perfil contractual.
+- [ ] Separar rutas y resultados por `contract_id`.
 - [ ] Ejecutar un período completo con un comando.
 - [ ] Incorporar `--dry-run`, `--from`, `--to`, `--resume` y `--force`.
 - [ ] Mostrar progreso y errores accionables.
@@ -240,6 +250,8 @@ El baseline no se actualiza para hacer pasar una prueba.
 
 ### Fase 10 — Controles formales
 
+- [ ] Ejecutar la primera corrida end-to-end íntegramente v2.
+- [ ] Verificar la exportación real `v2 → v0.3` sobre junio de 2026.
 - [ ] Validar insumos y schemas.
 - [ ] Conciliar precio, MA, energía y DVC.
 - [ ] Validar calendario.
@@ -344,7 +356,7 @@ Reglas:
 | 4 | Completada | `feat/040-configuracion-contractual` | 2026-08-06 | contrato tipado, CPI, calendario y modulación por vigencia |
 | 5 | Completada | `feat/040-motor-ma-python` | 2026-08-06 | PrecioEnergía, PCi y MAi en Python puro |
 | 6 | Completada | `feat/040-esquemas-datos` | 2026-08-06 | cinco schemas productivos v2 y exportador v0.3 |
-| 7 | Pendiente |  |  |  |
+| 7 | Completada | `feat/040-motor-dvc` | 2026-08-06 | dominio DVC modular, paridad y aislamiento histórico |
 | 8 | Pendiente |  |  |  |
 | 9 | Pendiente |  |  |  |
 | 10 | Pendiente |  |  |  |

@@ -89,7 +89,10 @@ Ejemplos:
 
 ```text
 config/calculation_methodology.json
-config/calendario_operacional.json
+config/calendar/exceptions.toml
+config/contracts/licitacion_2025_02.toml
+config/references/
+config/schemas/
 config/cmg_extract.json
 config/dvc_extract_retiros.json
 config/dvc_transform_retiros.json
@@ -101,11 +104,12 @@ templates/ma/MA_Licitacion2025_02_template.xlsx
 docs/ARQUITECTURA.md
 docs/OPERACION_MENSUAL.md
 docs/POLITICA_DATOS.md
-docs/NOTA_METODOLOGICA_GRANULARIDAD_15MIN.md
-docs/COMPARACION_METODOLOGIAS.md
+docs/ESPECIFICACION_METODOLOGICA.md
+docs/CONTRATO_DATOS.md
+docs/ESQUEMAS_ARTEFACTOS.md
 ```
 
-`config/calendario_operacional.json` se versiona porque define reglas estructurales del cálculo, incluyendo perfiles esperados por mes, hora 25 y hora faltante.
+La configuración contractual, las excepciones de calendario y los registros de referencias se versionan porque definen reglas estructurales y trazabilidad del cálculo.
 
 ---
 
@@ -299,7 +303,7 @@ metrics
 validations
 ```
 
-Para `v0.3.0`, los manifests también deben incluir:
+Para `v0.4.0`, los manifests también deben incluir:
 
 ```text
 operational_calendar
@@ -321,7 +325,10 @@ Los manifests no se versionan cuando son parte de una corrida mensual, pero debe
 El calendario operacional se trata como parte del sistema de cálculo y se versiona en:
 
 ```text
-config/calendario_operacional.json
+config/calendar/exceptions.toml
+config/contracts/licitacion_2025_02.toml
+config/references/
+config/schemas/
 ```
 
 Los campos de calendario operacional generados en salidas mensuales no se versionan, porque pertenecen a la corrida.
@@ -446,9 +453,13 @@ git add README.md
 git add docs\ARQUITECTURA.md
 git add docs\OPERACION_MENSUAL.md
 git add docs\POLITICA_DATOS.md
-git add docs\NOTA_METODOLOGICA_GRANULARIDAD_15MIN.md
-git add docs\COMPARACION_METODOLOGIAS.md
-git add config\calendario_operacional.json
+git add docs\ESPECIFICACION_METODOLOGICA.md
+git add docs\CONTRATO_DATOS.md
+git add docs\ESQUEMAS_ARTEFACTOS.md
+git add config\contracts
+git add config\calendar
+git add config\references
+git add config\schemas
 git add src\licitacion_2025_02
 ```
 
