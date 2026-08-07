@@ -14,13 +14,23 @@ from rich.table import Table
 
 from ._version import __version__, __version_label__
 from .application.configuration_validation import validate_project_configuration
+from .application.contract_selection import ContractCatalog
 from .application.excel_ma_validation import validate_excel_ma
 from .application.legacy_export import export_v03
-from .application.project_configuration import load_project_configuration
+from .application.monthly_orchestrator import (
+    MonthlyOrchestrator,
+    WorkflowPlan,
+    WorkflowRunReport,
+)
+from .application.project_configuration import (
+    ProjectConfiguration,
+    load_project_configuration,
+)
 from .domain.errors import MaDvcError
+from .domain.workflow import PlanStatus, StageDefinition, WorkflowStage
 
 APPLICATION_NAME = "ma-dvc"
-APPLICATION_TITLE = "MA/DVC · Licitación de Suministro 2025/02"
+APPLICATION_TITLE = "MA/DVC · Licitaciones de Suministro"
 
 console = Console(highlight=False)
 
@@ -55,6 +65,16 @@ validate_app = typer.Typer(
     pretty_exceptions_enable=False,
 )
 app.add_typer(validate_app, name="validate")
+
+contracts_app = typer.Typer(
+    name="contracts",
+    help="Descubre y examina perfiles contractuales instalados.",
+    no_args_is_help=True,
+    add_completion=False,
+    rich_markup_mode="rich",
+    pretty_exceptions_enable=False,
+)
+app.add_typer(contracts_app, name="contracts")
 
 
 def _root_version_callback(value: bool) -> None:
@@ -141,6 +161,374 @@ def version_command(
     console.print(table)
 
 
+def _parse_stage(value: str | None, *, option_name: str) -> WorkflowStage | None:
+    if value is None:
+        return None
+    try:
+        return WorkflowStage(value.strip().lower())
+    except ValueError as exc:
+        allowed = ", ".join(stage.value for stage in WorkflowStage)
+        raise typer.BadParameter(
+            f"Etapa inválida para {option_name}: {value!r}. Disponibles: {allowed}."
+        ) from exc
+
+
+def _load_selected_project(
+    root: Path | None,
+    contract: str | None,
+) -> ProjectConfiguration:
+    catalog = ContractCatalog.discover(root or Path.cwd())
+    contract_path = catalog.resolve(contract)
+    return load_project_configuration(catalog.repo_root, contract_path=contract_path)
+
+
+def _render_plan(plan: WorkflowPlan) -> None:
+    status_style = "bold green" if plan.passed else "bold red"
+    console.print(
+        f"[{status_style}]Plan {plan.status}[/{status_style}] · {plan.contract_id} · {plan.period}"
+    )
+    table = Table(title="Grafo mensual")
+    table.add_column("#", justify="right")
+    table.add_column("Etapa")
+    table.add_column("Estado", justify="center")
+    table.add_column("Motivo")
+    styles = {
+        PlanStatus.READY: "cyan",
+        PlanStatus.CACHED: "green",
+        PlanStatus.STALE: "yellow",
+        PlanStatus.BLOCKED: "red",
+    }
+    for index, stage in enumerate(plan.stages, start=1):
+        style = styles[stage.status]
+        table.add_row(
+            str(index),
+            stage.stage.value,
+            f"[{style}]{stage.status.value}[/{style}]",
+            stage.reason,
+        )
+    console.print(table)
+    failed_checks = [check for check in plan.preflight.checks if check.status == "FAIL"]
+    if failed_checks:
+        checks = Table(title="Preflight · controles FAIL")
+        checks.add_column("Control")
+        checks.add_column("Resultado")
+        for check in failed_checks:
+            checks.add_row(check.check_id, check.message)
+        console.print(checks)
+
+
+def _render_stage_progress(
+    index: int,
+    total: int,
+    definition: StageDefinition,
+) -> None:
+    """Muestra el inicio de una etapa sin interferir con la salida del proceso hijo."""
+
+    console.print(
+        f"[bold cyan][{index:02d}/{total:02d}][/bold cyan] "
+        f"[bold]{definition.title}[/bold] · {definition.description}"
+    )
+
+
+def _render_run(report: WorkflowRunReport) -> None:
+    style = "bold green" if report.succeeded else "bold red"
+    console.print(
+        f"[{style}]Corrida {report.status}[/{style}] · "
+        f"{report.contract_id} · {report.period} · {report.run_id}"
+    )
+    table = Table(title="Resultado por etapa")
+    table.add_column("Etapa")
+    table.add_column("Estado", justify="center")
+    table.add_column("Duración", justify="right")
+    table.add_column("Resultado")
+    for stage in report.stages:
+        stage_style = {
+            "SUCCESS": "green",
+            "SKIPPED": "cyan",
+            "DRY_RUN": "yellow",
+            "FAILED": "red",
+        }[stage.status.value]
+        table.add_row(
+            stage.stage.value,
+            f"[{stage_style}]{stage.status.value}[/{stage_style}]",
+            f"{stage.duration_seconds:.2f} s",
+            stage.message,
+        )
+    console.print(table)
+    console.print(f"Duración total: {report.duration_seconds:.2f} s")
+    if report.error:
+        console.print(f"[bold red]Error:[/bold red] {report.error}")
+
+
+@contracts_app.command("list")
+def contracts_list_command(
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto. Por defecto se detecta automáticamente.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Entrega el catálogo en JSON."),
+    ] = False,
+) -> None:
+    """Lista perfiles contractuales disponibles."""
+
+    try:
+        catalog = ContractCatalog.discover(root or Path.cwd())
+    except (MaDvcError, OSError, ValueError) as exc:
+        console.print(f"[bold red]No fue posible cargar contratos:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+    payload = [profile.to_dict(root=catalog.repo_root) for profile in catalog.profiles]
+    if json_output:
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+    table = Table(title="Perfiles contractuales")
+    table.add_column("contract_id")
+    table.add_column("Estado")
+    table.add_column("Vigencia")
+    table.add_column("Nombre")
+    for profile in catalog.profiles:
+        table.add_row(
+            profile.contract_id,
+            profile.status.value,
+            f"{profile.supply_start} a {profile.supply_end}",
+            profile.name,
+        )
+    console.print(table)
+
+
+@contracts_app.command("show")
+def contracts_show_command(
+    selector: Annotated[
+        str,
+        typer.Argument(help="contract_id, nombre de TOML o ruta del perfil."),
+    ],
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Entrega el perfil en JSON."),
+    ] = False,
+) -> None:
+    """Muestra el perfil contractual seleccionado."""
+
+    try:
+        catalog = ContractCatalog.discover(root or Path.cwd())
+        profile = catalog.profile(selector)
+        project = load_project_configuration(
+            catalog.repo_root,
+            contract_path=profile.path,
+        )
+    except (MaDvcError, OSError, ValueError) as exc:
+        console.print(f"[bold red]Contrato inválido:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+    payload = {
+        **profile.to_dict(root=catalog.repo_root),
+        "price_base_usd_mwh": str(project.contract.price_base_usd_mwh),
+        "pmme_usd_mwh": str(project.contract.ma.pmme_usd_mwh),
+        "offer_points": [
+            {
+                "zone": point.zone.value,
+                "bar": point.official_bar_name,
+                "tension_kv": point.tension_kv,
+            }
+            for point in project.contract.offer_points
+        ],
+        "workflow": project.contract.workflow.as_mapping(),
+    }
+    if json_output:
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+    table = Table(title=profile.name, show_header=False, box=None)
+    table.add_column("Campo", style="bold")
+    table.add_column("Valor")
+    table.add_row("contract_id", profile.contract_id)
+    table.add_row("Estado", profile.status.value)
+    table.add_row("Vigencia", f"{profile.supply_start} a {profile.supply_end}")
+    table.add_row("Precio base", f"{project.contract.price_base_usd_mwh} US$/MWh")
+    table.add_row("PMMe", f"{project.contract.ma.pmme_usd_mwh} US$/MWh")
+    table.add_row("Archivo", profile.path.relative_to(catalog.repo_root).as_posix())
+    console.print(table)
+
+
+@app.command("plan")
+def plan_command(
+    period: Annotated[
+        str,
+        typer.Argument(help="Período YYYY-MM, YYYYMM o YYMM."),
+    ],
+    contract: Annotated[
+        str | None,
+        typer.Option(
+            "--contract",
+            help="contract_id o ruta TOML. Default: contrato productivo.",
+        ),
+    ] = None,
+    from_stage: Annotated[
+        str | None,
+        typer.Option("--from", help="Primera etapa incluida."),
+    ] = None,
+    to_stage: Annotated[
+        str | None,
+        typer.Option("--to", help="Última etapa incluida."),
+    ] = None,
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Entrega el plan en JSON."),
+    ] = False,
+) -> None:
+    """Evalúa el grafo, insumos, dependencias y caché sin ejecutar."""
+
+    try:
+        project = _load_selected_project(root, contract)
+        orchestrator = MonthlyOrchestrator(
+            project,
+            period,
+            capture_output=json_output,
+        )
+        plan = orchestrator.plan(
+            from_stage=_parse_stage(from_stage, option_name="--from"),
+            to_stage=_parse_stage(to_stage, option_name="--to"),
+        )
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps(
+                    {"status": "FAIL", "error": str(exc)},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            console.print(f"[bold red]Planificación fallida:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+    if json_output:
+        typer.echo(json.dumps(plan.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        _render_plan(plan)
+    raise typer.Exit(code=0 if plan.passed else 2)
+
+
+@app.command("run")
+def run_command(
+    period: Annotated[
+        str,
+        typer.Argument(help="Período YYYY-MM, YYYYMM o YYMM."),
+    ],
+    contract: Annotated[
+        str | None,
+        typer.Option(
+            "--contract",
+            help="contract_id o ruta TOML. Default: contrato productivo.",
+        ),
+    ] = None,
+    from_stage: Annotated[
+        str | None,
+        typer.Option("--from", help="Primera etapa incluida."),
+    ] = None,
+    to_stage: Annotated[
+        str | None,
+        typer.Option("--to", help="Última etapa incluida."),
+    ] = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Muestra y valida sin ejecutar."),
+    ] = False,
+    resume: Annotated[
+        bool,
+        typer.Option(
+            "--resume",
+            help="Omite etapas con caché válida y reejecuta las restantes.",
+        ),
+    ] = False,
+    force: Annotated[
+        bool,
+        typer.Option("--force", help="Recalcula aunque existan salidas previas."),
+    ] = False,
+    log_level: Annotated[
+        str,
+        typer.Option("--log-level", help="DEBUG, INFO, WARNING o ERROR."),
+    ] = "INFO",
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Entrega el resultado en JSON."),
+    ] = False,
+) -> None:
+    """Ejecuta el período completo o un rango controlado de etapas."""
+
+    try:
+        project = _load_selected_project(root, contract)
+        orchestrator = MonthlyOrchestrator(
+            project,
+            period,
+            log_level=log_level,
+            capture_output=json_output,
+        )
+        parsed_from = _parse_stage(from_stage, option_name="--from")
+        parsed_to = _parse_stage(to_stage, option_name="--to")
+        if not json_output:
+            _render_plan(orchestrator.plan(from_stage=parsed_from, to_stage=parsed_to))
+        report = orchestrator.run(
+            from_stage=parsed_from,
+            to_stage=parsed_to,
+            dry_run=dry_run,
+            resume=resume,
+            force=force,
+            progress_callback=None if json_output else _render_stage_progress,
+        )
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps(
+                    {"status": "FAIL", "error": str(exc)},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            console.print(f"[bold red]Ejecución fallida:[/bold red] {exc}")
+        raise typer.Exit(code=3) from exc
+    if json_output:
+        typer.echo(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        _render_run(report)
+    raise typer.Exit(code=report.exit_code)
+
+
 @validate_app.command("excel-ma")
 def validate_excel_ma_command(
     period: Annotated[
@@ -149,6 +537,13 @@ def validate_excel_ma_command(
             help="Período a validar en formato YYYY-MM, YYYYMM o YYMM.",
         ),
     ],
+    contract: Annotated[
+        str | None,
+        typer.Option(
+            "--contract",
+            help="contract_id o ruta TOML. Default: contrato productivo.",
+        ),
+    ] = None,
     root: Annotated[
         Path | None,
         typer.Option(
@@ -211,7 +606,7 @@ def validate_excel_ma_command(
     """Compara el motor Python con las fórmulas históricas de Excel."""
 
     try:
-        project = load_project_configuration(root or Path.cwd())
+        project = _load_selected_project(root, contract)
         report = validate_excel_ma(
             project,
             period,
@@ -272,6 +667,13 @@ def export_command(
         str,
         typer.Argument(help="Período a exportar en formato YYYY-MM, YYYYMM o YYMM."),
     ],
+    contract: Annotated[
+        str | None,
+        typer.Option(
+            "--contract",
+            help="contract_id o ruta TOML. Default: contrato productivo.",
+        ),
+    ] = None,
     schema: Annotated[
         str,
         typer.Option(
@@ -312,7 +714,7 @@ def export_command(
         )
 
     try:
-        project = load_project_configuration(root or Path.cwd())
+        project = _load_selected_project(root, contract)
         report = export_v03(
             project.repo_root,
             period,
@@ -359,13 +761,10 @@ def config_check_command(
         ),
     ] = None,
     contract: Annotated[
-        Path | None,
+        str | None,
         typer.Option(
             "--contract",
-            help="Override de la configuración contractual TOML.",
-            file_okay=True,
-            dir_okay=False,
-            resolve_path=True,
+            help="contract_id o ruta TOML. Default: contrato productivo.",
         ),
     ] = None,
     json_output: Annotated[
@@ -376,7 +775,12 @@ def config_check_command(
     """Valida configuración, hashes, vigencias y cobertura del contrato."""
 
     try:
-        report = validate_project_configuration(root, contract_path=contract)
+        catalog = ContractCatalog.discover(root or Path.cwd())
+        contract_path = catalog.resolve(contract)
+        report = validate_project_configuration(
+            catalog.repo_root,
+            contract_path=contract_path,
+        )
     except (MaDvcError, ValueError) as exc:
         if json_output:
             typer.echo(
@@ -395,9 +799,9 @@ def config_check_command(
         raise typer.Exit(code=0 if report.passed else 2)
 
     status_style = {"PASS": "bold green", "WARNING": "bold yellow", "FAIL": "bold red"}
+    report_style = status_style[report.status]
     console.print(
-        f"[{status_style[report.status]}]Configuración {report.status}[/{status_style[report.status]}] "
-        f"· {report.contract_id}"
+        f"[{report_style}]Configuración {report.status}[/{report_style}] · {report.contract_id}"
     )
 
     summary = Table(title="Parámetros contractuales", show_header=False, box=None)

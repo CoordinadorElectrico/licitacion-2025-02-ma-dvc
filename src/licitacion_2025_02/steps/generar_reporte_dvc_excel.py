@@ -18,9 +18,10 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.workbook.properties import CalcProperties
 
-from licitacion_2025_02.application.dvc_engine import (
-    aggregate_dvc_hour_records,
-    calculate_dvc_interval_record,
+from licitacion_2025_02.application.dvc_fast_path import (
+    aggregate_dvc_hour_rows_fast,
+    build_dvc_interval_rows_fast,
+    compile_modulations,
 )
 from licitacion_2025_02.application.project_configuration import load_project_configuration
 from licitacion_2025_02.application.run_context import utc_now_iso
@@ -365,7 +366,6 @@ def assign_hora_mes_to_rows(rows: List[Dict[str, Any]]) -> Dict[Tuple[str, int],
     for row in rows:
         hm = mapping[(str(row["fecha_operacional"]), int(row["hora_operacional"]))]
         row["hora_mes_operacional"] = hm
-        row["hora"] = hm
 
     return mapping
 
@@ -745,60 +745,27 @@ def build_dvc_15min_rows(
     norm_to_display: Dict[str, str],
     fm_po: float,
     dvc_config: DvcConfig,
+    validate_first_rows: int = 32,
+    validate_every_rows: int = 10_000,
 ) -> List[Dict[str, Any]]:
-    """Valoriza y valida el artefacto DVC intervalar canónico."""
+    """Valoriza DVC intervalar con reglas precompiladas y schema muestreado."""
 
-    rows: List[Dict[str, Any]] = []
-    canonical_operational_fields = (
-        "fecha_operacional",
-        "hora_operacional",
-        "cuarto_hora",
-        "hora_mes_operacional",
-        "intervalo_operacional",
-        "timestamp_referencia",
-        "timestamp_referencia_ambigua",
+    compiled_modulations = compile_modulations(
+        modulation_by_normalized_bar=norm_to_fm,
+        display_by_normalized_bar=norm_to_display,
+        offer_factor=fm_po,
+        dvc_config=dvc_config,
     )
-
-    for energy_row in energy_rows:
-        intervalo_operacional = str(energy_row["intervalo_operacional"])
-        barra_raw = str(energy_row["barra_pto_compra"]).strip()
-        barra_norm = normalize_text(barra_raw)
-
-        if intervalo_operacional not in mai_by_interval:
-            raise ValueError(
-                f"No existe MAi 15min para zona {zona} "
-                f"intervalo_operacional {intervalo_operacional}"
-            )
-
-        if barra_norm not in norm_to_fm:
-            raise ValueError(f"No existe fm de modulación para barra {barra_raw}")
-
-        record = calculate_dvc_interval_record(
-            operational_fields={
-                field: energy_row.get(field, "")
-                for field in canonical_operational_fields
-            },
-            period=period,
-            zone=zona,
-            purchase_point=norm_to_display[barra_norm],
-            purchase_point_energy_kwh=energy_row["energia_pto_compra_kwh"],
-            purchase_point_modulation=norm_to_fm[barra_norm],
-            offer_point_modulation=fm_po,
-            mai_usd_mwh=mai_by_interval[intervalo_operacional],
-            source_rows_count=int(energy_row.get("source_rows_count") or 0),
-            methodology=METHODOLOGY_ID,
-            dvc_config=dvc_config,
-        )
-        rows.append(record.to_csv_row())
-
-    rows.sort(
-        key=lambda row: (
-            interval_sort_key(row),
-            str(row["zona"]),
-            str(row["barra_punto_compra"]),
-        )
+    return build_dvc_interval_rows_fast(
+        period=period,
+        zone=zona,
+        energy_rows=energy_rows,
+        mai_by_interval=mai_by_interval,
+        compiled_modulations=compiled_modulations,
+        methodology=METHODOLOGY_ID,
+        validate_first_rows=validate_first_rows,
+        validate_every_rows=validate_every_rows,
     )
-    return rows
 
 
 def hourly_timestamp_reference(fecha_operacional: str, hora_operacional: int) -> Tuple[str, str]:
@@ -817,77 +784,14 @@ def build_hourly_rows(
     dvc_15min_rows: List[Dict[str, Any]],
     dvc_config: DvcConfig,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Any]]:
-    """Consolida DVC después de valorizar y valida el artefacto horario v2."""
+    """Consolida DVC después de valorizar con acumuladores Decimal livianos."""
 
-    records = tuple(DVCIntervalV2.model_validate(row) for row in dvc_15min_rows)
-    hour_keys = sorted(
-        {(record.fecha_operacional, record.hora_operacional) for record in records},
-        key=lambda key: (key[0], key[1]),
-    )
-    hour_month_by_key = {key: index for index, key in enumerate(hour_keys, start=1)}
-    hourly_records = aggregate_dvc_hour_records(
-        records,
+    return aggregate_dvc_hour_rows_fast(
         period=period,
-        hour_month_by_key=hour_month_by_key,
-        methodology=METHODOLOGY_ID,
+        dvc_rows=dvc_15min_rows,
         dvc_config=dvc_config,
+        methodology=METHODOLOGY_ID,
     )
-
-    hourly_rows = [record.to_csv_row() for record in hourly_records]
-    maeq_rows: List[Dict[str, Any]] = []
-    zero_energy_z2 = 0
-    zero_energy_z3 = 0
-
-    for record in hourly_records:
-        zero_z2 = record.mai_equivalente_z2_usd_mwh is None
-        zero_z3 = record.mai_equivalente_z3_usd_mwh is None
-        zero_energy_z2 += int(zero_z2)
-        zero_energy_z3 += int(zero_z3)
-        maeq_rows.append(
-            {
-                "fecha_hora": record.timestamp_referencia_hora or "",
-                "fecha_operacional": record.fecha_operacional.isoformat(),
-                "hora_operacional": record.hora_operacional,
-                "hora_mes_operacional": record.hora_mes_operacional,
-                "hora": record.hora_mes_operacional,
-                "energia_eq_z2_mwh": f"{record.energia_equivalente_z2_mwh:.12f}",
-                "energia_eq_z3_mwh": f"{record.energia_equivalente_z3_mwh:.12f}",
-                "dvc_z2_usd": f"{record.dvc_z2_usd:.12f}",
-                "dvc_z3_usd": f"{record.dvc_z3_usd:.12f}",
-                "mai_eq_z2_usd_mwh": (
-                    f"{record.mai_equivalente_z2_usd_mwh:.12f}"
-                    if record.mai_equivalente_z2_usd_mwh is not None
-                    else ""
-                ),
-                "mai_eq_z3_usd_mwh": (
-                    f"{record.mai_equivalente_z3_usd_mwh:.12f}"
-                    if record.mai_equivalente_z3_usd_mwh is not None
-                    else ""
-                ),
-                "zero_energy_z2": "SI" if zero_z2 else "NO",
-                "zero_energy_z3": "SI" if zero_z3 else "NO",
-            }
-        )
-
-    metrics = {
-        "zero_energy_hours_z2": zero_energy_z2,
-        "zero_energy_hours_z3": zero_energy_z3,
-        "hours": len(hourly_records),
-        "dvc_z2_usd": float(sum(record.dvc_z2_usd for record in hourly_records)),
-        "dvc_z3_usd": float(sum(record.dvc_z3_usd for record in hourly_records)),
-        "dvc_total_usd": float(sum(record.dvc_total_usd for record in hourly_records)),
-        "energia_eq_z2_mwh": float(
-            sum(record.energia_equivalente_z2_mwh for record in hourly_records)
-        ),
-        "energia_eq_z3_mwh": float(
-            sum(record.energia_equivalente_z3_mwh for record in hourly_records)
-        ),
-        "energia_eq_total_mwh": float(
-            sum(record.energia_equivalente_total_mwh for record in hourly_records)
-        ),
-    }
-
-    return hourly_rows, maeq_rows, metrics
 
 
 def build_validation_rows(
@@ -1066,6 +970,11 @@ def main() -> None:
 
     input_cfg = cfg.get("input") or {}
     output_cfg = cfg.get("output") or {}
+    performance_cfg = cfg.get("performance") or {}
+    validate_first_rows = int(performance_cfg.get("validate_first_rows", 32))
+    validate_every_rows = int(performance_cfg.get("validate_every_rows", 10_000))
+    if validate_first_rows < 0 or validate_every_rows < 0:
+        raise ValueError("Los parámetros de validación DVC no pueden ser negativos.")
 
     delimiter = str(input_cfg.get("delimiter", ";"))
     encoding = str(input_cfg.get("encoding", "utf-8"))
@@ -1249,6 +1158,8 @@ def main() -> None:
         norm_to_display=norm_to_display,
         fm_po=fm_po_z2,
         dvc_config=project_config.contract.dvc,
+        validate_first_rows=validate_first_rows,
+        validate_every_rows=validate_every_rows,
     )
     dvc_15min_z3_rows = build_dvc_15min_rows(
         period=yyyymm,
@@ -1259,6 +1170,8 @@ def main() -> None:
         norm_to_display=norm_to_display,
         fm_po=fm_po_z3,
         dvc_config=project_config.contract.dvc,
+        validate_first_rows=validate_first_rows,
+        validate_every_rows=validate_every_rows,
     )
 
     dvc_15min_all_rows = dvc_15min_z2_rows + dvc_15min_z3_rows
@@ -1356,6 +1269,16 @@ def main() -> None:
                 "timestamp_intervalo": "auxiliary_only",
                 "timestamp_is_primary_key": False,
                 "rule": "No se usa timestamp calendario como clave primaria de cruce o agregación.",
+            },
+            "performance": {
+                "valuation_engine": str(
+                    performance_cfg.get(
+                        "valuation_engine",
+                        "compiled_modulation_decimal_v1",
+                    )
+                ),
+                "validate_first_rows": validate_first_rows,
+                "validate_every_rows": validate_every_rows,
             },
             "sign_convention": {
                 **SIGN_CONVENTION,

@@ -2,7 +2,7 @@
 
 ## Licitación de Suministro 2025/02 — MA y DVC
 
-Esta guía describe la operación vigente durante el desarrollo de `v0.4.0`. La futura Fase 8 reunirá estas etapas bajo un único comando `ma-dvc run`.
+Esta guía describe la operación mensual mediante el orquestador de `v0.4.0`. El operador prepara los insumos, revisa el plan y ejecuta el período con un comando principal.
 
 ## 1. Preparación
 
@@ -65,71 +65,126 @@ inputs/master/dvc/
 
 La modulación se selecciona por vigencia; no se copia mensualmente.
 
-## 4. Verificaciones previas
+## 4. Plan previo y selector contractual
 
-Antes de calcular:
-
-```bat
-ma-dvc config check
-python tools\schemas\generate_artifact_schemas.py --check
-```
-
-Revisar que:
-
-```text
-no existan controles FAIL;
-la ventana CPI del período esté completa;
-el calendario cubra el mes;
-la asignación DX corresponda al período;
-los factores de pérdidas tengan versión vigente;
-los insumos semestrales correspondan al semestre.
-```
-
-## 5. Ejecución MA
+Listar los perfiles instalados:
 
 ```bat
-python src\licitacion_2025_02\pipelines\procesar_cmg_pipeline.py --periodo 2026-06
+ma-dvc contracts list
 ```
 
-El flujo productivo MA ejecuta:
-
-```text
-extraer CMg 15min
-→ calcular PrecioEnergía, PCi y MAi en Python
-→ generar reporte Excel desde resultados Python
-```
-
-Salidas principales:
-
-```text
-data/processed/202606/ma/15min/
-data/processed/202606/ma/mai_15min/
-reports/ma/202606/
-```
-
-El cálculo no requiere Microsoft Excel. La plantilla se utiliza para el reporte.
-
-## 6. Ejecución DVC
-
-Ejecutar en este orden:
+Examinar el perfil productivo:
 
 ```bat
-python src\licitacion_2025_02\steps\extraer_retiros_licitacion_15min.py --periodo 2026-06
-python src\licitacion_2025_02\steps\calcular_factores_asignacion_dx.py --periodo 2026-06
-python src\licitacion_2025_02\steps\construir_retiros_asignados_15min.py --periodo 2026-06
-python src\licitacion_2025_02\steps\normalizar_tablas_fr_semestrales.py --periodo 2026-06
-python src\licitacion_2025_02\steps\extraer_factor_perdidas_mensual.py --periodo 2026-06
-python src\licitacion_2025_02\steps\construir_energia_punto_compra_15min.py --periodo 2026-06
-python src\licitacion_2025_02\steps\generar_reporte_dvc_excel.py --periodo 2026-06
+ma-dvc contracts show licitacion_2025_02
 ```
 
-Las etapas utilizan el perfil contractual por defecto:
+Validar configuración y referencias:
+
+```bat
+ma-dvc config check --contract licitacion_2025_02
+```
+
+Construir el plan sin ejecutar:
+
+```bat
+ma-dvc plan 2026-06 --contract licitacion_2025_02
+```
+
+El plan informa el estado de cada etapa:
 
 ```text
-config/contracts/licitacion_2025_02.toml
+READY    lista para ejecutar
+CACHED   salidas e insumos coinciden con una firma válida
+STALE    existen salidas, pero su firma no es válida
+BLOCKED  faltan insumos o dependencias
 ```
 
-Los pasos que consumen convenciones contractuales admiten `--contract-config` para pruebas o perfiles alternativos compatibles.
+La salida JSON es útil para automatización y auditoría:
+
+```bat
+ma-dvc plan 2026-06 --json > "_runs\plan_202606.json"
+```
+
+## 5. Ejecución mensual
+
+Corrida completa:
+
+```bat
+ma-dvc run 2026-06 --contract licitacion_2025_02
+```
+
+La ejecución recorre:
+
+```text
+preflight
+→ MA
+→ retiros
+→ asignación DX
+→ retiros asignados
+→ FR
+→ pérdidas
+→ energía punto compra
+→ DVC
+→ controles
+→ reportes
+```
+
+El CLI muestra el inicio de cada etapa, transmite los logs de los procesos hijos y presenta al final duración, estado y salidas por etapa.
+
+## 6. Reanudación y ejecución parcial
+
+Validar sin ejecutar comandos:
+
+```bat
+ma-dvc run 2026-06 --dry-run
+```
+
+Reanudar una corrida usando hashes de insumos, comandos y salidas:
+
+```bat
+ma-dvc run 2026-06 --resume
+```
+
+Recalcular aunque existan resultados previos:
+
+```bat
+ma-dvc run 2026-06 --force
+```
+
+Ejecutar un rango inclusivo de etapas:
+
+```bat
+ma-dvc run 2026-06 --from perdidas --to reportes
+```
+
+Las etapas disponibles son:
+
+```text
+ma
+retiros
+asignacion_dx
+retiros_asignados
+fr
+perdidas
+energia_punto_compra
+dvc
+controles
+reportes
+```
+
+`--resume` y `--force` son excluyentes. Sin ninguna de esas opciones, el orquestador rechaza una ejecución que pudiera sobrescribir salidas existentes.
+
+Códigos de salida:
+
+```text
+0    ejecución correcta
+2    preflight no aprobado
+3    error de ejecución
+4    conflicto con salidas existentes
+5    controles mensuales no aprobados
+130  interrupción solicitada por el operador
+```
 
 ## 7. Salidas principales
 

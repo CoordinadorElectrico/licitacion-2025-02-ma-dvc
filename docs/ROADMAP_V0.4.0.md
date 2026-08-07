@@ -2,7 +2,7 @@
 
 ## Licitación 2025/02 — MA y DVC
 
-**Estado:** Fases 0 a 7 completadas
+**Estado:** Fases 0 a 8 completadas
 **Versión base estable:** `v0.3.1`
 **Versión objetivo:** `v0.4.0`
 **Responsable técnico principal:** Álvaro Arteaga
@@ -233,12 +233,20 @@ El baseline no se actualiza para hacer pasar una prueba.
 
 ### Fase 8 — CLI y orquestador mensual
 
-- [ ] Implementar `version`, `doctor`, `plan`, `run`, `validate`, `inspect` y `publish`.
-- [ ] Incorporar selección explícita de perfil contractual.
-- [ ] Separar rutas y resultados por `contract_id`.
-- [ ] Ejecutar un período completo con un comando.
-- [ ] Incorporar `--dry-run`, `--from`, `--to`, `--resume` y `--force`.
-- [ ] Mostrar progreso y errores accionables.
+**Estado:** completada.
+
+- [x] Incorporar catálogo y selector explícito de perfiles contractuales.
+- [x] Implementar `ma-dvc plan` y `ma-dvc run`.
+- [x] Construir el grafo mensual completo con dependencias.
+- [x] Ejecutar un período completo con un comando.
+- [x] Incorporar `--dry-run`, `--from`, `--to`, `--resume` y `--force`.
+- [x] Incorporar salida humana y JSON.
+- [x] Documentar códigos de salida.
+- [x] Mostrar progreso y duración por etapa.
+- [x] Detectar caché mediante hashes de entradas, comandos y salidas.
+- [x] Detener la corrida ante preflight, ejecución o controles fallidos.
+
+`doctor` e `inspect` se integrarán con los controles y corridas inmutables de las Fases 9 y 10. `publish` se habilitará solo después de implementar estados de aprobación y paquetes oficiales en las Fases 9 y 13.
 
 ### Fase 9 — Corridas inmutables y reproducibilidad
 
@@ -357,7 +365,7 @@ Reglas:
 | 5 | Completada | `feat/040-motor-ma-python` | 2026-08-06 | PrecioEnergía, PCi y MAi en Python puro |
 | 6 | Completada | `feat/040-esquemas-datos` | 2026-08-06 | cinco schemas productivos v2 y exportador v0.3 |
 | 7 | Completada | `feat/040-motor-dvc` | 2026-08-06 | dominio DVC modular, paridad y aislamiento histórico |
-| 8 | Pendiente |  |  |  |
+| 8 | Completada | `feat/040-cli-orquestador` | 2026-08-06 | selector contractual, plan, run, caché y grafo mensual |
 | 9 | Pendiente |  |  |  |
 | 10 | Pendiente |  |  |  |
 | 11 | Pendiente |  |  |  |

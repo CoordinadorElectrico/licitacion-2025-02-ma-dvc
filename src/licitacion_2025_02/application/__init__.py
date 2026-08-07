@@ -5,6 +5,7 @@ from .configuration_validation import (
     ConfigurationValidationReport,
     validate_project_configuration,
 )
+from .contract_selection import ContractCatalog, ContractProfile
 from .dvc_engine import (
     PurchasePointDistributionCalculation,
     PurchasePointEnergyCalculation,
@@ -18,6 +19,14 @@ from .excel_ma_validation import (
     validate_excel_ma,
 )
 from .legacy_export import LegacyExportReport, export_v03
+from .monthly_controls import MonthlyControlReport, run_monthly_controls
+from .monthly_orchestrator import (
+    MonthlyOrchestrator,
+    WorkflowPlan,
+    WorkflowRunReport,
+)
+from .monthly_workflow import MonthlyPaths, MonthlyWorkflowBuilder
+from .preflight import PreflightReport, run_preflight
 from .project_configuration import (
     DEFAULT_CONTRACT_PATH,
     ProjectConfiguration,
@@ -29,18 +38,29 @@ __all__ = [
     "DEFAULT_CONTRACT_PATH",
     "ConfigurationCheck",
     "ConfigurationValidationReport",
+    "ContractCatalog",
+    "ContractProfile",
     "ExcelMaValidationReport",
     "ExcelMaZoneValidation",
     "LegacyExportReport",
+    "MonthlyControlReport",
+    "MonthlyOrchestrator",
+    "MonthlyPaths",
+    "MonthlyWorkflowBuilder",
+    "PreflightReport",
     "ProjectConfiguration",
     "PurchasePointDistributionCalculation",
     "PurchasePointEnergyCalculation",
     "RunContext",
+    "WorkflowPlan",
+    "WorkflowRunReport",
     "aggregate_dvc_hour_records",
     "calculate_dvc_interval_record",
     "calculate_purchase_point_distribution",
     "export_v03",
     "load_project_configuration",
+    "run_monthly_controls",
+    "run_preflight",
     "validate_excel_ma",
     "validate_project_configuration",
 ]

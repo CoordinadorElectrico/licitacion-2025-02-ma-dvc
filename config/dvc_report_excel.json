@@ -84,5 +84,11 @@
     "contract_config_path": "config/contracts/licitacion_2025_02.toml",
     "modulation_selection": "validity_registry",
     "modulation_registry_path": "config/references/modulation.toml"
+  },
+  "performance": {
+    "valuation_engine": "compiled_modulation_decimal_v1",
+    "validate_first_rows": 32,
+    "validate_every_rows": 10000,
+    "notes": "Los factores fm/fmPO se compilan una vez. La valorización conserva Decimal y valida una muestra sistemática contra los schemas v2; la consolidación horaria valida todas las horas."
   }
 }

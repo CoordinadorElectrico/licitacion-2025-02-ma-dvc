@@ -22,6 +22,7 @@ from licitacion_2025_02.application.project_configuration import (
     load_project_configuration,
 )
 from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.artifacts import MAIntervalV2
 from licitacion_2025_02.domain.errors import DataContractError
 from licitacion_2025_02.domain.period import Period, parse_period
 from licitacion_2025_02.domain.pricing import calculate_indexed_energy_price
@@ -538,6 +539,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--contract-config",
+        default=None,
+        help=(
+            "Perfil contractual TOML. Por defecto utiliza el contrato "
+            "productivo configurado en el repositorio."
+        ),
+    )
+    parser.add_argument(
         "--template",
         default=None,
         help="Override de la plantilla MA.",
@@ -584,7 +593,15 @@ def main() -> None:
 
     period = parse_period(args.yymm or args.periodo)
     repo_root = find_project_root(Path(__file__).resolve().parent)
-    project = load_project_configuration(repo_root)
+    contract_path = (
+        resolve_path(repo_root, args.contract_config)
+        if args.contract_config
+        else None
+    )
+    project = load_project_configuration(
+        repo_root,
+        contract_path=contract_path,
+    )
     config_path = (
         Path(args.config).resolve()
         if args.config

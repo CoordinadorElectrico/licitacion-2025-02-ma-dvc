@@ -177,6 +177,29 @@ class ReferencePaths(StrictModel):
     modulation_registry: str = Field(min_length=1)
 
 
+class WorkflowConfig(StrictModel):
+    """Rutas de configuración que componen el flujo mensual del contrato."""
+
+    calculation_methodology: str = Field(min_length=1)
+    cmg_extract: str = Field(min_length=1)
+    dvc_extract_withdrawals: str = Field(min_length=1)
+    dvc_transform_withdrawals: str = Field(min_length=1)
+    dvc_purchase_point: str = Field(min_length=1)
+    dvc_report: str = Field(min_length=1)
+
+    def as_mapping(self) -> dict[str, str]:
+        """Entrega las rutas con identificadores estables para el orquestador."""
+
+        return {
+            "calculation_methodology": self.calculation_methodology,
+            "cmg_extract": self.cmg_extract,
+            "dvc_extract_withdrawals": self.dvc_extract_withdrawals,
+            "dvc_transform_withdrawals": self.dvc_transform_withdrawals,
+            "dvc_purchase_point": self.dvc_purchase_point,
+            "dvc_report": self.dvc_report,
+        }
+
+
 class ContractConfig(StrictModel):
     """Configuración contractual canónica de la Licitación 2025/02."""
 
@@ -196,6 +219,7 @@ class ContractConfig(StrictModel):
     dvc: DvcConfig
     offer_points: tuple[OfferPointConfig, ...]
     references: ReferencePaths
+    workflow: WorkflowConfig
     normative_sources: tuple[NormativeSource, ...] = ()
 
     @model_validator(mode="after")
@@ -260,5 +284,6 @@ __all__ = [
     "NormativeSource",
     "OfferPointConfig",
     "ReferencePaths",
+    "WorkflowConfig",
     "ZoneId",
 ]

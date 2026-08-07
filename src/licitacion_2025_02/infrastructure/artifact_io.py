@@ -2,14 +2,30 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+import csv
+import os
+import tempfile
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from time import perf_counter
+from typing import Any
 
 from pydantic import ValidationError
 
 from ..domain.artifacts import ArtifactModel
 from ..domain.errors import DataContractError
 from .csv_io import open_csv_reader, write_csv
+
+
+@dataclass(frozen=True, slots=True)
+class ArtifactWriteMetrics:
+    """Métricas de una escritura canónica de alto rendimiento."""
+
+    rows: int
+    validated_rows: int
+    elapsed_seconds: float
+    rows_per_second: float
 
 
 def validate_artifact_header[ArtifactT: ArtifactModel](
@@ -61,6 +77,98 @@ def write_artifact_csv[ArtifactT: ArtifactModel](
     )
 
 
+def write_artifact_rows_atomic[ArtifactT: ArtifactModel](
+    path: Path,
+    model_type: type[ArtifactT],
+    rows: Iterable[Sequence[Any]],
+    *,
+    delimiter: str = ";",
+    encoding: str = "utf-8",
+    io_buffer_bytes: int = 8 * 1024 * 1024,
+    batch_rows: int = 8_192,
+    validate_first_rows: int = 32,
+    validate_every_rows: int = 10_000,
+) -> ArtifactWriteMetrics:
+    """Escribe filas posicionales con validación sistemática y reemplazo atómico.
+
+    La función está destinada a fronteras voluminosas cuyos valores ya fueron
+    validados por las reglas determinísticas del dominio. Verifica el ancho de
+    todas las filas y ejecuta el contrato Pydantic sobre una muestra inicial y
+    periódica, evitando recrear modelos para cada registro.
+    """
+
+    if io_buffer_bytes < 64 * 1024:
+        raise ValueError("io_buffer_bytes debe ser al menos 65536.")
+    if batch_rows <= 0:
+        raise ValueError("batch_rows debe ser mayor que cero.")
+    if validate_first_rows < 0 or validate_every_rows < 0:
+        raise ValueError("Los parámetros de validación no pueden ser negativos.")
+
+    destination = path.resolve()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    fields = tuple(model_type.csv_fields())
+    fd, temporary_name = tempfile.mkstemp(
+        prefix=f".{destination.name}.",
+        suffix=".tmp",
+        dir=destination.parent,
+        text=True,
+    )
+    temporary = Path(temporary_name)
+    started = perf_counter()
+    row_count = 0
+    validated_count = 0
+    batch: list[tuple[Any, ...]] = []
+
+    try:
+        with os.fdopen(
+            fd,
+            "w",
+            encoding=encoding,
+            newline="",
+            buffering=io_buffer_bytes,
+        ) as file:
+            writer = csv.writer(file, delimiter=delimiter, lineterminator="\n")
+            writer.writerow(fields)
+            for row_count, source_row in enumerate(rows, start=1):
+                values = tuple(source_row)
+                if len(values) != len(fields):
+                    raise DataContractError(
+                        f"Fila {row_count} de {model_type.schema_id} tiene "
+                        f"{len(values)} columnas; se esperaban {len(fields)}."
+                    )
+                should_validate = row_count <= validate_first_rows or (
+                    validate_every_rows > 0 and row_count % validate_every_rows == 0
+                )
+                if should_validate:
+                    try:
+                        model_type.model_validate(dict(zip(fields, values, strict=True)))
+                    except ValidationError as exc:
+                        raise DataContractError(
+                            f"Fila {row_count} inválida para {model_type.schema_id}: {exc}"
+                        ) from exc
+                    validated_count += 1
+                batch.append(values)
+                if len(batch) >= batch_rows:
+                    writer.writerows(batch)
+                    batch.clear()
+            if batch:
+                writer.writerows(batch)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, destination)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+
+    elapsed = max(perf_counter() - started, 1e-9)
+    return ArtifactWriteMetrics(
+        rows=row_count,
+        validated_rows=validated_count,
+        elapsed_seconds=elapsed,
+        rows_per_second=row_count / elapsed,
+    )
+
+
 def iter_artifact_csv[ArtifactT: ArtifactModel](
     path: Path,
     model_type: type[ArtifactT],
@@ -104,8 +212,10 @@ def read_artifact_csv[ArtifactT: ArtifactModel](
 
 
 __all__ = [
+    "ArtifactWriteMetrics",
     "iter_artifact_csv",
     "read_artifact_csv",
     "validate_artifact_header",
     "write_artifact_csv",
+    "write_artifact_rows_atomic",
 ]

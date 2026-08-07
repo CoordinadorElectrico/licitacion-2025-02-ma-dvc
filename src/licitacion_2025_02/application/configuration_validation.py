@@ -241,6 +241,28 @@ def validate_project_configuration(
         )
     )
 
+    workflow_paths = {
+        key: (project.repo_root / value).resolve()
+        for key, value in contract.workflow.as_mapping().items()
+    }
+    missing_workflow_paths = [
+        path.relative_to(project.repo_root).as_posix()
+        for path in workflow_paths.values()
+        if not path.is_file()
+    ]
+    checks.append(
+        ConfigurationCheck(
+            check_id="workflow.configuration_files",
+            status="FAIL" if missing_workflow_paths else "PASS",
+            message=(
+                "Las configuraciones del flujo mensual están disponibles."
+                if not missing_workflow_paths
+                else "Faltan configuraciones declaradas por el flujo mensual."
+            ),
+            details={"missing": missing_workflow_paths},
+        )
+    )
+
     source_hashes = {
         "contract": sha256_file(project.contract_path),
         "calendar": sha256_file(project.calendar_path),
@@ -248,6 +270,11 @@ def validate_project_configuration(
         "modulation_registry": sha256_file(project.modulation_registry_path),
         "cpi_dataset": project.cpi_dataset.sha256,
         **{f"modulation_dataset:{key}": value for key, value in modulation_hashes.items()},
+        **{
+            f"workflow:{key}": sha256_file(path)
+            for key, path in workflow_paths.items()
+            if path.is_file()
+        },
     }
     checks.append(
         ConfigurationCheck(

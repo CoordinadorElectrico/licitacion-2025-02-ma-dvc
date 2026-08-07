@@ -403,6 +403,52 @@
       "title": "ReferencePaths",
       "type": "object"
     },
+    "WorkflowConfig": {
+      "additionalProperties": false,
+      "description": "Rutas de configuración que componen el flujo mensual del contrato.",
+      "properties": {
+        "calculation_methodology": {
+          "minLength": 1,
+          "title": "Calculation Methodology",
+          "type": "string"
+        },
+        "cmg_extract": {
+          "minLength": 1,
+          "title": "Cmg Extract",
+          "type": "string"
+        },
+        "dvc_extract_withdrawals": {
+          "minLength": 1,
+          "title": "Dvc Extract Withdrawals",
+          "type": "string"
+        },
+        "dvc_purchase_point": {
+          "minLength": 1,
+          "title": "Dvc Purchase Point",
+          "type": "string"
+        },
+        "dvc_report": {
+          "minLength": 1,
+          "title": "Dvc Report",
+          "type": "string"
+        },
+        "dvc_transform_withdrawals": {
+          "minLength": 1,
+          "title": "Dvc Transform Withdrawals",
+          "type": "string"
+        }
+      },
+      "required": [
+        "calculation_methodology",
+        "cmg_extract",
+        "dvc_extract_withdrawals",
+        "dvc_transform_withdrawals",
+        "dvc_purchase_point",
+        "dvc_report"
+      ],
+      "title": "WorkflowConfig",
+      "type": "object"
+    },
     "ZoneId": {
       "description": "Zonas contractuales implementadas por la Licitación 2025/02.",
       "enum": [
@@ -503,6 +549,9 @@
       "format": "date",
       "title": "Supply Start",
       "type": "string"
+    },
+    "workflow": {
+      "$ref": "#/$defs/WorkflowConfig"
     }
   },
   "required": [
@@ -521,7 +570,8 @@
     "ma",
     "dvc",
     "offer_points",
-    "references"
+    "references",
+    "workflow"
   ],
   "title": "ContractConfig",
   "type": "object"

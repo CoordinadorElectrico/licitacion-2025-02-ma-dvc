@@ -98,3 +98,6 @@ _entrega_cne/
 # Se regeneran desde artefactos canónicos; no se versionan.
 # ============================================================
 exports/
+
+# Estado local del orquestador, caché de hashes y reportes de ejecución.
+.ma-dvc/

@@ -398,6 +398,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Target 'BARRA:TENSION' o 'BARRA:TENSION:ZONA'. Repetible. Si se usa, sobreescribe targets del config.",
     )
 
+    parser.add_argument(
+        "--contract-config",
+        type=str,
+        default=None,
+        help=(
+            "Perfil contractual TOML. Por defecto utiliza el contrato "
+            "productivo configurado en el repositorio."
+        ),
+    )
     parser.add_argument("--raw-dir", type=str, default=None, help="Override del directorio raw.")
     parser.add_argument("--processed-dir", type=str, default=None, help="Override del directorio processed.")
     parser.add_argument("--log-level", type=str, default="INFO", help="DEBUG, INFO, WARNING, ERROR")
@@ -451,7 +460,15 @@ def main() -> None:
 
     output_dir = (processed_dir / yyyymm / domain_subdir / stage_15min).resolve()
 
-    project_config = load_project_configuration(repo_root)
+    contract_path = (
+        resolve_path(repo_root, args.contract_config)
+        if args.contract_config
+        else None
+    )
+    project_config = load_project_configuration(
+        repo_root,
+        contract_path=contract_path,
+    )
     targets_cli = parse_targets_from_cli(args.target)
     if targets_cli:
         targets = targets_cli

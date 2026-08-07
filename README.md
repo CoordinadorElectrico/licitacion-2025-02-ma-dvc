@@ -147,27 +147,31 @@ Los parámetros críticos se derivan desde el perfil contractual; no deben dupli
 
 ## Operación mensual
 
-Ejemplo para junio de 2026.
-
-### MA
+La operación productiva se ejecuta mediante el CLI. Antes de calcular, revise el perfil contractual y el plan del período:
 
 ```bat
-python src\licitacion_2025_02\pipelines\procesar_cmg_pipeline.py --periodo 2026-06
+ma-dvc contracts list
+ma-dvc plan 2026-06
 ```
 
-### DVC
+Ejecución completa:
 
 ```bat
-python src\licitacion_2025_02\steps\extraer_retiros_licitacion_15min.py --periodo 2026-06
-python src\licitacion_2025_02\steps\calcular_factores_asignacion_dx.py --periodo 2026-06
-python src\licitacion_2025_02\steps\construir_retiros_asignados_15min.py --periodo 2026-06
-python src\licitacion_2025_02\steps\normalizar_tablas_fr_semestrales.py --periodo 2026-06
-python src\licitacion_2025_02\steps\extraer_factor_perdidas_mensual.py --periodo 2026-06
-python src\licitacion_2025_02\steps\construir_energia_punto_compra_15min.py --periodo 2026-06
-python src\licitacion_2025_02\steps\generar_reporte_dvc_excel.py --periodo 2026-06
+ma-dvc run 2026-06
 ```
 
-La Fase 8 reemplazará esta secuencia por un orquestador mensual único.
+Opciones operativas principales:
+
+```bat
+ma-dvc run 2026-06 --dry-run
+ma-dvc run 2026-06 --resume
+ma-dvc run 2026-06 --force
+ma-dvc run 2026-06 --from perdidas --to reportes
+ma-dvc run 2026-06 --contract licitacion_2025_02
+ma-dvc run 2026-06 --json
+```
+
+El grafo mensual comprende preflight, MA, retiros, asignación DX, retiros asignados, FR, pérdidas, energía en punto de compra, DVC, controles y reportes. Si faltan insumos, existen salidas incompatibles o falla un control crítico, la corrida se detiene con un código de salida distinto de cero.
 
 Guía operativa:
 
@@ -213,7 +217,7 @@ La plantilla MA continúa siendo útil para:
 
 ```text
 formato institucional;
-gréticos y presentación;
+gráficos y presentación;
 control independiente Python/Excel.
 ```
 
@@ -223,7 +227,7 @@ Ya no es necesaria para calcular PrecioEnergía, PCi, MAi o DVC. La fuente de ve
 
 El núcleo económico está separado del perfil de la Licitación 2025/02. Para una licitación futura con la misma estructura metodológica se deberá crear un nuevo perfil contractual y sus referencias, sin copiar fórmulas dentro de los scripts.
 
-La selección de perfiles desde el CLI y la separación de corridas por contrato se completarán en las fases de orquestación y reproducibilidad. Los schemas horarios actuales reflejan la estructura Z2/Z3; una topología zonal distinta requerirá una evolución explícita del schema, no un cambio oculto.
+El selector contractual ya está disponible mediante `ma-dvc contracts`, `--contract` y los comandos `plan`/`run`. Cada perfil declara sus parámetros, referencias y archivos de configuración del workflow. La separación física e inmutable de cada corrida por `contract_id` y `run_id` se completa en la Fase 9. Los schemas horarios actuales reflejan la estructura Z2/Z3; una topología zonal distinta requerirá una evolución explícita del schema, no un cambio oculto.
 
 ## Estructura principal
 
