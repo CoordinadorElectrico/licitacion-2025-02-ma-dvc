@@ -1,0 +1,361 @@
+{
+  "$defs": {
+    "ValidationCategory": {
+      "description": "Categorías institucionales del framework de controles.",
+      "enum": [
+        "inputs",
+        "contract",
+        "price_ma",
+        "energy",
+        "calendar",
+        "dvc",
+        "performance",
+        "run_integrity",
+        "compatibility"
+      ],
+      "title": "ValidationCategory",
+      "type": "string"
+    },
+    "ValidationCheck": {
+      "additionalProperties": false,
+      "description": "Resultado auditable de un control individual.",
+      "properties": {
+        "check_id": {
+          "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+          "title": "Check Id",
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/ValidationCategory"
+        },
+        "status": {
+          "$ref": "#/$defs/ValidationStatus"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "observed": {
+          "additionalProperties": true,
+          "title": "Observed",
+          "type": "object"
+        },
+        "expected": {
+          "additionalProperties": true,
+          "title": "Expected",
+          "type": "object"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tolerance"
+        },
+        "source_files": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Files",
+          "type": "array"
+        },
+        "duration_seconds": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Duration Seconds",
+          "type": "number"
+        }
+      },
+      "required": [
+        "check_id",
+        "category",
+        "status",
+        "title",
+        "message"
+      ],
+      "title": "ValidationCheck",
+      "type": "object"
+    },
+    "ValidationDecision": {
+      "additionalProperties": false,
+      "description": "Decisión operacional separada de los resultados de controles.",
+      "properties": {
+        "preseal_eligible": {
+          "title": "Preseal Eligible",
+          "type": "boolean"
+        },
+        "formal_status_accepted": {
+          "title": "Formal Status Accepted",
+          "type": "boolean"
+        },
+        "performance_gate_passed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Performance Gate Passed"
+        },
+        "clean_run": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Clean Run"
+        },
+        "postseal_verification_status": {
+          "default": "PENDING",
+          "enum": [
+            "PASS",
+            "FAIL",
+            "PENDING"
+          ],
+          "title": "Postseal Verification Status",
+          "type": "string"
+        },
+        "publishable": {
+          "title": "Publishable",
+          "type": "boolean"
+        },
+        "reasons": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "preseal_eligible",
+        "formal_status_accepted",
+        "performance_gate_passed",
+        "clean_run",
+        "publishable"
+      ],
+      "title": "ValidationDecision",
+      "type": "object"
+    },
+    "ValidationStatus": {
+      "description": "Estados normalizados de cada control y del informe consolidado.",
+      "enum": [
+        "PASS",
+        "WARNING",
+        "FAIL"
+      ],
+      "title": "ValidationStatus",
+      "type": "string"
+    },
+    "ValidationSummary": {
+      "additionalProperties": false,
+      "description": "Conteos consolidados por estado y categoría.",
+      "properties": {
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "passed": {
+          "minimum": 0,
+          "title": "Passed",
+          "type": "integer"
+        },
+        "warnings": {
+          "minimum": 0,
+          "title": "Warnings",
+          "type": "integer"
+        },
+        "failed": {
+          "minimum": 0,
+          "title": "Failed",
+          "type": "integer"
+        },
+        "by_category": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "title": "By Category",
+          "type": "object"
+        }
+      },
+      "required": [
+        "total",
+        "passed",
+        "warnings",
+        "failed",
+        "by_category"
+      ],
+      "title": "ValidationSummary",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Informe formal de integridad y conciliación de una corrida.",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "report_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Report Id",
+      "type": "string"
+    },
+    "contract_id": {
+      "minLength": 1,
+      "title": "Contract Id",
+      "type": "string"
+    },
+    "tender_id": {
+      "minLength": 1,
+      "title": "Tender Id",
+      "type": "string"
+    },
+    "period": {
+      "pattern": "^\\d{6}$",
+      "title": "Period",
+      "type": "string"
+    },
+    "run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Run Id"
+    },
+    "generated_at_utc": {
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/ValidationStatus"
+    },
+    "policy_id": {
+      "minLength": 1,
+      "title": "Policy Id",
+      "type": "string"
+    },
+    "policy_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Policy Sha256",
+      "type": "string"
+    },
+    "engine_version": {
+      "default": "formal_validation_v2",
+      "minLength": 1,
+      "title": "Engine Version",
+      "type": "string"
+    },
+    "artifact_set_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Artifact Set Sha256",
+      "type": "string"
+    },
+    "duration_seconds": {
+      "minimum": 0.0,
+      "title": "Duration Seconds",
+      "type": "number"
+    },
+    "rows_scanned": {
+      "minimum": 0,
+      "title": "Rows Scanned",
+      "type": "integer"
+    },
+    "rows_per_second": {
+      "anyOf": [
+        {
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rows Per Second"
+    },
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/ValidationCheck"
+      },
+      "title": "Checks",
+      "type": "array"
+    },
+    "summary": {
+      "$ref": "#/$defs/ValidationSummary"
+    },
+    "decision": {
+      "$ref": "#/$defs/ValidationDecision"
+    },
+    "performance_gate": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Performance Gate"
+    },
+    "output_files": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Output Files",
+      "type": "object"
+    }
+  },
+  "required": [
+    "report_id",
+    "contract_id",
+    "tender_id",
+    "period",
+    "generated_at_utc",
+    "status",
+    "policy_id",
+    "policy_sha256",
+    "artifact_set_sha256",
+    "duration_seconds",
+    "rows_scanned",
+    "checks",
+    "summary",
+    "decision"
+  ],
+  "title": "validation_report@1.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:validation_report@1.0.0",
+  "x-schema-version": "1.0.0"
+}

@@ -11,6 +11,7 @@ from ..domain.contract import ContractConfig
 from ..domain.errors import ConfigurationFormatError
 from ..domain.reference_data import CpiDatasetConfig, ModulationRegistry
 from ..domain.tender import TenderSpecification
+from ..domain.validation import ValidationPolicy
 from .config import load_toml_object
 
 
@@ -48,6 +49,12 @@ def load_modulation_registry(path: Path) -> ModulationRegistry:
     return _load_model(path, ModulationRegistry)
 
 
+def load_validation_policy(path: Path) -> ValidationPolicy:
+    """Carga y valida la política formal de controles."""
+
+    return _load_model(path, ValidationPolicy)
+
+
 def load_tender_specification(path: Path) -> TenderSpecification:
     """Carga y valida la especificación parametrizable de la licitación."""
 
@@ -60,4 +67,5 @@ __all__ = [
     "load_modulation_registry",
     "load_operational_calendar_config",
     "load_tender_specification",
+    "load_validation_policy",
 ]

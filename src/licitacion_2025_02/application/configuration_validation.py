@@ -11,6 +11,7 @@ from ..domain.contract import ZoneId
 from ..domain.period import Period
 from ..domain.reference_data import CpiObservation
 from ..infrastructure.hashing import sha256_file
+from .configuration_consistency import runtime_compatibility_check, tender_contract_checks
 from .project_configuration import load_project_configuration
 
 CheckStatus = Literal["PASS", "WARNING", "FAIL"]
@@ -241,6 +242,22 @@ def validate_project_configuration(
         )
     )
 
+    for formal_check in (
+        *tender_contract_checks(project.tender, contract),
+        runtime_compatibility_check(project.tender, project.validation.runtime),
+    ):
+        checks.append(
+            ConfigurationCheck(
+                check_id=formal_check.check_id,
+                status=formal_check.status.value,
+                message=formal_check.message,
+                details={
+                    "observed": formal_check.observed,
+                    "expected": formal_check.expected,
+                },
+            )
+        )
+
     workflow_paths = {
         key: (project.repo_root / value).resolve()
         for key, value in contract.workflow.as_mapping().items()
@@ -269,6 +286,7 @@ def validate_project_configuration(
         "cpi_registry": sha256_file(project.cpi_registry_path),
         "modulation_registry": sha256_file(project.modulation_registry_path),
         "tender_specification": sha256_file(project.tender_path),
+        "validation_policy": sha256_file(project.validation_path),
         "cpi_dataset": project.cpi_dataset.sha256,
         **{f"modulation_dataset:{key}": value for key, value in modulation_hashes.items()},
         **{

@@ -1,0 +1,33 @@
+schema_version = "1.0.0"
+policy_id = "licitacion_2025_02_formal_v1"
+warning_policy = "allow"
+official_acceptance_requires_pass = true
+require_clean_run = true
+require_performance_gate = true
+require_postseal_verification = true
+
+[tolerances]
+decimal_abs = "0.000000001"
+price_usd_mwh_abs = "0.000000001"
+factor_sum_abs = "0.000001"
+energy_kwh_abs = "0.001"
+energy_mwh_abs = "0.000001"
+dvc_usd_abs = "0.01"
+
+[scan]
+sample_first_rows = 32
+sample_every_rows = 250000
+max_examples = 20
+encoding = "utf-8-sig"
+delimiter = ";"
+batch_rows = 8192
+io_buffer_bytes = 8388608
+min_rows_per_second = 10000.0
+
+[runtime]
+supported_zone_ids = ["Z2", "Z3"]
+require_exact_zone_set = true
+supports_ma = true
+supports_dvc = true
+supports_power = false
+zone_aggregation_model = "fixed_z2_z3"

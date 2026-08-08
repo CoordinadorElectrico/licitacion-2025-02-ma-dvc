@@ -16,6 +16,7 @@ from ..domain.reference_data import (
     ModulationRegistry,
 )
 from ..domain.tender import TenderSpecification
+from ..domain.validation import ValidationPolicy
 from ..infrastructure.paths import find_project_root
 from ..infrastructure.project_config import (
     load_contract_config,
@@ -23,6 +24,7 @@ from ..infrastructure.project_config import (
     load_modulation_registry,
     load_operational_calendar_config,
     load_tender_specification,
+    load_validation_policy,
 )
 from ..infrastructure.reference_repository import (
     load_cpi_observations,
@@ -42,11 +44,13 @@ class ProjectConfiguration:
     cpi_registry_path: Path
     modulation_registry_path: Path
     tender_path: Path
+    validation_path: Path
     contract: ContractConfig
     calendar: OperationalCalendarConfig
     cpi_dataset: CpiDatasetConfig
     modulation_registry: ModulationRegistry
     tender: TenderSpecification
+    validation: ValidationPolicy
 
     def offer_point(self, zone: ZoneId | str) -> OfferPointConfig:
         return self.contract.offer_point(zone)
@@ -84,6 +88,7 @@ def load_project_configuration(
     cpi_registry_path = (repo_root / contract.references.cpi_registry).resolve()
     modulation_registry_path = (repo_root / contract.references.modulation_registry).resolve()
     tender_path = (repo_root / contract.references.tender_specification).resolve()
+    validation_path = (repo_root / contract.references.validation_policy).resolve()
 
     return ProjectConfiguration(
         repo_root=repo_root,
@@ -92,11 +97,13 @@ def load_project_configuration(
         cpi_registry_path=cpi_registry_path,
         modulation_registry_path=modulation_registry_path,
         tender_path=tender_path,
+        validation_path=validation_path,
         contract=contract,
         calendar=load_operational_calendar_config(calendar_path),
         cpi_dataset=load_cpi_dataset_config(cpi_registry_path),
         modulation_registry=load_modulation_registry(modulation_registry_path),
         tender=load_tender_specification(tender_path),
+        validation=load_validation_policy(validation_path),
     )
 
 
