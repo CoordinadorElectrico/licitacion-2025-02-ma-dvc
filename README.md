@@ -38,6 +38,8 @@ La versión en desarrollo incorpora:
 - motor de PrecioEnergía, PCi y MAi en Python puro;
 - artefactos productivos con schema versionado;
 - motor DVC modular y testeable;
+- fronteras voluminosas optimizadas con presupuestos de rendimiento;
+- corridas inmutables con `run_id`, snapshots, manifests, verificación y publicación;
 - controles de paridad contra el baseline de enero–junio de 2026.
 
 La versión estable publicada continúa siendo `v0.3.1` hasta completar el proceso de release.
@@ -147,37 +149,53 @@ Los parámetros críticos se derivan desde el perfil contractual; no deben dupli
 
 ## Operación mensual
 
-La operación productiva se ejecuta mediante el CLI. Antes de calcular, revise el perfil contractual y el plan del período:
+La ejecución productiva crea una carpeta nueva e inmutable por intento. Antes de calcular:
 
 ```bat
-ma-dvc contracts list
-ma-dvc plan 2026-06
+ma-dvc doctor 2026-06 --contract licitacion_2025_02
+ma-dvc plan 2026-06 --contract licitacion_2025_02
 ```
 
-Ejecución completa:
+Corrida completa:
 
 ```bat
-ma-dvc run 2026-06
-```
-
-Opciones operativas principales:
-
-```bat
-ma-dvc run 2026-06 --dry-run
-ma-dvc run 2026-06 --resume
-ma-dvc run 2026-06 --force
-ma-dvc run 2026-06 --from perdidas --to reportes
 ma-dvc run 2026-06 --contract licitacion_2025_02
-ma-dvc run 2026-06 --json
 ```
 
-El grafo mensual comprende preflight, MA, retiros, asignación DX, retiros asignados, FR, pérdidas, energía en punto de compra, DVC, controles y reportes. Si faltan insumos, existen salidas incompatibles o falla un control crítico, la corrida se detiene con un código de salida distinto de cero.
-
-Guía operativa:
+La salida queda segregada por contrato, período y `run_id`:
 
 ```text
-docs/OPERACION_MENSUAL.md
+runs/licitacion_2025_02/202606/<run_id>/
 ```
+
+Cada corrida registra snapshots o referencias de insumos, configuración efectiva, código,
+intermedios, outputs, logs, validaciones, entorno y un `run_manifest.json` sellado con SHA-256.
+Una corrida anterior nunca se reabre ni se sobrescribe.
+
+Inspección, verificación y publicación explícita:
+
+```bat
+ma-dvc runs list 2026-06
+ma-dvc runs show 2026-06 --run <run_id>
+ma-dvc verify "runs\licitacion_2025_02\202606\<run_id>"
+ma-dvc publish 2026-06 --run <run_id>
+```
+
+`publish` solo acepta una corrida completa, `VALIDATED`, verificada, producida desde Git limpio,
+con insumos inmovilizados y presupuestos mínimos de rendimiento aprobados. La corrida sellada no
+se modifica: la publicación crea un registro inmutable separado y actualiza únicamente un puntero
+`current.json`.
+
+El modo anterior que escribe directamente en `data/` y `reports/` queda disponible solo para
+diagnóstico transitorio:
+
+```bat
+ma-dvc run 2026-06 --in-place
+```
+
+No es publicable.
+
+Guía operativa: `docs/OPERACION_MENSUAL.md`.
 
 ## Artefactos productivos
 
@@ -227,7 +245,7 @@ Ya no es necesaria para calcular PrecioEnergía, PCi, MAi o DVC. La fuente de ve
 
 El núcleo económico está separado del perfil de la Licitación 2025/02. Para una licitación futura con la misma estructura metodológica se deberá crear un nuevo perfil contractual y sus referencias, sin copiar fórmulas dentro de los scripts.
 
-El selector contractual ya está disponible mediante `ma-dvc contracts`, `--contract` y los comandos `plan`/`run`. Cada perfil declara sus parámetros, referencias y archivos de configuración del workflow. La separación física e inmutable de cada corrida por `contract_id` y `run_id` se completa en la Fase 9. Los schemas horarios actuales reflejan la estructura Z2/Z3; una topología zonal distinta requerirá una evolución explícita del schema, no un cambio oculto.
+El selector contractual ya está disponible mediante `ma-dvc contracts`, `--contract` y los comandos `plan`/`run`. Cada perfil declara sus parámetros, referencias y archivos de configuración del workflow. Las corridas quedan separadas físicamente por `contract_id`, período y `run_id`. Los schemas horarios actuales reflejan la estructura Z2/Z3; una topología zonal distinta requerirá una evolución explícita del schema, no un cambio oculto.
 
 ## Estructura principal
 
@@ -244,6 +262,7 @@ src/licitacion_2025_02/
 tests/                     pruebas unitarias, integración y regresión
 tools/                     validadores y generadores controlados
 templates/                 plantillas de presentación
+runs/                      corridas inmutables, content store y publicaciones locales
 ```
 
 ## Calidad
