@@ -913,9 +913,6 @@ class MonthlyWorkflowBuilder:
                     self.paths.dvc_hour,
                 ),
                 outputs=(
-                    self.paths.controls_report,
-                    self.paths.controls_report_csv,
-                    self.paths.controls_report_xlsx,
                 ),
                 signature_inputs=(
                     *common_signature,
@@ -951,9 +948,6 @@ class MonthlyWorkflowBuilder:
                     self.paths.ma_template,
                     self.paths.dvc_workbook,
                     self.paths.dvc_manifest,
-                    self.paths.controls_report,
-                    self.paths.controls_report_csv,
-                    self.paths.controls_report_xlsx,
                 ),
                 outputs=(self.paths.ma_workbook, self.paths.ma_workbook_manifest),
                 signature_inputs=(

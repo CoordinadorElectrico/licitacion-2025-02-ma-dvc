@@ -8,6 +8,7 @@ from typing import cast
 
 import pytest
 
+from licitacion_2025_02.application import publication as publication_module
 from licitacion_2025_02.application.project_configuration import ProjectConfiguration
 from licitacion_2025_02.application.publication import publish_run, verify_target
 from licitacion_2025_02.application.run_workspace import combined_file_set_hash
@@ -110,8 +111,15 @@ def _create_run(root: Path, *, publishable: bool) -> tuple[RunRepository, str, P
     return repository, run_id, paths.run_dir
 
 
-def test_publish_run_creates_immutable_publication_and_current_pointer(tmp_path: Path) -> None:
+def test_publish_run_creates_immutable_publication_and_current_pointer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     repository, run_id, run_dir = _create_run(tmp_path, publishable=True)
+    monkeypatch.setattr(
+        publication_module,
+        "validate_sealed_run",
+        lambda *args, **kwargs: SimpleNamespace(passed=True),
+    )
 
     record, destination = publish_run(
         _project(tmp_path),

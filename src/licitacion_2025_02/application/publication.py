@@ -12,6 +12,7 @@ from ..infrastructure.hashing import sha256_file
 from ..infrastructure.run_repository import RunRepository
 from .project_configuration import ProjectConfiguration
 from .run_context import utc_now_iso
+from .run_validation import validate_sealed_run
 
 
 def verify_target(
@@ -46,17 +47,22 @@ def publish_run(
         parsed.yyyymm,
         run_id,
     )
-    verification = repository.verify_run(run_dir)
-    if not verification.passed:
-        raise DataContractError(
-            "La corrida no supera verificación y no puede publicarse: "
-            f"{verification.model_dump(mode='json')}."
-        )
     manifest = repository.load_manifest(run_dir)
     if not manifest.publishable:
         raise DataContractError(
             "La corrida no está marcada como publicable. Debe ser completa, "
             "VALIDATED, limpia y con snapshot content_store."
+        )
+    validation = validate_sealed_run(
+        project,
+        parsed,
+        run_id,
+        runs_root=runs_root,
+    )
+    if not validation.passed:
+        raise DataContractError(
+            "La corrida no supera la validación sellada y no puede publicarse: "
+            f"{validation.to_dict()}."
         )
 
     current_path = (

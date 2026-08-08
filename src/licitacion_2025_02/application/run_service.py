@@ -35,6 +35,7 @@ from ..infrastructure.config import write_json_atomic
 from ..infrastructure.hashing import sha256_file
 from ..infrastructure.run_repository import RunPaths, RunRepository
 from ..infrastructure.system_info import collect_git_metadata, collect_runtime_metadata
+from .formal_validation import ValidationRuntimeContext, run_formal_validation
 from .monthly_orchestrator import (
     MonthlyOrchestrator,
     StageProgressCallback,
@@ -218,11 +219,10 @@ class ImmutableRunService:
             from_stage=start_stage,
             to_stage=end_stage,
             force=force,
+            defer_controls=True,
             progress_callback=progress_callback,
         )
         workflow_seconds = perf_counter() - workflow_clock
-        self._copy_validation(workspace, orchestrator)
-
         success = report.succeeded
         complete = full_run and success
         stage_durations = {stage.stage.value: stage.duration_seconds for stage in report.stages}
@@ -237,12 +237,33 @@ class ImmutableRunService:
             base_metrics,
             load_performance_budget(budget_path),
         )
+        formal_report = None
+        if success and full_run:
+            formal_report = run_formal_validation(
+                workspace.effective_project,
+                self.period,
+                orchestrator.builder.paths,
+                run_id=context.run_id,
+                runtime=ValidationRuntimeContext(
+                    performance_gate=performance_gate.model_dump(mode="json"),
+                    clean_run=git.available and not git.dirty,
+                    preseal_integrity={
+                        "status": "PASS",
+                        "phase": "preseal",
+                        "workspace": workspace.run_paths.run_dir.as_posix(),
+                    },
+                ),
+                output_dir=workspace.run_paths.validation,
+                portable_root=workspace.run_paths.run_dir,
+            )
+        formal_eligible = formal_report is not None and formal_report.decision.preseal_eligible
         publishable = (
             complete
             and git.available
             and not git.dirty
             and snapshot_mode == SnapshotMode.CONTENT_STORE
             and performance_gate.passed
+            and formal_eligible
         )
         status = (
             RunStatus.VALIDATED
@@ -259,6 +280,8 @@ class ImmutableRunService:
             warnings.append("La corrida es parcial y no puede publicarse.")
         if not performance_gate.passed:
             warnings.append("No se aprobaron los presupuestos de rendimiento para publicar.")
+        if full_run and formal_report is not None and not formal_report.decision.preseal_eligible:
+            warnings.append("La validación formal no aprobó la elegibilidad previa al sellado.")
 
         sealing_clock = perf_counter()
         records = (
@@ -295,6 +318,20 @@ class ImmutableRunService:
         metrics = {
             **base_metrics,
             "performance_gate": performance_gate.model_dump(mode="json"),
+            "formal_validation": (
+                None
+                if formal_report is None
+                else {
+                    "status": formal_report.status.value,
+                    "report_id": formal_report.report_id,
+                    "policy_sha256": formal_report.policy_sha256,
+                    "artifact_set_sha256": formal_report.artifact_set_sha256,
+                    "duration_seconds": formal_report.duration_seconds,
+                    "rows_scanned": formal_report.rows_scanned,
+                    "rows_per_second": formal_report.rows_per_second,
+                    "preseal_eligible": formal_report.decision.preseal_eligible,
+                }
+            ),
             "snapshot_seconds": snapshot_seconds,
             "workflow_seconds": workflow_seconds,
             "file_count": len(records),
@@ -507,6 +544,7 @@ class ImmutableRunService:
             "run_manifest": "1.0.0",
             "publication_manifest": "1.0.0",
             "verification_report": "1.0.0",
+            "validation_report": "1.0.0",
             MAIntervalV2.schema_id: "2.0.0",
             RetiroAsignadoIntervalV2.schema_id: "2.0.0",
             EnergiaPuntoCompraIntervalV2.schema_id: "2.0.0",

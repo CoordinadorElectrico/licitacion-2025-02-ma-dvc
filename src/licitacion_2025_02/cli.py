@@ -29,6 +29,7 @@ from .application.project_configuration import (
 )
 from .application.publication import publish_run, verify_target
 from .application.run_service import ImmutableRunService
+from .application.run_validation import validate_sealed_run
 from .domain.errors import MaDvcError
 from .domain.period import parse_period
 from .domain.runs import SnapshotMode
@@ -626,6 +627,69 @@ def run_command(
     if result.workflow_report.succeeded and not result.verification.passed:
         exit_code = 3
     raise typer.Exit(code=exit_code)
+
+
+@validate_app.command("run")
+def validate_run_command(
+    period: Annotated[str, typer.Argument(help="Período YYYY-MM, YYYYMM o YYMM.")],
+    run_id: Annotated[str, typer.Option("--run", help="run_id sellado a validar.")],
+    contract: Annotated[
+        str | None,
+        typer.Option("--contract", help="contract_id o ruta TOML."),
+    ] = None,
+    runs_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--runs-dir",
+            help="Raíz de corridas. Default: <repo>/runs.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Entrega la validación sellada en JSON."),
+    ] = False,
+) -> None:
+    """Valida manifest, hashes, controles formales y gates de publicación."""
+
+    try:
+        project = _load_selected_project(root, contract)
+        result = validate_sealed_run(
+            project,
+            period,
+            run_id,
+            runs_root=runs_dir,
+        )
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
+            )
+        else:
+            console.print(f"[bold red]Validación de corrida fallida:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    if json_output:
+        typer.echo(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        style = "bold green" if result.passed else "bold red"
+        console.print(f"[{style}]Validación {result.status}[/{style}] · {result.run_id}")
+        console.print(f"Publicable: {'SÍ' if result.publishable else 'NO'}")
+        if result.errors:
+            console.print(f"Bloqueos: {list(result.errors)}")
+    raise typer.Exit(code=0 if result.passed else 2)
 
 
 @validate_app.command("excel-ma")
