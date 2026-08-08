@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from rich.text import Text
 from typer.testing import CliRunner
 
 from licitacion_2025_02.cli import app
@@ -13,6 +14,7 @@ def test_excel_ma_help() -> None:
     result = runner.invoke(app, ["validate", "excel-ma", "--help"])
 
     assert result.exit_code == 0
-    assert "Período" in result.stdout
-    assert "tolerance" in result.stdout
-    assert "mai-dir" in result.stdout
+    output = Text.from_ansi(result.stdout).plain
+    assert "Período" in output
+    assert "tolerance" in output
+    assert "mai-dir" in output
