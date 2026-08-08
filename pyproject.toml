@@ -88,6 +88,7 @@ markers = [
   "configuration: validaciones de configuración contractual y referencias",
   "integration: pruebas de integración y regresión del motor contractual",
   "artifact: contratos y schemas de artefactos productivos",
+  "run: corridas inmutables, verificación, publicación y reproducibilidad",
 ]
 xfail_strict = true
 

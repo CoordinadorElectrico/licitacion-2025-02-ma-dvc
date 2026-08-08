@@ -1,0 +1,583 @@
+{
+  "$defs": {
+    "FileRole": {
+      "description": "Rol auditable de un archivo asociado a la corrida.",
+      "enum": [
+        "input",
+        "configuration",
+        "template",
+        "source",
+        "environment",
+        "intermediate",
+        "output",
+        "validation",
+        "log"
+      ],
+      "title": "FileRole",
+      "type": "string"
+    },
+    "GitMetadata": {
+      "additionalProperties": false,
+      "description": "Identidad Git del código que realizó la corrida.",
+      "properties": {
+        "available": {
+          "title": "Available",
+          "type": "boolean"
+        },
+        "commit": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{7,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Commit"
+        },
+        "short_commit": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{7,16}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Short Commit"
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Branch"
+        },
+        "dirty": {
+          "title": "Dirty",
+          "type": "boolean"
+        },
+        "status_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status Sha256"
+        },
+        "diff_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Diff Sha256"
+        }
+      },
+      "required": [
+        "available",
+        "dirty"
+      ],
+      "title": "GitMetadata",
+      "type": "object"
+    },
+    "RunFileRecord": {
+      "additionalProperties": false,
+      "description": "Huella de un archivo fuente o materializado dentro de la corrida.",
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/FileRole"
+        },
+        "logical_path": {
+          "minLength": 1,
+          "title": "Logical Path",
+          "type": "string"
+        },
+        "stored_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stored Path"
+        },
+        "source_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Path"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "snapshot_mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SnapshotMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "stage": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stage"
+        },
+        "reused_from_run": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reused From Run"
+        }
+      },
+      "required": [
+        "role",
+        "logical_path",
+        "size_bytes",
+        "sha256"
+      ],
+      "title": "RunFileRecord",
+      "type": "object"
+    },
+    "RunLifecycle": {
+      "additionalProperties": false,
+      "description": "Tiempos principales de una corrida.",
+      "properties": {
+        "started_at_utc": {
+          "title": "Started At Utc",
+          "type": "string"
+        },
+        "finished_at_utc": {
+          "title": "Finished At Utc",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "minimum": 0,
+          "title": "Duration Seconds",
+          "type": "number"
+        },
+        "snapshot_seconds": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Snapshot Seconds",
+          "type": "number"
+        },
+        "workflow_seconds": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Workflow Seconds",
+          "type": "number"
+        },
+        "sealing_seconds": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Sealing Seconds",
+          "type": "number"
+        }
+      },
+      "required": [
+        "started_at_utc",
+        "finished_at_utc",
+        "duration_seconds"
+      ],
+      "title": "RunLifecycle",
+      "type": "object"
+    },
+    "RunLineage": {
+      "additionalProperties": false,
+      "description": "Trazabilidad explícita de artefactos reutilizados.",
+      "properties": {
+        "parent_run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Run Id"
+        },
+        "reused_stages": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Reused Stages",
+          "type": "array"
+        },
+        "reused_files": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Reused Files",
+          "type": "array"
+        }
+      },
+      "title": "RunLineage",
+      "type": "object"
+    },
+    "RunOptions": {
+      "additionalProperties": false,
+      "description": "Opciones operativas que definieron el alcance de la ejecución.",
+      "properties": {
+        "from_stage": {
+          "minLength": 1,
+          "title": "From Stage",
+          "type": "string"
+        },
+        "to_stage": {
+          "minLength": 1,
+          "title": "To Stage",
+          "type": "string"
+        },
+        "full_run": {
+          "title": "Full Run",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "title": "Dry Run",
+          "type": "boolean"
+        },
+        "force": {
+          "title": "Force",
+          "type": "boolean"
+        },
+        "resume": {
+          "title": "Resume",
+          "type": "boolean"
+        },
+        "allow_dirty": {
+          "title": "Allow Dirty",
+          "type": "boolean"
+        },
+        "snapshot_mode": {
+          "$ref": "#/$defs/SnapshotMode"
+        },
+        "parent_run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Run Id"
+        }
+      },
+      "required": [
+        "from_stage",
+        "to_stage",
+        "full_run",
+        "dry_run",
+        "force",
+        "resume",
+        "allow_dirty",
+        "snapshot_mode"
+      ],
+      "title": "RunOptions",
+      "type": "object"
+    },
+    "RunStatus": {
+      "description": "Estados persistentes de una corrida sellada o en curso.",
+      "enum": [
+        "PLANNED",
+        "RUNNING",
+        "FAILED",
+        "COMPLETED",
+        "VALIDATED"
+      ],
+      "title": "RunStatus",
+      "type": "string"
+    },
+    "RuntimeMetadata": {
+      "additionalProperties": false,
+      "description": "Entorno mínimo necesario para comparar y reproducir ejecuciones.",
+      "properties": {
+        "operator": {
+          "minLength": 1,
+          "title": "Operator",
+          "type": "string"
+        },
+        "hostname": {
+          "minLength": 1,
+          "title": "Hostname",
+          "type": "string"
+        },
+        "platform": {
+          "minLength": 1,
+          "title": "Platform",
+          "type": "string"
+        },
+        "python_version": {
+          "minLength": 1,
+          "title": "Python Version",
+          "type": "string"
+        },
+        "python_implementation": {
+          "minLength": 1,
+          "title": "Python Implementation",
+          "type": "string"
+        },
+        "python_executable": {
+          "minLength": 1,
+          "title": "Python Executable",
+          "type": "string"
+        },
+        "dependency_fingerprint": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Dependency Fingerprint",
+          "type": "string"
+        },
+        "dependency_count": {
+          "minimum": 0,
+          "title": "Dependency Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "operator",
+        "hostname",
+        "platform",
+        "python_version",
+        "python_implementation",
+        "python_executable",
+        "dependency_fingerprint",
+        "dependency_count"
+      ],
+      "title": "RuntimeMetadata",
+      "type": "object"
+    },
+    "SnapshotMode": {
+      "description": "Política empleada para inmovilizar insumos.",
+      "enum": [
+        "content_store",
+        "reference"
+      ],
+      "title": "SnapshotMode",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Manifest final y sellado de una corrida MA/DVC.",
+  "properties": {
+    "manifest_schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Manifest Schema Version",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "contract_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Contract Id",
+      "type": "string"
+    },
+    "period": {
+      "pattern": "^\\d{6}$",
+      "title": "Period",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/RunStatus"
+    },
+    "sealed": {
+      "title": "Sealed",
+      "type": "boolean"
+    },
+    "complete": {
+      "title": "Complete",
+      "type": "boolean"
+    },
+    "publishable": {
+      "title": "Publishable",
+      "type": "boolean"
+    },
+    "application_version": {
+      "minLength": 1,
+      "title": "Application Version",
+      "type": "string"
+    },
+    "git": {
+      "$ref": "#/$defs/GitMetadata"
+    },
+    "runtime": {
+      "$ref": "#/$defs/RuntimeMetadata"
+    },
+    "options": {
+      "$ref": "#/$defs/RunOptions"
+    },
+    "lifecycle": {
+      "$ref": "#/$defs/RunLifecycle"
+    },
+    "lineage": {
+      "$ref": "#/$defs/RunLineage",
+      "default": {
+        "parent_run_id": null,
+        "reused_stages": [],
+        "reused_files": []
+      }
+    },
+    "configuration_set_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Configuration Set Sha256",
+      "type": "string"
+    },
+    "effective_configuration_set_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Effective Configuration Set Sha256",
+      "type": "string"
+    },
+    "source_set_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Source Set Sha256",
+      "type": "string"
+    },
+    "template_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Template Sha256",
+      "type": "string"
+    },
+    "input_set_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Input Set Sha256",
+      "type": "string"
+    },
+    "output_set_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Output Set Sha256",
+      "type": "string"
+    },
+    "schema_versions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Schema Versions",
+      "type": "object"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/RunFileRecord"
+      },
+      "title": "Files",
+      "type": "array"
+    },
+    "stages": {
+      "default": [],
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Stages",
+      "type": "array"
+    },
+    "metrics": {
+      "additionalProperties": true,
+      "title": "Metrics",
+      "type": "object"
+    },
+    "warnings": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "errors": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Errors",
+      "type": "array"
+    }
+  },
+  "required": [
+    "run_id",
+    "contract_id",
+    "period",
+    "status",
+    "sealed",
+    "complete",
+    "publishable",
+    "application_version",
+    "git",
+    "runtime",
+    "options",
+    "lifecycle",
+    "configuration_set_sha256",
+    "effective_configuration_set_sha256",
+    "source_set_sha256",
+    "template_sha256",
+    "input_set_sha256",
+    "output_set_sha256",
+    "schema_versions",
+    "files"
+  ],
+  "title": "run_manifest@1.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:run_manifest@1.0.0",
+  "x-schema-version": "1.0.0"
+}

@@ -245,41 +245,60 @@ El baseline no se actualiza para hacer pasar una prueba.
 - [x] Mostrar progreso y duración por etapa.
 - [x] Detectar caché mediante hashes de entradas, comandos y salidas.
 - [x] Detener la corrida ante preflight, ejecución o controles fallidos.
+- [x] Eliminar la regresión crítica de rendimiento de las fronteras voluminosas.
+- [x] Incorporar streaming posicional, rutas precompiladas y benchmarks ejecutables.
 
-`doctor` e `inspect` se integrarán con los controles y corridas inmutables de las Fases 9 y 10. `publish` se habilitará solo después de implementar estados de aprobación y paquetes oficiales en las Fases 9 y 13.
+`doctor`, corridas inmutables, verificación y publicación se incorporan en Fase 9. `inspect` y los
+controles formales ampliados corresponden a Fase 10.
 
 ### Fase 9 — Corridas inmutables y reproducibilidad
 
-- [ ] Crear `run_id`.
-- [ ] Evitar sobrescritura.
-- [ ] Registrar hashes.
-- [ ] Registrar versión, commit, entorno y duración.
-- [ ] Implementar estados de corrida y publicación.
+**Estado:** completada.
+
+- [x] Crear un `run_id` por intento y segregar por contrato/período.
+- [x] Crear carpetas exclusivamente y rechazar sobrescritura.
+- [x] Inmovilizar insumos mediante content store SHA-256 deduplicado.
+- [x] Materializar configuración efectiva y código fuente de la corrida.
+- [x] Registrar Git, dirty state, versión, operador, host, Python y dependencias.
+- [x] Registrar hashes agregados de configuración, código, plantilla, inputs y outputs.
+- [x] Persistir logs por etapa, intermedios, outputs y validaciones.
+- [x] Sellar `run_manifest.json` y sidecar SHA-256.
+- [x] Implementar lineage y reanudación mediante una nueva corrida hija.
+- [x] Implementar `ma-dvc doctor`, `runs list/show`, `verify` y `publish`.
+- [x] Separar estado `VALIDATED` de la publicación inmutable `PUBLISHED`.
+- [x] Incorporar presupuestos absolutos de rendimiento como gate de publicación.
+- [x] Generar JSON Schema para corrida, publicación y verificación.
+
+**Criterio de salida:** cada intento es autónomo, verificable y no sobrescribible; solo una corrida
+completa, limpia, inmovilizada y aprobada puede publicarse.
 
 ### Fase 10 — Controles formales
 
-- [ ] Ejecutar la primera corrida end-to-end íntegramente v2.
-- [ ] Verificar la exportación real `v2 → v0.3` sobre junio de 2026.
-- [ ] Validar insumos y schemas.
-- [ ] Conciliar precio, MA, energía y DVC.
-- [ ] Validar calendario.
-- [ ] Producir `PASS`, `WARNING`, `FAIL`.
-- [ ] Impedir publicación ante fallas.
+- [ ] Ejecutar una corrida inmutable end-to-end real sobre junio de 2026.
+- [ ] Verificar la exportación real `v2 → v0.3` sobre la corrida validada.
+- [ ] Ampliar validaciones de insumos, schemas y cardinalidades.
+- [ ] Conciliar precio, MA, energía, DVC y baseline 2026S1.
+- [ ] Validar calendario y cobertura temporal.
+- [ ] Consolidar severidades `PASS`, `WARNING`, `FAIL` e `inspect`.
+- [ ] Confirmar que ninguna falla crítica llegue a `VALIDATED` o `PUBLISHED`.
 
 ### Fase 11 — Pruebas y CI
 
-- [ ] Pruebas unitarias.
-- [ ] Pruebas de integración.
-- [ ] Regresión golden 2026S1.
-- [ ] Ruff, mypy, pytest, coverage, build y smoke install.
-- [ ] CI Windows/Linux para el núcleo.
+- [ ] Completar cobertura unitarias/integración/golden 2026S1.
+- [ ] Ejecutar Ruff, mypy, pytest, coverage, build y smoke install en CI.
+- [ ] Incorporar CI Windows/Linux para el núcleo.
+- [ ] Incorporar un smoke benchmark sintético que detecte regresiones de órdenes de magnitud.
+- [ ] Verificar schemas y manifests de corridas en cada PR.
 
-### Fase 12 — Rendimiento
+### Fase 12 — Rendimiento y comparación v0.3/v0.4
 
-- [ ] Crear benchmarks.
-- [ ] Medir tiempo, memoria y filas por segundo.
-- [ ] Optimizar cuellos demostrados.
-- [ ] Evaluar tecnologías adicionales solo con evidencia.
+- [ ] Ejecutar comparación formal en la misma máquina y con los mismos insumos.
+- [ ] Medir tres corridas frías y tres calientes por versión.
+- [ ] Comparar workflow central y duración total con snapshot/sellado.
+- [ ] Exigir `duración v0.4 / duración v0.3 <= 1,0`.
+- [ ] Rechazar regresiones en cualquier etapa crítica.
+- [ ] Medir memoria, espacio, filas por segundo y costo de reproducibilidad.
+- [ ] Optimizar únicamente cuellos demostrados y evaluar tecnologías adicionales con evidencia.
 
 ### Fase 13 — Reportes y paquetes oficiales
 
@@ -319,6 +338,7 @@ feat/040-motor-ma-python
 feat/040-esquemas-dvc
 feat/040-cli-orquestador
 test/040-regresion-calidad
+feat/040-runs-inmutables
 feat/040-publicacion
 docs/040-replicabilidad
 ```
@@ -345,7 +365,8 @@ Reglas:
 - [ ] Parámetros centralizados.
 - [ ] Schemas versionados.
 - [ ] Manifests con SHA-256.
-- [ ] Corridas inmutables.
+- [x] Corridas inmutables.
+- [ ] v0.4 no más lenta que v0.3 bajo protocolo controlado.
 - [ ] Suite de pruebas y CI aprobadas.
 - [ ] Wheel, lockfile y paquete de replicación.
 - [ ] Segunda persona reproduce el proceso.
@@ -365,8 +386,8 @@ Reglas:
 | 5 | Completada | `feat/040-motor-ma-python` | 2026-08-06 | PrecioEnergía, PCi y MAi en Python puro |
 | 6 | Completada | `feat/040-esquemas-datos` | 2026-08-06 | cinco schemas productivos v2 y exportador v0.3 |
 | 7 | Completada | `feat/040-motor-dvc` | 2026-08-06 | dominio DVC modular, paridad y aislamiento histórico |
-| 8 | Completada | `feat/040-cli-orquestador` | 2026-08-06 | selector contractual, plan, run, caché y grafo mensual |
-| 9 | Pendiente |  |  |  |
+| 8 | Completada | `feat/040-cli-orquestador` | 2026-08-07 | selector contractual, orquestador, hot paths rápidos y corrida completa |
+| 9 | Completada | `feat/040-runs-inmutables` | 2026-08-07 | run_id, snapshots, manifests, verify, publish, doctor y performance gates |
 | 10 | Pendiente |  |  |  |
 | 11 | Pendiente |  |  |  |
 | 12 | Pendiente |  |  |  |

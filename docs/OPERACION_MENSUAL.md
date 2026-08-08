@@ -2,7 +2,9 @@
 
 ## Licitación de Suministro 2025/02 — MA y DVC
 
-Esta guía describe la operación mensual mediante el orquestador de `v0.4.0`. El operador prepara los insumos, revisa el plan y ejecuta el período con un comando principal.
+La operación productiva utiliza corridas inmutables. Cada intento crea un `run_id`, inmoviliza sus
+insumos, ejecuta el workflow dentro de una carpeta propia y sella un manifest verificable. Ninguna
+corrida anterior se sobrescribe.
 
 ## 1. Preparación
 
@@ -14,30 +16,14 @@ call ".venv\Scripts\activate.bat"
 
 git status
 ma-dvc version
-ma-dvc config check
+ma-dvc config check --contract licitacion_2025_02
 ```
 
-La corrida productiva debe comenzar desde un commit identificado y un working tree limpio.
+Para una corrida publicable, Git debe estar disponible y el working tree debe estar limpio.
 
-## 2. Período
+## 2. Insumos del período
 
-Formato recomendado:
-
-```text
-YYYY-MM
-```
-
-Ejemplo:
-
-```text
-2026-06
-```
-
-Las carpetas de proceso utilizan `YYYYMM` y algunos archivos MA conservan `YYMM` por continuidad de nombre.
-
-## 3. Insumos mínimos
-
-Para `2026-06`:
+Para `2026-06`, entre otros:
 
 ```text
 data/raw/202606/cmg/cmg2606_15min_formateado.csv
@@ -49,72 +35,37 @@ data/raw/202606/balance/
 inputs/monthly/202606/dvc/asignacion_dx/Asignacion DX 2606Def.csv
 ```
 
-Referencias controladas:
+Las referencias anuales, semestrales, maestras y contractuales se resuelven desde el perfil TOML.
+La modulación se selecciona por vigencia, no mediante una copia mensual.
+
+## 3. Diagnóstico previo
+
+```bat
+ma-dvc doctor 2026-06 --contract licitacion_2025_02
+```
+
+`doctor` comprueba:
 
 ```text
-config/contracts/licitacion_2025_02.toml
-config/calendar/exceptions.toml
-config/references/cpi.toml
-config/references/modulation.toml
-inputs/reference/cpi/cpi_cne.csv
-inputs/reference/modulation/
-inputs/annual/2026/dvc/
-inputs/semester/2026S1/dvc/
-inputs/master/dvc/
+Python 3.12;
+identidad y limpieza Git;
+insumos requeridos;
+espacio libre conservador;
+capacidad de hardlink;
+longitud estimada de rutas Windows;
+permisos de escritura;
+presupuesto de rendimiento.
 ```
 
-La modulación se selecciona por vigencia; no se copia mensualmente.
+Un `WARNING` debe revisarse. Un `FAIL` impide iniciar una corrida productiva.
 
-## 4. Plan previo y selector contractual
-
-Listar los perfiles instalados:
-
-```bat
-ma-dvc contracts list
-```
-
-Examinar el perfil productivo:
-
-```bat
-ma-dvc contracts show licitacion_2025_02
-```
-
-Validar configuración y referencias:
-
-```bat
-ma-dvc config check --contract licitacion_2025_02
-```
-
-Construir el plan sin ejecutar:
+## 4. Plan
 
 ```bat
 ma-dvc plan 2026-06 --contract licitacion_2025_02
 ```
 
-El plan informa el estado de cada etapa:
-
-```text
-READY    lista para ejecutar
-CACHED   salidas e insumos coinciden con una firma válida
-STALE    existen salidas, pero su firma no es válida
-BLOCKED  faltan insumos o dependencias
-```
-
-La salida JSON es útil para automatización y auditoría:
-
-```bat
-ma-dvc plan 2026-06 --json > "_runs\plan_202606.json"
-```
-
-## 5. Ejecución mensual
-
-Corrida completa:
-
-```bat
-ma-dvc run 2026-06 --contract licitacion_2025_02
-```
-
-La ejecución recorre:
+El grafo comprende:
 
 ```text
 preflight
@@ -130,188 +81,172 @@ preflight
 → reportes
 ```
 
-El CLI muestra el inicio de cada etapa, transmite los logs de los procesos hijos y presenta al final duración, estado y salidas por etapa.
+El plan de Fase 8 continúa siendo útil para revisar dependencias. La corrida inmutable ejecuta el
+mismo grafo, pero reescribe todas las rutas hacia su workspace aislado.
 
-## 6. Reanudación y ejecución parcial
-
-Validar sin ejecutar comandos:
+## 5. Corrida completa
 
 ```bat
-ma-dvc run 2026-06 --dry-run
+ma-dvc run 2026-06 --contract licitacion_2025_02
 ```
 
-Reanudar una corrida usando hashes de insumos, comandos y salidas:
+La salida informa el `run_id`, la carpeta, el estado y si la corrida quedó publicable. La estructura
+principal es:
+
+```text
+runs/licitacion_2025_02/202606/<run_id>/
+├── inputs/
+├── intermediate/
+├── outputs/
+├── logs/
+├── validation/
+├── internal/
+├── run_manifest.json
+└── run_manifest.sha256
+```
+
+Una corrida completa y aprobada queda `VALIDATED`. Una corrida correcta pero no publicable queda
+`COMPLETED`; por ejemplo, si se permitió código dirty, se usaron referencias externas o fue parcial.
+Una falla queda sellada como `FAILED` con sus errores y evidencias disponibles.
+
+## 6. Políticas de snapshot
+
+Modo productivo predeterminado:
+
+```bat
+ma-dvc run 2026-06 --snapshot-mode content_store
+```
+
+Los archivos se almacenan una vez por SHA-256 bajo `runs/_objects/sha256/` y se materializan en la
+corrida mediante hardlink o copia verificada.
+
+Modo excepcional:
+
+```bat
+ma-dvc run 2026-06 --snapshot-mode reference
+```
+
+No copia insumos pesados y conserva rutas externas; por diseño, esa corrida no puede publicarse.
+
+## 7. Reanudación y ejecución parcial
+
+Una reanudación siempre crea una corrida nueva:
 
 ```bat
 ma-dvc run 2026-06 --resume
 ```
 
-Recalcular aunque existan resultados previos:
+El sistema selecciona la última corrida del mismo contrato/período, verifica su manifest y continúa
+desde la etapa fallida. También puede indicarse el padre:
 
 ```bat
-ma-dvc run 2026-06 --force
+ma-dvc run 2026-06 --parent-run <run_id> --from perdidas
 ```
 
-Ejecutar un rango inclusivo de etapas:
+Se rechaza la reutilización si cambió alguno de estos elementos:
+
+```text
+contrato o período;
+commit Git;
+configuración fuente;
+hashes de insumos y plantilla;
+contrato de salidas de una etapa.
+```
+
+`--resume` y `--force` son excluyentes. Una ejecución parcial sin lineage es rechazada.
+
+## 8. Modo transitorio in-place
 
 ```bat
-ma-dvc run 2026-06 --from perdidas --to reportes
+ma-dvc run 2026-06 --in-place
 ```
 
-Las etapas disponibles son:
+Este modo conserva el comportamiento de Fase 8 y escribe en `data/` y `reports/`. Se admite solo
+para diagnóstico o transición; no genera una corrida publicable.
 
-```text
-ma
-retiros
-asignacion_dx
-retiros_asignados
-fr
-perdidas
-energia_punto_compra
-dvc
-controles
-reportes
-```
-
-`--resume` y `--force` son excluyentes. Sin ninguna de esas opciones, el orquestador rechaza una ejecución que pudiera sobrescribir salidas existentes.
-
-Códigos de salida:
-
-```text
-0    ejecución correcta
-2    preflight no aprobado
-3    error de ejecución
-4    conflicto con salidas existentes
-5    controles mensuales no aprobados
-130  interrupción solicitada por el operador
-```
-
-## 7. Salidas principales
-
-```text
-data/processed/202606/dvc/retiros/
-data/processed/202606/dvc/asignacion/
-data/processed/202606/dvc/retiros_asignados_15min/
-data/staging/202606/dvc/reference/
-data/processed/202606/dvc/pto_compra_15min/
-reports/dvc/202606/
-```
-
-Resultados finales:
-
-```text
-reports/dvc/202606/DVC_Licitacion2025_02__202606.xlsx
-reports/dvc/202606/dvc_15min__202606.csv
-reports/dvc/202606/dvc_horario__202606.csv
-reports/dvc/202606/dvc_resumen__202606.json
-reports/dvc/202606/DVC_Licitacion2025_02__202606__manifest.json
-```
-
-## 8. Controles mínimos
-
-Validar:
-
-```text
-cantidad de intervalos MA por zona;
-cantidad de horas operacionales;
-ausencia de duplicados por clave canónica;
-barras sin FR;
-barras sin modulación;
-factores de pérdidas disponibles;
-DVC = Eeq × MAi por intervalo;
-DVC horario = suma de DVC intervalar;
-DVC total = DVC Z2 + DVC Z3.
-```
-
-Horas esperadas de referencia:
-
-```text
-enero 2026       744
-febrero 2026     672
-marzo 2026       744
-abril 2026       721
-mayo 2026        744
-junio 2026       720
-septiembre 2026  719
-```
-
-## 9. Paridad del motor DVC
-
-La refactorización se verifica sin modificar resultados oficiales:
+## 9. Inspección y verificación
 
 ```bat
-python tools\validation\validate_dvc_parity_2026s1.py --period 2026-06 --output-dir "_runs\fase7_paridad_dvc"
+ma-dvc runs list 2026-06
+ma-dvc runs show 2026-06 --run <run_id>
+ma-dvc verify "runs\licitacion_2025_02\202606\<run_id>"
 ```
 
-El resultado debe ser `PASS`. Esta herramienta compara el motor modular contra resultados previamente aprobados; no forma parte de la liquidación mensual.
+`verify` recalcula hashes y tamaños, revisa el sidecar del manifest, rutas seguras y archivos
+inesperados. También admite un ZIP autocontenido:
 
-## 10. Exportación de layout v0.3
+```bat
+ma-dvc verify "C:\ruta\paquete_corrida.zip"
+```
 
-La salida productiva principal es schema v2. La exportación se utiliza solo cuando un consumidor necesita el layout anterior:
+## 10. Rendimiento
+
+La corrida registra:
+
+```text
+velocidad de retiros asignados;
+velocidad de energía punto compra Z2/Z3;
+duración DVC;
+duración completa del workflow;
+tiempos de snapshot, workflow y sellado;
+motor y parámetros de validación de las rutas rápidas.
+```
+
+`config/performance/budgets.toml` contiene umbrales mínimos de publicación. Una corrida que no los
+aprueba puede conservarse para diagnóstico, pero no queda `VALIDATED` ni puede publicarse.
+
+La comparación formal v0.3/v0.4 se realizará en Fase 12 con la misma máquina, los mismos insumos,
+tres repeticiones frías y tres calientes. Se exige razón de duración `v0.4 / v0.3 <= 1,0` tanto para
+el workflow central como para la duración total con reproducibilidad.
+
+## 11. Publicación
+
+Solo después de verificación:
+
+```bat
+ma-dvc publish 2026-06 --run <run_id>
+```
+
+La publicación exige:
+
+```text
+status = VALIDATED;
+corrida completa;
+manifest sellado;
+Git limpio e identificado;
+snapshot content_store;
+controles aprobados;
+presupuesto de rendimiento aprobado;
+verificación integral PASS.
+```
+
+La corrida original no cambia. Se crea:
+
+```text
+runs/_published/licitacion_2025_02/202606/<run_id>/
+├── publication_manifest.json
+├── run_manifest.json
+└── artefactos de la corrida
+```
+
+`current.json` identifica la publicación vigente y puede apuntar a una nueva publicación posterior;
+los directorios publicados permanecen inmutables.
+
+## 12. Exportación de compatibilidad
+
+Después de una corrida v2 validada, la exportación de layout anterior sigue siendo explícita:
 
 ```bat
 ma-dvc export 2026-06 --schema v0.3
 ```
 
-Debe ejecutarse únicamente después de una corrida completa cuyos artefactos fuente sean v2. No recalcula MA ni DVC.
+No recalcula MA ni DVC y no forma parte de la metodología productiva.
 
-## 11. Excel
-
-La plantilla MA conserva:
-
-```text
-diseño institucional;
-hojas de presentación;
-gréticos y formato;
-control opcional de paridad.
-```
-
-No conserva la autoridad sobre:
-
-```text
-CPI productivo;
-parámetros contractuales;
-PrecioEnergía;
-PCi;
-MAi;
-DVC.
-```
-
-La fuente de verdad es la configuración tipada y el motor Python.
-
-## 12. Aprobación técnica
-
-Un período es aprobable cuando:
-
-```text
-la ejecución termina sin errores críticos;
-los schemas son válidos;
-los manifests corresponden al período;
-los controles de calendario pasan;
-las conciliaciones económicas pasan;
-los archivos Excel y CSV finales existen;
-las incidencias están explicadas;
-el responsable técnico aprueba el resultado.
-```
-
-## 13. Git
-
-No se versionan corridas mensuales:
-
-```text
-data/raw/
-data/staging/
-data/processed/
-reports/
-inputs/monthly/
-_runs/
-exports/
-```
-
-Después de operar:
+## 13. Cierre operativo
 
 ```bat
 git status
 ```
 
-Una corrida no debe ensuciar el repositorio.
+La operación no debe modificar archivos versionados. `runs/`, `data/`, `reports/`, `_runs/` y
+`exports/` están fuera de Git.

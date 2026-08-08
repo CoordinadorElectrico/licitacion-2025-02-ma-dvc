@@ -207,18 +207,70 @@ src/licitacion_2025_02/legacy/
 
 El paquete distribuible los excluye. La trazabilidad completa permanece disponible mediante los tags y el historial Git.
 
-## 10. Evolución pendiente de v0.4.0
+## 10. Corridas inmutables
 
-Las siguientes capacidades se implementan en fases posteriores:
+La unidad de reproducibilidad es una corrida sellada:
 
 ```text
-CLI y orquestador mensual completo
-selección de perfil contractual
-corridas inmutables y run_id
-hashes de entradas y salidas
-controles PASS/WARNING/FAIL
-CI y regresión completa 2026S1
-paquetes oficiales por audiencia
+runs/
+├── _objects/sha256/                 almacén deduplicado por contenido
+├── _published/<contrato>/<periodo>/ publicaciones explícitas
+└── <contrato>/<periodo>/<run_id>/
+    ├── inputs/
+    │   ├── snapshots/               insumos inmovilizados
+    │   ├── source/                  código y configuración fuente
+    │   ├── effective/               configuración reescrita para la corrida
+    │   └── environment/             Git, Python y dependencias
+    ├── intermediate/                staging y processed de la corrida
+    ├── outputs/                     reportes y artefactos finales
+    ├── logs/stages/                 stdout/stderr persistente por etapa
+    ├── validation/                  controles y conciliaciones
+    ├── internal/                    caché y estado técnico no publicable
+    ├── run_manifest.json
+    └── run_manifest.sha256
 ```
 
-Estas capacidades utilizarán el mismo dominio económico modular establecido en esta fase.
+El `run_id` identifica un intento. La creación es exclusiva y una carpeta existente nunca se
+reutiliza. Los insumos se almacenan por SHA-256 y se materializan mediante hardlink cuando el
+filesystem lo permite; en caso contrario se copian y se verifica nuevamente tamaño y hash.
+
+El manifest registra identidad Git, working tree, versión, operador, host, Python, dependencias,
+hashes agregados de configuración, código, insumos y outputs, schemas, métricas, tiempos,
+advertencias, errores y lineage. El modo `reference` conserva referencias externas, pero produce
+una corrida deliberadamente no publicable.
+
+## 11. Reanudación sin mutación
+
+`--resume` no continúa escribiendo dentro de la corrida fallida. Crea un nuevo `run_id`, verifica la
+corrida padre y reutiliza mediante hashes únicamente los artefactos de etapas aprobadas. El lineage
+queda declarado en el manifest hijo.
+
+Una ejecución parcial exige una corrida padre compatible. Se rechaza si cambió el contrato, el
+período, el commit, la configuración o los hashes de entrada.
+
+## 12. Verificación y publicación
+
+`ma-dvc verify` comprueba manifest, sidecar, tamaños, SHA-256, rutas seguras, archivos inesperados y
+referencias externas. Para ZIP aplica además límites de cantidad de miembros, tamaño descomprimido,
+tamaño individual, cifrado, symlinks, duplicados y razón de compresión.
+
+Una corrida sellada llega como máximo a `VALIDATED`. La publicación no modifica su manifest: crea
+una copia inmutable verificada y un `publication_manifest.json` con estado `PUBLISHED`. Solo
+`current.json` es un puntero mutable hacia la publicación vigente.
+
+## 13. Rendimiento como requisito de publicación
+
+Las métricas de los motores rápidos incorporados en Fase 8 se registran dentro del manifest. La
+política `config/performance/budgets.toml` impide publicar una corrida con regresiones críticas
+absolutas. La comparación formal v0.3 frente a v0.4 se ejecutará en Fase 12 sobre la misma máquina,
+los mismos insumos y repeticiones frías/calientes; v0.4 no será aceptada si resulta más lenta.
+
+## 14. Evolución pendiente de v0.4.0
+
+```text
+controles formales ampliados e inspect
+CI Windows/Linux y regresión golden
+comparación controlada de rendimiento v0.3/v0.4
+paquetes oficiales por audiencia
+UAT enero-junio y release
+```

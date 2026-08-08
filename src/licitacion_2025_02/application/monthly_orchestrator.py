@@ -126,6 +126,10 @@ class MonthlyOrchestrator:
         *,
         log_level: str = "INFO",
         capture_output: bool = False,
+        cache_base_dir: Path | None = None,
+        log_dir: Path | None = None,
+        execution_report_path: Path | None = None,
+        run_context: RunContext | None = None,
     ) -> None:
         self.project = project
         self.period = parse_period(period)
@@ -140,11 +144,17 @@ class MonthlyOrchestrator:
             project.repo_root,
             project.contract.contract_id,
             self.period.yyyymm,
+            base_dir=cache_base_dir,
         )
         self.runner = ProcessRunner(
             project.repo_root,
             capture_output=capture_output,
+            log_dir=log_dir,
         )
+        self.execution_report_path = (
+            execution_report_path.resolve() if execution_report_path is not None else None
+        )
+        self.run_context = run_context
 
     def select(
         self,
@@ -193,15 +203,15 @@ class MonthlyOrchestrator:
                 )
                 continue
 
-            missing = tuple(
-                path.resolve().relative_to(self.project.repo_root).as_posix()
-                for path in definition.inputs
-                if not path.is_file() and path.resolve() not in produced
+            missing = self._display_paths(
+                tuple(
+                    path
+                    for path in definition.inputs
+                    if not path.is_file() and path.resolve() not in produced
+                )
             )
-            existing_outputs = tuple(
-                path.resolve().relative_to(self.project.repo_root).as_posix()
-                for path in definition.outputs
-                if path.is_file()
+            existing_outputs = self._display_paths(
+                tuple(path for path in definition.outputs if path.is_file())
             )
             signature = None if missing else self.cache.compute_signature(definition)
             if missing:
@@ -260,7 +270,7 @@ class MonthlyOrchestrator:
             raise ValueError("--resume y --force no pueden utilizarse simultáneamente.")
 
         started_clock = perf_counter()
-        context = RunContext.create(
+        context = self.run_context or RunContext.create(
             self.period,
             project_root=self.project.repo_root,
             application_version=__version_label__,
@@ -288,10 +298,7 @@ class MonthlyOrchestrator:
                     if path.exists()
                 ]
                 if conflicts:
-                    displayed = [
-                        path.resolve().relative_to(self.project.repo_root).as_posix()
-                        for path in conflicts[:10]
-                    ]
+                    displayed = list(self._display_paths(tuple(conflicts[:10])))
                     raise OutputConflictError(
                         "Existen salidas previas. Use --resume para omitir caché válida "
                         f"o --force para recalcular. Ejemplos: {displayed}."
@@ -444,7 +451,7 @@ class MonthlyOrchestrator:
             stages=tuple(executions),
             error=error,
         )
-        output_path = (
+        output_path = self.execution_report_path or (
             self.project.repo_root
             / ".ma-dvc"
             / "executions"

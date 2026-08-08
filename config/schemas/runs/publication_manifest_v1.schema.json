@@ -1,0 +1,210 @@
+{
+  "$defs": {
+    "FileRole": {
+      "description": "Rol auditable de un archivo asociado a la corrida.",
+      "enum": [
+        "input",
+        "configuration",
+        "template",
+        "source",
+        "environment",
+        "intermediate",
+        "output",
+        "validation",
+        "log"
+      ],
+      "title": "FileRole",
+      "type": "string"
+    },
+    "RunFileRecord": {
+      "additionalProperties": false,
+      "description": "Huella de un archivo fuente o materializado dentro de la corrida.",
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/FileRole"
+        },
+        "logical_path": {
+          "minLength": 1,
+          "title": "Logical Path",
+          "type": "string"
+        },
+        "stored_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stored Path"
+        },
+        "source_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Path"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "snapshot_mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SnapshotMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "stage": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stage"
+        },
+        "reused_from_run": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reused From Run"
+        }
+      },
+      "required": [
+        "role",
+        "logical_path",
+        "size_bytes",
+        "sha256"
+      ],
+      "title": "RunFileRecord",
+      "type": "object"
+    },
+    "SnapshotMode": {
+      "description": "Política empleada para inmovilizar insumos.",
+      "enum": [
+        "content_store",
+        "reference"
+      ],
+      "title": "SnapshotMode",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Registro inmutable de una publicación explícita.",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "const": "PUBLISHED",
+      "default": "PUBLISHED",
+      "title": "Status",
+      "type": "string"
+    },
+    "publication_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Publication Id",
+      "type": "string"
+    },
+    "contract_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Contract Id",
+      "type": "string"
+    },
+    "period": {
+      "pattern": "^\\d{6}$",
+      "title": "Period",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "published_at_utc": {
+      "title": "Published At Utc",
+      "type": "string"
+    },
+    "operator": {
+      "minLength": 1,
+      "title": "Operator",
+      "type": "string"
+    },
+    "run_manifest_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Run Manifest Sha256",
+      "type": "string"
+    },
+    "output_set_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Output Set Sha256",
+      "type": "string"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/RunFileRecord"
+      },
+      "title": "Files",
+      "type": "array"
+    },
+    "supersedes_run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Supersedes Run Id"
+    }
+  },
+  "required": [
+    "publication_id",
+    "contract_id",
+    "period",
+    "run_id",
+    "published_at_utc",
+    "operator",
+    "run_manifest_sha256",
+    "output_set_sha256",
+    "files"
+  ],
+  "title": "publication_manifest@1.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:publication_manifest@1.0.0",
+  "x-schema-version": "1.0.0"
+}

@@ -15,6 +15,7 @@ from rich.table import Table
 from ._version import __version__, __version_label__
 from .application.configuration_validation import validate_project_configuration
 from .application.contract_selection import ContractCatalog
+from .application.doctor import run_doctor
 from .application.excel_ma_validation import validate_excel_ma
 from .application.legacy_export import export_v03
 from .application.monthly_orchestrator import (
@@ -26,8 +27,13 @@ from .application.project_configuration import (
     ProjectConfiguration,
     load_project_configuration,
 )
+from .application.publication import publish_run, verify_target
+from .application.run_service import ImmutableRunService
 from .domain.errors import MaDvcError
+from .domain.period import parse_period
+from .domain.runs import SnapshotMode
 from .domain.workflow import PlanStatus, StageDefinition, WorkflowStage
+from .infrastructure.run_repository import RunRepository
 
 APPLICATION_NAME = "ma-dvc"
 APPLICATION_TITLE = "MA/DVC · Licitaciones de Suministro"
@@ -75,6 +81,16 @@ contracts_app = typer.Typer(
     pretty_exceptions_enable=False,
 )
 app.add_typer(contracts_app, name="contracts")
+
+runs_app = typer.Typer(
+    name="runs",
+    help="Lista e inspecciona corridas inmutables selladas.",
+    no_args_is_help=True,
+    add_completion=False,
+    rich_markup_mode="rich",
+    pretty_exceptions_enable=False,
+)
+app.add_typer(runs_app, name="runs")
 
 
 def _root_version_callback(value: bool) -> None:
@@ -462,12 +478,50 @@ def run_command(
         bool,
         typer.Option(
             "--resume",
-            help="Omite etapas con caché válida y reejecuta las restantes.",
+            help="Crea una nueva corrida y continúa desde la etapa fallida de la última corrida.",
         ),
     ] = False,
     force: Annotated[
         bool,
-        typer.Option("--force", help="Recalcula aunque existan salidas previas."),
+        typer.Option("--force", help="Recalcula el rango dentro de la corrida nueva."),
+    ] = False,
+    parent_run: Annotated[
+        str | None,
+        typer.Option(
+            "--parent-run",
+            help="Corrida padre verificada para una ejecución parcial o reanudación.",
+        ),
+    ] = None,
+    snapshot_mode: Annotated[
+        SnapshotMode,
+        typer.Option(
+            "--snapshot-mode",
+            help="content_store inmoviliza insumos; reference crea una corrida no publicable.",
+        ),
+    ] = SnapshotMode.CONTENT_STORE,
+    allow_dirty: Annotated[
+        bool,
+        typer.Option(
+            "--allow-dirty",
+            help="Permite código pendiente, pero la corrida quedará no publicable.",
+        ),
+    ] = False,
+    runs_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--runs-dir",
+            help="Raíz de corridas. Default: <repo>/runs.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    in_place: Annotated[
+        bool,
+        typer.Option(
+            "--in-place",
+            help="Modo transitorio de Fase 8 que escribe en data/ y reports/. No es publicable.",
+        ),
     ] = False,
     log_level: Annotated[
         str,
@@ -488,28 +542,55 @@ def run_command(
         typer.Option("--json", help="Entrega el resultado en JSON."),
     ] = False,
 ) -> None:
-    """Ejecuta el período completo o un rango controlado de etapas."""
+    """Ejecuta el período en una corrida inmutable por defecto."""
 
     try:
         project = _load_selected_project(root, contract)
-        orchestrator = MonthlyOrchestrator(
+        parsed_from = _parse_stage(from_stage, option_name="--from")
+        parsed_to = _parse_stage(to_stage, option_name="--to")
+
+        if dry_run or in_place:
+            orchestrator = MonthlyOrchestrator(
+                project,
+                period,
+                log_level=log_level,
+                capture_output=json_output,
+            )
+            if not json_output:
+                _render_plan(orchestrator.plan(from_stage=parsed_from, to_stage=parsed_to))
+            report = orchestrator.run(
+                from_stage=parsed_from,
+                to_stage=parsed_to,
+                dry_run=dry_run,
+                resume=resume,
+                force=force,
+                progress_callback=None if json_output else _render_stage_progress,
+            )
+            if json_output:
+                typer.echo(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+            else:
+                _render_run(report)
+            raise typer.Exit(code=report.exit_code)
+
+        service = ImmutableRunService(
             project,
             period,
+            runs_root=runs_dir,
             log_level=log_level,
             capture_output=json_output,
         )
-        parsed_from = _parse_stage(from_stage, option_name="--from")
-        parsed_to = _parse_stage(to_stage, option_name="--to")
-        if not json_output:
-            _render_plan(orchestrator.plan(from_stage=parsed_from, to_stage=parsed_to))
-        report = orchestrator.run(
+        result = service.execute(
             from_stage=parsed_from,
             to_stage=parsed_to,
-            dry_run=dry_run,
             resume=resume,
             force=force,
+            allow_dirty=allow_dirty,
+            snapshot_mode=snapshot_mode,
+            parent_run_id=parent_run,
             progress_callback=None if json_output else _render_stage_progress,
         )
+    except typer.Exit:
+        raise
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
             typer.echo(
@@ -522,11 +603,29 @@ def run_command(
         else:
             console.print(f"[bold red]Ejecución fallida:[/bold red] {exc}")
         raise typer.Exit(code=3) from exc
+
+    payload = {
+        "run_dir": result.run_dir.as_posix(),
+        "manifest": result.manifest.model_dump(mode="json"),
+        "workflow": result.workflow_report.to_dict(),
+        "verification": result.verification.model_dump(mode="json"),
+    }
     if json_output:
-        typer.echo(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
-        _render_run(report)
-    raise typer.Exit(code=report.exit_code)
+        _render_run(result.workflow_report)
+        status_style = "bold green" if result.verification.passed else "bold red"
+        console.print(f"Corrida inmutable: {result.run_dir}")
+        console.print(f"[{status_style}]Verificación {result.verification.status}[/{status_style}]")
+        console.print(
+            "Publicable: "
+            f"{'SÍ' if result.manifest.publishable else 'NO'} · "
+            f"Estado: {result.manifest.status.value}"
+        )
+    exit_code = result.workflow_report.exit_code
+    if result.workflow_report.succeeded and not result.verification.passed:
+        exit_code = 3
+    raise typer.Exit(code=exit_code)
 
 
 @validate_app.command("excel-ma")
@@ -745,6 +844,377 @@ def export_command(
     table.add_column("Salida")
     for artifact in report.artifacts:
         table.add_row(artifact.artifact, f"{artifact.rows:,}", artifact.output)
+    console.print(table)
+
+
+@app.command("publish")
+def publish_command(
+    period: Annotated[
+        str,
+        typer.Argument(help="Período YYYY-MM, YYYYMM o YYMM."),
+    ],
+    run_id: Annotated[
+        str,
+        typer.Option("--run", help="run_id VALIDATED que se publicará."),
+    ],
+    contract: Annotated[
+        str | None,
+        typer.Option("--contract", help="contract_id o ruta TOML."),
+    ] = None,
+    runs_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--runs-dir",
+            help="Raíz de corridas. Default: <repo>/runs.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Entrega el registro de publicación en JSON."),
+    ] = False,
+) -> None:
+    """Publica una corrida VALIDATED sin modificar la corrida original."""
+
+    try:
+        project = _load_selected_project(root, contract)
+        record, destination = publish_run(
+            project,
+            period,
+            run_id,
+            runs_root=runs_dir,
+        )
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps(
+                    {"status": "FAIL", "error": str(exc)},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            console.print(f"[bold red]Publicación fallida:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+    payload = {
+        "status": "PASS",
+        "destination": destination.as_posix(),
+        "publication": record.model_dump(mode="json"),
+    }
+    if json_output:
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        console.print(
+            f"[bold green]Publicación PASS[/bold green] · {record.period} · {record.run_id}"
+        )
+        console.print(f"Destino: {destination}")
+
+
+@app.command("verify")
+def verify_command(
+    target: Annotated[
+        Path,
+        typer.Argument(
+            help="Carpeta de corrida/publicación o paquete ZIP.",
+            exists=True,
+            resolve_path=True,
+        ),
+    ],
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto para contexto local.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Entrega el informe en JSON."),
+    ] = False,
+) -> None:
+    """Verifica manifest, hashes, tamaños y rutas seguras."""
+
+    try:
+        report = verify_target(target, repo_root=root)
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps(
+                    {"status": "FAIL", "error": str(exc)},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            console.print(f"[bold red]Verificación fallida:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+    if json_output:
+        typer.echo(json.dumps(report.model_dump(mode="json"), ensure_ascii=False, indent=2))
+    else:
+        style = "bold green" if report.passed else "bold red"
+        console.print(f"[{style}]Verificación {report.status}[/{style}] · {report.target}")
+        console.print(
+            f"Archivos comprobados: {report.checked_files} · bytes: {report.checked_bytes:,}"
+        )
+        if report.missing_files:
+            console.print(f"Faltantes: {list(report.missing_files)}")
+        if report.mismatched_files:
+            console.print(f"Hashes distintos: {list(report.mismatched_files)}")
+        if report.unsafe_paths:
+            console.print(f"Rutas inseguras: {list(report.unsafe_paths)}")
+        if report.unexpected_files:
+            console.print(f"Archivos inesperados: {list(report.unexpected_files)}")
+        if report.warnings:
+            console.print(f"Advertencias: {list(report.warnings)}")
+        if report.errors:
+            console.print(f"Errores: {list(report.errors)}")
+    raise typer.Exit(code=0 if report.passed else 2)
+
+
+@app.command("doctor")
+def doctor_command(
+    period: Annotated[
+        str,
+        typer.Argument(help="Período YYYY-MM, YYYYMM o YYMM."),
+    ],
+    contract: Annotated[
+        str | None,
+        typer.Option("--contract", help="contract_id o ruta TOML."),
+    ] = None,
+    runs_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--runs-dir",
+            help="Raíz de corridas. Default: <repo>/runs.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    minimum_free_gib: Annotated[
+        float,
+        typer.Option(
+            "--minimum-free-gib",
+            min=0.0,
+            help="Umbral mínimo adicional de espacio libre.",
+        ),
+    ] = 10.0,
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Entrega el diagnóstico en JSON."),
+    ] = False,
+) -> None:
+    """Diagnostica Git, insumos, filesystem y espacio para snapshots."""
+
+    try:
+        project = _load_selected_project(root, contract)
+        report = run_doctor(
+            project,
+            period,
+            runs_root=runs_dir,
+            minimum_free_gib=minimum_free_gib,
+        )
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps(
+                    {"status": "FAIL", "error": str(exc)},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            console.print(f"[bold red]Doctor falló:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+    if json_output:
+        typer.echo(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        styles = {"PASS": "green", "WARNING": "yellow", "FAIL": "red"}
+        console.print(
+            f"[bold {styles[report.status]}]Doctor {report.status}[/bold {styles[report.status]}]"
+        )
+        table = Table(title=f"Entorno · {report.contract_id} · {report.period}")
+        table.add_column("Estado")
+        table.add_column("Control")
+        table.add_column("Detalle")
+        for check in report.checks:
+            table.add_row(
+                f"[{styles[check.status]}]{check.status}[/{styles[check.status]}]",
+                check.check_id,
+                check.message,
+            )
+        console.print(table)
+    raise typer.Exit(code=0 if report.passed else 2)
+
+
+@runs_app.command("list")
+def runs_list_command(
+    period: Annotated[str, typer.Argument(help="Período YYYY-MM, YYYYMM o YYMM.")],
+    contract: Annotated[
+        str | None,
+        typer.Option("--contract", help="contract_id o ruta TOML."),
+    ] = None,
+    runs_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--runs-dir",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Lista corridas del contrato y período."""
+
+    project = _load_selected_project(root, contract)
+    parsed = parse_period(period)
+    repository = RunRepository(project.repo_root, runs_dir)
+    rows: list[dict[str, object]] = []
+    for run_dir in repository.list_runs(
+        project.contract.contract_id,
+        parsed.yyyymm,
+    ):
+        try:
+            manifest = repository.load_manifest(run_dir)
+            rows.append(
+                {
+                    "run_id": manifest.run_id,
+                    "status": manifest.status.value,
+                    "publishable": manifest.publishable,
+                    "duration_seconds": manifest.lifecycle.duration_seconds,
+                    "run_dir": run_dir.as_posix(),
+                }
+            )
+        except (OSError, ValueError, MaDvcError):
+            state_path = run_dir / "run_state.json"
+            state: dict[str, object] = {}
+            if state_path.is_file():
+                try:
+                    loaded = json.loads(state_path.read_text(encoding="utf-8"))
+                except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                    loaded = {}
+                if isinstance(loaded, dict):
+                    state = loaded
+            rows.append(
+                {
+                    "run_id": run_dir.name,
+                    "status": str(state.get("status", "UNSEALED_OR_INVALID")),
+                    "run_dir": run_dir.as_posix(),
+                    "error": state.get("error"),
+                }
+            )
+    if json_output:
+        typer.echo(json.dumps(rows, ensure_ascii=False, indent=2))
+        return
+    table = Table(title=f"Corridas {project.contract.contract_id} · {parsed.yyyymm}")
+    table.add_column("run_id")
+    table.add_column("Estado")
+    table.add_column("Publicable")
+    table.add_column("Duración", justify="right")
+    for row in rows:
+        duration = row.get("duration_seconds")
+        duration_text = (
+            f"{duration:.2f} s"
+            if isinstance(duration, (int, float)) and not isinstance(duration, bool)
+            else ""
+        )
+        table.add_row(
+            str(row["run_id"]),
+            str(row["status"]),
+            str(row.get("publishable", "")),
+            duration_text,
+        )
+    console.print(table)
+
+
+@runs_app.command("show")
+def runs_show_command(
+    period: Annotated[str, typer.Argument(help="Período YYYY-MM, YYYYMM o YYMM.")],
+    run_id: Annotated[str, typer.Option("--run", help="run_id a inspeccionar.")],
+    contract: Annotated[
+        str | None,
+        typer.Option("--contract", help="contract_id o ruta TOML."),
+    ] = None,
+    runs_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--runs-dir",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Muestra el manifest de una corrida."""
+
+    project = _load_selected_project(root, contract)
+    parsed = parse_period(period)
+    repository = RunRepository(project.repo_root, runs_dir)
+    run_dir = repository.resolve_run(
+        project.contract.contract_id,
+        parsed.yyyymm,
+        run_id,
+    )
+    manifest = repository.load_manifest(run_dir)
+    if json_output:
+        typer.echo(json.dumps(manifest.model_dump(mode="json"), ensure_ascii=False, indent=2))
+        return
+    table = Table(title=manifest.run_id, show_header=False, box=None)
+    table.add_column("Campo", style="bold")
+    table.add_column("Valor")
+    table.add_row("Estado", manifest.status.value)
+    table.add_row("Período", manifest.period)
+    table.add_row("Commit", str(manifest.git.short_commit))
+    table.add_row("Dirty", str(manifest.git.dirty))
+    table.add_row("Publicable", str(manifest.publishable))
+    table.add_row("Duración", f"{manifest.lifecycle.duration_seconds:.2f} s")
+    table.add_row("Archivos", str(len(manifest.files)))
+    table.add_row("Ruta", run_dir.as_posix())
     console.print(table)
 
 
