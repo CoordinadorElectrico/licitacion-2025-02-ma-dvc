@@ -1,0 +1,223 @@
+schema_version = "1.0.0"
+tender_id = "licitacion_2025_02"
+name = "Licitación de Suministro 2025/02"
+status = "productive"
+process_type = "exceptional_short_term_135_quinquies"
+supply_start = 2026-01-01
+supply_end = 2026-12-31
+
+[capabilities]
+ma_enabled = true
+dvc_enabled = true
+power_enabled = false
+base_variable_quantities = false
+block_subblocks = true
+offer_grouping = true
+
+[[data_sources]]
+source_id = "owners_master"
+path = "inputs/master/dvc/propietarios_objetivo_licitacion_2025_02.csv"
+schema_id = "owners_master@1"
+description = "Distribuidoras, propietarios, zonas y método de asignación."
+
+[[data_sources]]
+source_id = "assignment_dx"
+path = "inputs/monthly/{yyyymm}/dvc/asignacion_dx/Asignacion DX {yymm}Def.csv"
+schema_id = "assignment_dx@1"
+description = "Prorratas mensuales MCYF para distribuidoras no directas."
+
+[[data_sources]]
+source_id = "purchase_points"
+path = "inputs/semester/{semester}/dvc/puntos_compra/puntos_compra_licitacion_2025_02__{semester}.csv"
+schema_id = "purchase_points@1"
+description = "Catálogo semestral de puntos de compra por zona."
+
+[[data_sources]]
+source_id = "withdrawal_points"
+path = "inputs/semester/{semester}/dvc/diccionario_barras_retiro/diccionario_barras_retiro_fr__{semester}.csv"
+schema_id = "withdrawal_points@1"
+description = "Diccionario de barras y puntos de retiro."
+
+[[data_sources]]
+source_id = "award_act"
+path = "config/contracts/licitacion_2025_02.toml"
+schema_id = "contract_award@1"
+description = "Configuración adjudicada y fuentes normativas del contrato."
+
+[[electrical_points]]
+point_id = "alto_jahuel_220"
+official_name = "Alto Jahuel 220 kV"
+tension_kv = 220
+roles = ["offer"]
+aliases = ["A.JAHUEL", "ALTO JAHUEL", "ALTO JAHUEL 220"]
+
+[[electrical_points]]
+point_id = "charrua_220"
+official_name = "Charrúa 220 kV"
+tension_kv = 220
+roles = ["offer"]
+aliases = ["CHARRUA", "CHARRÚA", "CHARRUA 220", "CHARRÚA 220"]
+
+[[zones]]
+zone_id = "Z2"
+offer_point_ids = ["alto_jahuel_220"]
+purchase_points_source_id = "purchase_points"
+withdrawal_points_source_id = "withdrawal_points"
+distributor_ids = ["EMELCA", "LITORAL", "CGE_Z2"]
+
+[[zones]]
+zone_id = "Z3"
+offer_point_ids = ["charrua_220"]
+purchase_points_source_id = "purchase_points"
+withdrawal_points_source_id = "withdrawal_points"
+distributor_ids = [
+  "LUZ_LINARES",
+  "LUZ_PARRAL",
+  "COPELEC",
+  "FRONTEL",
+  "COELCHA",
+  "COOPELAN",
+  "SOCOEPA",
+  "CGE_Z3",
+]
+
+[[distributors]]
+distributor_id = "EMELCA"
+name = "Empresa Eléctrica de Melipilla, Colchagua y Maule S.A."
+zone_ids = ["Z2"]
+proration_method = "mcyf"
+allocation_source_id = "assignment_dx"
+
+[[distributors]]
+distributor_id = "LITORAL"
+name = "Compañía Eléctrica del Litoral S.A."
+zone_ids = ["Z2"]
+proration_method = "mcyf"
+allocation_source_id = "assignment_dx"
+
+[[distributors]]
+distributor_id = "CGE_Z2"
+name = "CGE Distribución S.A. — Zona 2"
+zone_ids = ["Z2"]
+proration_method = "direct"
+direct_assignment = true
+
+[[distributors]]
+distributor_id = "LUZ_LINARES"
+name = "Luz Linares S.A."
+zone_ids = ["Z3"]
+proration_method = "mcyf"
+allocation_source_id = "assignment_dx"
+
+[[distributors]]
+distributor_id = "LUZ_PARRAL"
+name = "Luz Parral S.A."
+zone_ids = ["Z3"]
+proration_method = "mcyf"
+allocation_source_id = "assignment_dx"
+
+[[distributors]]
+distributor_id = "COPELEC"
+name = "Cooperativa de Consumo de Energía Eléctrica Chillán Ltda."
+zone_ids = ["Z3"]
+proration_method = "mcyf"
+allocation_source_id = "assignment_dx"
+
+[[distributors]]
+distributor_id = "FRONTEL"
+name = "Empresa Eléctrica de la Frontera S.A."
+zone_ids = ["Z3"]
+proration_method = "mcyf"
+allocation_source_id = "assignment_dx"
+
+[[distributors]]
+distributor_id = "COELCHA"
+name = "Cooperativa Eléctrica Charrúa Ltda."
+zone_ids = ["Z3"]
+proration_method = "mcyf"
+allocation_source_id = "assignment_dx"
+
+[[distributors]]
+distributor_id = "COOPELAN"
+name = "Cooperativa Eléctrica Los Ángeles Ltda."
+zone_ids = ["Z3"]
+proration_method = "mcyf"
+allocation_source_id = "assignment_dx"
+
+[[distributors]]
+distributor_id = "SOCOEPA"
+name = "Sociedad Cooperativa de Consumo de Energía Eléctrica Paillaco Ltda."
+zone_ids = ["Z3"]
+proration_method = "mcyf"
+allocation_source_id = "assignment_dx"
+
+[[distributors]]
+distributor_id = "CGE_Z3"
+name = "CGE Distribución S.A. — Zona 3"
+zone_ids = ["Z3"]
+proration_method = "direct"
+direct_assignment = true
+
+[[time_segments]]
+segment_id = "A"
+name = "Segmento contractual A"
+definition = "Definición horaria y calendario establecida en las Bases 2025/02."
+
+[[time_segments]]
+segment_id = "B"
+name = "Segmento contractual B"
+definition = "Definición horaria y calendario establecida en las Bases 2025/02."
+
+[[time_segments]]
+segment_id = "C"
+name = "Segmento contractual C"
+definition = "Definición horaria y calendario establecida en las Bases 2025/02."
+
+[[blocks]]
+block_id = "A"
+name = "Bloque A"
+segment_ids = ["A"]
+quantity_type = "not_declared"
+
+[[blocks]]
+block_id = "B"
+name = "Bloque B"
+segment_ids = ["B"]
+quantity_type = "not_declared"
+
+[[blocks]]
+block_id = "C"
+name = "Bloque C"
+segment_ids = ["C"]
+quantity_type = "not_declared"
+
+[[offers]]
+offer_id = "A_B"
+block_ids = ["A", "B"]
+grouping_rule = "Oferta conjunta A/B conforme a las Bases 2025/02."
+independent = false
+
+[[offers]]
+offer_id = "C_B"
+block_ids = ["C", "B"]
+grouping_rule = "Oferta conjunta C/B conforme a las Bases 2025/02."
+independent = false
+
+[award]
+supplier_id = "ENEL_GENERACION"
+supplier_name = "Enel Generación Chile S.A."
+awarded_offer_ids = ["A_B", "C_B"]
+price_usd_mwh = "98.699"
+currency = "USD"
+award_source_id = "award_act"
+
+[energy_transformation]
+eij_enabled = true
+fpz_enabled = true
+reference_factor_enabled = true
+loss_factor_enabled = true
+modulation_enabled = true
+dvc_enabled = true
+formula_eij = "Eij = retiro efectivo asignado al contrato para el intervalo i y retiro j"
+formula_equivalent_energy = "Eeq = energia_punto_compra_kwh * fm_k / fm_po / -1000"
+formula_dvc = "DVC15 = energia_equivalente_mwh * MAi"

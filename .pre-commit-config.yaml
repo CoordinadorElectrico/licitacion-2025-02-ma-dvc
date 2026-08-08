@@ -73,7 +73,7 @@ repos:
         language: system
         pass_filenames: false
         files: >-
-          ^(config/(contracts|calendar|references)/.*\.toml|inputs/reference/.*\.csv|src/licitacion_2025_02/(domain|infrastructure|application)/.*\.py)$
+          ^(config/(contracts|calendar|references|tenders|validation)/.*\.toml|inputs/reference/.*\.csv|src/licitacion_2025_02/(domain|infrastructure|application)/.*\.py)$
 
       - id: configuration-schemas
         name: configuración · JSON Schema sincronizados
@@ -81,7 +81,15 @@ repos:
         language: system
         pass_filenames: false
         files: >-
-          ^(config/schemas/.*\.json|src/licitacion_2025_02/domain/(contract|calendar_config|reference_data)\.py|tools/config/generate_schemas\.py)$
+          ^(config/schemas/.*\.json|src/licitacion_2025_02/domain/(contract|calendar_config|reference_data|tender|validation)\.py|tools/config/generate_schemas\.py)$
+
+      - id: validation-schemas
+        name: validación formal · JSON Schema sincronizado
+        entry: uv run --locked --extra dev python tools/schemas/generate_validation_schemas.py --check
+        language: system
+        pass_filenames: false
+        files: >-
+          ^(config/schemas/validation/.*\.json|src/licitacion_2025_02/domain/validation\.py|tools/schemas/generate_validation_schemas\.py)$
 
       - id: artifact-schemas
         name: artefactos · JSON Schema sincronizados

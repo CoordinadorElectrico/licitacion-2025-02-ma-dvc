@@ -21,11 +21,20 @@ from licitacion_2025_02.application.monthly_workflow import MonthlyWorkflowBuild
 from licitacion_2025_02.application.project_configuration import load_project_configuration
 from licitacion_2025_02.application.run_service import ImmutableRunService
 from licitacion_2025_02.domain.runs import GitMetadata, RunStatus, RuntimeMetadata
+from licitacion_2025_02.domain.validation import (
+    ValidationCategory,
+    ValidationCheck,
+    ValidationDecision,
+    ValidationReport,
+    ValidationStatus,
+    summarize_checks,
+)
 from licitacion_2025_02.domain.workflow import (
     EXIT_SUCCESS,
     ExecutionStatus,
     StageExecution,
 )
+from licitacion_2025_02.infrastructure.validation_report_io import write_validation_report
 
 pytestmark = pytest.mark.integration
 
@@ -182,6 +191,51 @@ def test_full_immutable_run_becomes_validated_and_verifiable(
         )
 
     monkeypatch.setattr(MonthlyOrchestrator, "run", fake_run)
+
+    def fake_formal_validation(*args: Any, **kwargs: Any) -> ValidationReport:
+        run_id = str(kwargs["run_id"])
+        output_dir = Path(kwargs["output_dir"])
+        portable_root = Path(kwargs["portable_root"])
+        check = ValidationCheck(
+            check_id="integration.formal",
+            category=ValidationCategory.RUN_INTEGRITY,
+            status=ValidationStatus.PASS,
+            title="Validación formal simulada",
+            message="PASS",
+        )
+        report = ValidationReport(
+            report_id=f"validation-202606-{run_id}",
+            contract_id="licitacion_2025_02",
+            tender_id="licitacion_2025_02",
+            period="202606",
+            run_id=run_id,
+            generated_at_utc="2026-08-07T12:02:01+00:00",
+            status=ValidationStatus.PASS,
+            policy_id="test",
+            policy_sha256=_DIGEST,
+            artifact_set_sha256=_DIGEST,
+            duration_seconds=1.0,
+            rows_scanned=1,
+            rows_per_second=1.0,
+            checks=(check,),
+            summary=summarize_checks([check]),
+            decision=ValidationDecision(
+                preseal_eligible=True,
+                formal_status_accepted=True,
+                performance_gate_passed=True,
+                clean_run=True,
+                postseal_verification_status="PENDING",
+                publishable=False,
+            ),
+            performance_gate={"status": "PASS"},
+        )
+        return write_validation_report(
+            report,
+            output_dir,
+            portable_root=portable_root,
+        )
+
+    monkeypatch.setattr(service_module, "run_formal_validation", fake_formal_validation)
 
     result = ImmutableRunService(
         project,

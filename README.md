@@ -197,6 +197,26 @@ No es publicable.
 
 Guía operativa: `docs/OPERACION_MENSUAL.md`.
 
+
+## Controles formales
+
+Cada corrida completa ejecuta controles independientes de versiones anteriores y genera:
+
+```text
+validation/validation_report.json
+validation/validation_report.csv
+validation/validation_report.xlsx
+```
+
+Las categorías cubren insumos, coherencia licitación–contrato, precio/MA, energía, calendario,
+DVC, rendimiento e integridad. Los estados son `PASS`, `WARNING` y `FAIL`; la política productiva
+exige `PASS` para publicación oficial. La verificación criptográfica posterior al sellado se
+mantiene separada de la elegibilidad previa al sellado.
+
+```bat
+ma-dvc validate run 2026-06 --run <run_id>
+```
+
 ## Artefactos productivos
 
 Los schemas canónicos `2.0.0` son:
@@ -211,13 +231,16 @@ dvc_hour
 
 Cada CSV declara `schema_version` y `artifact_type`, usa encabezados exactos y se valida mediante Pydantic.
 
-La exportación a layout anterior es explícita:
+La exportación a layout anterior se origina desde una corrida inmutable validada:
 
 ```bat
-ma-dvc export 2026-06 --schema v0.3
+ma-dvc export 2026-06 --schema v0.3 --run <run_id>
+ma-dvc verify "exports\v0.3\licitacion_2025_02\202606\<run_id>"
 ```
 
-No recalcula resultados ni habilita una metodología alternativa.
+No recalcula resultados ni habilita una metodología alternativa. La salida contiene ocho
+artefactos, `export_manifest.json`, hashes, cardinalidades y una explicación explícita de los
+aliases legacy. El modo `--in-place` se conserva solo como transición no publicable.
 
 ## Calendario operacional
 

@@ -148,6 +148,8 @@ class RunWorkspaceBuilder:
                     self.project.calendar_path.resolve(),
                     self.project.cpi_registry_path.resolve(),
                     self.project.modulation_registry_path.resolve(),
+                    self.project.tender_path.resolve(),
+                    self.project.validation_path.resolve(),
                     *(path.resolve() for path in source_bundle.paths),
                     *((performance_budget,) if performance_budget.is_file() else ()),
                 )
@@ -296,9 +298,19 @@ class RunWorkspaceBuilder:
         contracts = config_root / "contracts"
         calendar = config_root / "calendar"
         references = config_root / "references"
+        tenders = config_root / "tenders"
         workflow = config_root / "workflow"
         performance = config_root / "performance"
-        for directory in (contracts, calendar, references, workflow, performance):
+        validation = config_root / "validation"
+        for directory in (
+            contracts,
+            calendar,
+            references,
+            tenders,
+            workflow,
+            performance,
+            validation,
+        ):
             directory.mkdir(parents=True, exist_ok=True)
 
         processed = run_paths.intermediate / "data" / "processed"
@@ -378,6 +390,22 @@ class RunWorkspaceBuilder:
         )
         written.append(modulation_path)
 
+        tender_path = tenders / "tender.toml"
+        tender_path.write_text(
+            mapping[self.project.tender_path.resolve()].read_text(encoding="utf-8"),
+            encoding="utf-8",
+            newline="\n",
+        )
+        written.append(tender_path)
+
+        validation_path = validation / "default.toml"
+        validation_path.write_text(
+            mapping[self.project.validation_path.resolve()].read_text(encoding="utf-8"),
+            encoding="utf-8",
+            newline="\n",
+        )
+        written.append(validation_path)
+
         if performance_budget is not None:
             performance_path = performance / "budgets.toml"
             performance_path.write_text(
@@ -392,6 +420,8 @@ class RunWorkspaceBuilder:
             self.project.contract.references.calendar_exceptions: _portable(calendar_path),
             self.project.contract.references.cpi_registry: _portable(cpi_path),
             self.project.contract.references.modulation_registry: _portable(modulation_path),
+            self.project.contract.references.tender_specification: _portable(tender_path),
+            self.project.contract.references.validation_policy: _portable(validation_path),
             **{
                 source_value: _portable(workflow_paths[key])
                 for key, source_value in self.project.contract.workflow.as_mapping().items()

@@ -66,6 +66,13 @@ from .referencing import (
     apply_purchase_point_restrictions,
     distribute_by_reference_factor,
 )
+from .tender import (
+    ElectricalPointConfig,
+    TenderCapabilities,
+    TenderProcessType,
+    TenderSpecification,
+    TenderZoneConfig,
+)
 from .workflow import ExecutionStatus, PlanStatus, WorkflowStage
 
 __all__ = [
@@ -83,6 +90,7 @@ __all__ = [
     "DvcHourCalculation",
     "DvcIntervalCalculation",
     "DvcIntervalContribution",
+    "ElectricalPointConfig",
     "EnergiaPuntoCompraIntervalV2",
     "ExecutionStatus",
     "IndexWindowResult",
@@ -103,6 +111,10 @@ __all__ = [
     "ReferenceRestrictionResult",
     "RestrictedReferenceFactor",
     "RetiroAsignadoIntervalV2",
+    "TenderCapabilities",
+    "TenderProcessType",
+    "TenderSpecification",
+    "TenderZoneConfig",
     "WorkflowConfig",
     "WorkflowStage",
     "ZoneId",

@@ -1,0 +1,699 @@
+{
+  "$defs": {
+    "AwardConfig": {
+      "additionalProperties": false,
+      "description": "Resultado adjudicado necesario para reproducir el contrato.",
+      "properties": {
+        "award_source_id": {
+          "minLength": 1,
+          "title": "Award Source Id",
+          "type": "string"
+        },
+        "awarded_offer_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Awarded Offer Ids",
+          "type": "array"
+        },
+        "currency": {
+          "pattern": "^[A-Z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "price_usd_mwh": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Price Usd Mwh"
+        },
+        "supplier_id": {
+          "minLength": 1,
+          "title": "Supplier Id",
+          "type": "string"
+        },
+        "supplier_name": {
+          "minLength": 1,
+          "title": "Supplier Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "supplier_id",
+        "supplier_name",
+        "awarded_offer_ids",
+        "price_usd_mwh",
+        "currency",
+        "award_source_id"
+      ],
+      "title": "AwardConfig",
+      "type": "object"
+    },
+    "DataSourceReference": {
+      "additionalProperties": false,
+      "description": "Referencia versionable a un maestro o dataset operativo.",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "schema_id": {
+          "minLength": 1,
+          "title": "Schema Id",
+          "type": "string"
+        },
+        "source_id": {
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "path",
+        "schema_id"
+      ],
+      "title": "DataSourceReference",
+      "type": "object"
+    },
+    "DistributorConfig": {
+      "additionalProperties": false,
+      "description": "Distribuidora y política de asignación aplicable.",
+      "properties": {
+        "allocation_source_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Allocation Source Id"
+        },
+        "direct_assignment": {
+          "default": false,
+          "title": "Direct Assignment",
+          "type": "boolean"
+        },
+        "distributor_id": {
+          "pattern": "^[A-Z0-9][A-Z0-9_]*$",
+          "title": "Distributor Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "proration_method": {
+          "$ref": "#/$defs/ProrationMethod"
+        },
+        "zone_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Zone Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "distributor_id",
+        "name",
+        "zone_ids",
+        "proration_method"
+      ],
+      "title": "DistributorConfig",
+      "type": "object"
+    },
+    "ElectricalPointConfig": {
+      "additionalProperties": false,
+      "description": "Punto eléctrico parametrizado sin acoplarlo a una licitación concreta.",
+      "properties": {
+        "aliases": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "official_name": {
+          "minLength": 1,
+          "title": "Official Name",
+          "type": "string"
+        },
+        "point_id": {
+          "pattern": "^[a-z0-9][a-z0-9_]*$",
+          "title": "Point Id",
+          "type": "string"
+        },
+        "roles": {
+          "items": {
+            "$ref": "#/$defs/ElectricalPointRole"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "tension_kv": {
+          "exclusiveMinimum": 0,
+          "title": "Tension Kv",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "point_id",
+        "official_name",
+        "tension_kv",
+        "roles"
+      ],
+      "title": "ElectricalPointConfig",
+      "type": "object"
+    },
+    "ElectricalPointRole": {
+      "description": "Roles que puede cumplir un punto eléctrico dentro del proceso.",
+      "enum": [
+        "offer",
+        "purchase",
+        "withdrawal"
+      ],
+      "title": "ElectricalPointRole",
+      "type": "string"
+    },
+    "EnergyTransformationConfig": {
+      "additionalProperties": false,
+      "description": "Transformaciones energéticas habilitadas por las Bases.",
+      "properties": {
+        "dvc_enabled": {
+          "title": "Dvc Enabled",
+          "type": "boolean"
+        },
+        "eij_enabled": {
+          "title": "Eij Enabled",
+          "type": "boolean"
+        },
+        "formula_dvc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formula Dvc"
+        },
+        "formula_eij": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formula Eij"
+        },
+        "formula_equivalent_energy": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formula Equivalent Energy"
+        },
+        "fpz_enabled": {
+          "title": "Fpz Enabled",
+          "type": "boolean"
+        },
+        "loss_factor_enabled": {
+          "title": "Loss Factor Enabled",
+          "type": "boolean"
+        },
+        "modulation_enabled": {
+          "title": "Modulation Enabled",
+          "type": "boolean"
+        },
+        "reference_factor_enabled": {
+          "title": "Reference Factor Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "eij_enabled",
+        "fpz_enabled",
+        "reference_factor_enabled",
+        "loss_factor_enabled",
+        "modulation_enabled",
+        "dvc_enabled"
+      ],
+      "title": "EnergyTransformationConfig",
+      "type": "object"
+    },
+    "OfferGroupConfig": {
+      "additionalProperties": false,
+      "description": "Regla de agrupación de bloques dentro de una oferta.",
+      "properties": {
+        "block_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Block Ids",
+          "type": "array"
+        },
+        "grouping_rule": {
+          "minLength": 1,
+          "title": "Grouping Rule",
+          "type": "string"
+        },
+        "independent": {
+          "title": "Independent",
+          "type": "boolean"
+        },
+        "offer_id": {
+          "pattern": "^[A-Z0-9][A-Z0-9_]*$",
+          "title": "Offer Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "offer_id",
+        "block_ids",
+        "grouping_rule",
+        "independent"
+      ],
+      "title": "OfferGroupConfig",
+      "type": "object"
+    },
+    "ProrationMethod": {
+      "description": "Métodos declarativos de asignación o prorrata contractual.",
+      "enum": [
+        "direct",
+        "mcyf",
+        "contract_table",
+        "not_applicable"
+      ],
+      "title": "ProrationMethod",
+      "type": "string"
+    },
+    "QuantityType": {
+      "description": "Tipos de cantidades licitadas o adjudicadas.",
+      "enum": [
+        "base",
+        "variable",
+        "combined",
+        "not_declared"
+      ],
+      "title": "QuantityType",
+      "type": "string"
+    },
+    "SupplyBlockConfig": {
+      "additionalProperties": false,
+      "description": "Bloque o subbloque licitado.",
+      "properties": {
+        "base_quantity_gwh": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Quantity Gwh"
+        },
+        "block_id": {
+          "pattern": "^[A-Z0-9][A-Z0-9_]*$",
+          "title": "Block Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "parent_block_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Block Id"
+        },
+        "quantity_type": {
+          "$ref": "#/$defs/QuantityType",
+          "default": "not_declared"
+        },
+        "segment_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Segment Ids",
+          "type": "array"
+        },
+        "variable_quantity_gwh": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Variable Quantity Gwh"
+        }
+      },
+      "required": [
+        "block_id",
+        "name",
+        "segment_ids"
+      ],
+      "title": "SupplyBlockConfig",
+      "type": "object"
+    },
+    "TenderCapabilities": {
+      "additionalProperties": false,
+      "description": "Capacidades activadas por las Bases del proceso.",
+      "properties": {
+        "base_variable_quantities": {
+          "title": "Base Variable Quantities",
+          "type": "boolean"
+        },
+        "block_subblocks": {
+          "title": "Block Subblocks",
+          "type": "boolean"
+        },
+        "dvc_enabled": {
+          "title": "Dvc Enabled",
+          "type": "boolean"
+        },
+        "ma_enabled": {
+          "title": "Ma Enabled",
+          "type": "boolean"
+        },
+        "offer_grouping": {
+          "title": "Offer Grouping",
+          "type": "boolean"
+        },
+        "power_enabled": {
+          "title": "Power Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ma_enabled",
+        "dvc_enabled",
+        "power_enabled",
+        "base_variable_quantities",
+        "block_subblocks",
+        "offer_grouping"
+      ],
+      "title": "TenderCapabilities",
+      "type": "object"
+    },
+    "TenderProcessType": {
+      "description": "Familias de procesos soportadas por el motor parametrizable.",
+      "enum": [
+        "regular",
+        "exceptional_short_term_135_quinquies"
+      ],
+      "title": "TenderProcessType",
+      "type": "string"
+    },
+    "TenderStatus": {
+      "description": "Estado administrativo de una especificación de licitación.",
+      "enum": [
+        "draft",
+        "productive",
+        "retired"
+      ],
+      "title": "TenderStatus",
+      "type": "string"
+    },
+    "TenderZoneConfig": {
+      "additionalProperties": false,
+      "description": "Zona y catálogos eléctricos aplicables a una licitación.",
+      "properties": {
+        "distributor_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Distributor Ids",
+          "type": "array"
+        },
+        "offer_point_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Offer Point Ids",
+          "type": "array"
+        },
+        "purchase_points_source_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Purchase Points Source Id"
+        },
+        "withdrawal_points_source_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Withdrawal Points Source Id"
+        },
+        "zone_id": {
+          "pattern": "^Z[1-9][0-9]*$",
+          "title": "Zone Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "zone_id",
+        "offer_point_ids"
+      ],
+      "title": "TenderZoneConfig",
+      "type": "object"
+    },
+    "TimeSegmentConfig": {
+      "additionalProperties": false,
+      "description": "Segmento horario contractual reutilizable por bloques.",
+      "properties": {
+        "calendar_source_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calendar Source Id"
+        },
+        "definition": {
+          "minLength": 1,
+          "title": "Definition",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "segment_id": {
+          "pattern": "^[A-Z0-9][A-Z0-9_]*$",
+          "title": "Segment Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "segment_id",
+        "name",
+        "definition"
+      ],
+      "title": "TimeSegmentConfig",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Entidad licitación completa y reutilizable por distintos contratos.",
+  "properties": {
+    "award": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AwardConfig"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "blocks": {
+      "items": {
+        "$ref": "#/$defs/SupplyBlockConfig"
+      },
+      "title": "Blocks",
+      "type": "array"
+    },
+    "capabilities": {
+      "$ref": "#/$defs/TenderCapabilities"
+    },
+    "data_sources": {
+      "items": {
+        "$ref": "#/$defs/DataSourceReference"
+      },
+      "title": "Data Sources",
+      "type": "array"
+    },
+    "distributors": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/DistributorConfig"
+      },
+      "title": "Distributors",
+      "type": "array"
+    },
+    "electrical_points": {
+      "items": {
+        "$ref": "#/$defs/ElectricalPointConfig"
+      },
+      "title": "Electrical Points",
+      "type": "array"
+    },
+    "energy_transformation": {
+      "$ref": "#/$defs/EnergyTransformationConfig"
+    },
+    "name": {
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "offers": {
+      "items": {
+        "$ref": "#/$defs/OfferGroupConfig"
+      },
+      "title": "Offers",
+      "type": "array"
+    },
+    "process_type": {
+      "$ref": "#/$defs/TenderProcessType"
+    },
+    "schema_version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/TenderStatus"
+    },
+    "supply_end": {
+      "format": "date",
+      "title": "Supply End",
+      "type": "string"
+    },
+    "supply_start": {
+      "format": "date",
+      "title": "Supply Start",
+      "type": "string"
+    },
+    "tender_id": {
+      "pattern": "^[a-z0-9][a-z0-9_]*$",
+      "title": "Tender Id",
+      "type": "string"
+    },
+    "time_segments": {
+      "items": {
+        "$ref": "#/$defs/TimeSegmentConfig"
+      },
+      "title": "Time Segments",
+      "type": "array"
+    },
+    "zones": {
+      "items": {
+        "$ref": "#/$defs/TenderZoneConfig"
+      },
+      "title": "Zones",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "tender_id",
+    "name",
+    "status",
+    "process_type",
+    "supply_start",
+    "supply_end",
+    "capabilities",
+    "data_sources",
+    "electrical_points",
+    "zones",
+    "time_segments",
+    "blocks",
+    "offers",
+    "energy_transformation"
+  ],
+  "title": "TenderSpecification",
+  "type": "object"
+}

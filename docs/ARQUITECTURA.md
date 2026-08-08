@@ -274,3 +274,28 @@ comparación controlada de rendimiento v0.3/v0.4
 paquetes oficiales por audiencia
 UAT enero-junio y release
 ```
+
+## 15. Controles formales y compatibilidad
+
+La validación formal se ejecuta sobre los artefactos efectivos del workspace inmutable. El motor
+usa escáneres posicionales y acumuladores streaming para no reintroducir la regresión de
+rendimiento eliminada en Fase 8. Las invariantes críticas se verifican sobre todas las filas y la
+validación estructural Pydantic se aplica de forma muestral y sistemática.
+
+El informe formal distingue:
+
+```text
+preseal_eligibility     controles y gates antes de sellar
+postseal_verification  manifest, sidecar, tamaños y SHA-256 después de sellar
+```
+
+Una publicación exige ambos niveles, performance gate aprobado, Git limpio, corrida completa y
+snapshot `content_store`.
+
+`TenderSpecification` modela licitaciones de forma parametrizable. El runtime de v0.4.0 continúa
+soportando productivamente la topología Z2/Z3 de 2025/02; perfiles draft con otras zonas se cargan
+pero son rechazados por el capability gate hasta evolucionar los schemas y motores multi-zona.
+
+La exportación v0.3 es una proyección de ocho artefactos canónicos desde una corrida validada. No
+invoca código legacy ni recalcula resultados. Su manifest registra fuentes, hashes, filas,
+`output_set_sha256` y la semántica de `precio_contrato_usd_mwh` como alias histórico de PCi.

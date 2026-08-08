@@ -103,4 +103,4 @@ exports/
 .ma-dvc/
 
 # Corridas inmutables, almacén de contenido y publicaciones locales.
-runs/
+/runs/

@@ -15,6 +15,8 @@ from licitacion_2025_02.domain.reference_data import (
     ModulationFactor,
     ModulationRegistry,
 )
+from licitacion_2025_02.domain.tender import TenderSpecification
+from licitacion_2025_02.domain.validation import ValidationPolicy
 from licitacion_2025_02.infrastructure.paths import find_project_root
 
 SCHEMAS: tuple[tuple[str, type[Any]], ...] = (
@@ -24,6 +26,8 @@ SCHEMAS: tuple[tuple[str, type[Any]], ...] = (
     ("cpi_observation.schema.json", CpiObservation),
     ("modulation_registry.schema.json", ModulationRegistry),
     ("modulation_factor.schema.json", ModulationFactor),
+    ("tender.schema.json", TenderSpecification),
+    ("validation_policy.schema.json", ValidationPolicy),
 )
 
 

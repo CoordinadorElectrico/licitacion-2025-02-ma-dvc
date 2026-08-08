@@ -33,6 +33,11 @@ from .project_configuration import (
     load_project_configuration,
 )
 from .run_context import RunContext
+from .run_legacy_export import (
+    LegacyRunExportResult,
+    export_run_v03,
+    verify_legacy_export,
+)
 
 __all__ = [
     "DEFAULT_CONTRACT_PATH",
@@ -43,6 +48,7 @@ __all__ = [
     "ExcelMaValidationReport",
     "ExcelMaZoneValidation",
     "LegacyExportReport",
+    "LegacyRunExportResult",
     "MonthlyControlReport",
     "MonthlyOrchestrator",
     "MonthlyPaths",
@@ -57,10 +63,12 @@ __all__ = [
     "aggregate_dvc_hour_records",
     "calculate_dvc_interval_record",
     "calculate_purchase_point_distribution",
+    "export_run_v03",
     "export_v03",
     "load_project_configuration",
     "run_monthly_controls",
     "run_preflight",
     "validate_excel_ma",
     "validate_project_configuration",
+    "verify_legacy_export",
 ]

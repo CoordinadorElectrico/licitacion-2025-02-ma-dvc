@@ -232,15 +232,32 @@ runs/_published/licitacion_2025_02/202606/<run_id>/
 `current.json` identifica la publicación vigente y puede apuntar a una nueva publicación posterior;
 los directorios publicados permanecen inmutables.
 
-## 12. Exportación de compatibilidad
 
-Después de una corrida v2 validada, la exportación de layout anterior sigue siendo explícita:
+## 11.1 Validación formal de la corrida
+
+Antes de publicar, inspeccione los tres informes generados dentro de la corrida:
 
 ```bat
-ma-dvc export 2026-06 --schema v0.3
+ma-dvc validate run 2026-06 --run <run_id>
+dir "runs\licitacion_2025_02\202606\<run_id>\validation"
 ```
 
-No recalcula MA ni DVC y no forma parte de la metodología productiva.
+Deben existir `validation_report.json`, `validation_report.csv` y `validation_report.xlsx`. Para la
+operación oficial el resultado requerido es `PASS`, el performance gate debe ser `PASS` y la
+verificación post-sellado debe aprobar. Un `FAIL` bloquea `VALIDATED` y `PUBLISHED`.
+
+## 12. Exportación de compatibilidad
+
+Después de una corrida v2 validada, la exportación de layout anterior se ejecuta por `run_id`:
+
+```bat
+ma-dvc export 2026-06 --schema v0.3 --run <run_id>
+ma-dvc verify "exports\v0.3\licitacion_2025_02\202606\<run_id>"
+```
+
+No recalcula MA ni DVC, genera ocho artefactos y un manifest verificable. No vuelva a ejecutar el
+exportador para el mismo `run_id`: la carpeta es inmutable. `--in-place` existe solo para transición
+y no se utiliza en publicación oficial.
 
 ## 13. Cierre operativo
 

@@ -28,7 +28,9 @@ from .application.project_configuration import (
     load_project_configuration,
 )
 from .application.publication import publish_run, verify_target
+from .application.run_legacy_export import export_run_v03
 from .application.run_service import ImmutableRunService
+from .application.run_validation import validate_sealed_run
 from .domain.errors import MaDvcError
 from .domain.period import parse_period
 from .domain.runs import SnapshotMode
@@ -628,6 +630,69 @@ def run_command(
     raise typer.Exit(code=exit_code)
 
 
+@validate_app.command("run")
+def validate_run_command(
+    period: Annotated[str, typer.Argument(help="Período YYYY-MM, YYYYMM o YYMM.")],
+    run_id: Annotated[str, typer.Option("--run", help="run_id sellado a validar.")],
+    contract: Annotated[
+        str | None,
+        typer.Option("--contract", help="contract_id o ruta TOML."),
+    ] = None,
+    runs_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--runs-dir",
+            help="Raíz de corridas. Default: <repo>/runs.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Entrega la validación sellada en JSON."),
+    ] = False,
+) -> None:
+    """Valida manifest, hashes, controles formales y gates de publicación."""
+
+    try:
+        project = _load_selected_project(root, contract)
+        result = validate_sealed_run(
+            project,
+            period,
+            run_id,
+            runs_root=runs_dir,
+        )
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
+            )
+        else:
+            console.print(f"[bold red]Validación de corrida fallida:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    if json_output:
+        typer.echo(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        style = "bold green" if result.passed else "bold red"
+        console.print(f"[{style}]Validación {result.status}[/{style}] · {result.run_id}")
+        console.print(f"Publicable: {'SÍ' if result.publishable else 'NO'}")
+        if result.errors:
+            console.print(f"Bloqueos: {list(result.errors)}")
+    raise typer.Exit(code=0 if result.passed else 2)
+
+
 @validate_app.command("excel-ma")
 def validate_excel_ma_command(
     period: Annotated[
@@ -780,6 +845,33 @@ def export_command(
             help="Esquema de compatibilidad. En v0.4.0 se admite únicamente v0.3.",
         ),
     ] = "v0.3",
+    run_id: Annotated[
+        str | None,
+        typer.Option(
+            "--run",
+            help="run_id VALIDATED y verificado que origina la exportación oficial.",
+        ),
+    ] = None,
+    runs_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--runs-dir",
+            help="Raíz de corridas. Default: <repo>/runs.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    in_place: Annotated[
+        bool,
+        typer.Option(
+            "--in-place",
+            help=(
+                "Modo transitorio: exporta desde data/processed y reports. "
+                "No es apto para publicación oficial."
+            ),
+        ),
+    ] = False,
     root: Annotated[
         Path | None,
         typer.Option(
@@ -794,7 +886,9 @@ def export_command(
         Path | None,
         typer.Option(
             "--output-dir",
-            help="Directorio de salida. Default: exports/v0.3/YYYYMM.",
+            help=(
+                "Directorio alternativo. Por defecto: exports/v0.3/<contract>/<period>/<run_id>."
+            ),
             file_okay=False,
             dir_okay=True,
             resolve_path=True,
@@ -805,15 +899,53 @@ def export_command(
         typer.Option("--json", help="Entrega el informe de exportación en JSON."),
     ] = False,
 ) -> None:
-    """Exporta artefactos canónicos a un esquema histórico explícito."""
+    """Exporta artefactos v2 sin recálculo a un layout histórico verificable."""
 
     if schema.lower() != "v0.3":
         raise typer.BadParameter(
             "Solo se admite --schema v0.3. La salida productiva principal es v2."
         )
+    if run_id is not None and in_place:
+        raise typer.BadParameter("--run y --in-place son excluyentes.")
+    if run_id is None and not in_place:
+        raise typer.BadParameter(
+            "La exportación oficial exige --run <run_id>. Use --in-place solo para "
+            "compatibilidad transitoria no publicable."
+        )
 
     try:
         project = _load_selected_project(root, contract)
+        if run_id is not None:
+            result = export_run_v03(
+                project,
+                period,
+                run_id,
+                runs_root=runs_dir,
+                output_dir=output_dir,
+            )
+            payload = result.model_dump(mode="json")
+            if json_output:
+                typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+                return
+            console.print(
+                f"[bold green]Exportación PASS[/bold green] · "
+                f"{result.manifest.period} · {result.manifest.target_schema}"
+            )
+            console.print(f"Corrida: {result.manifest.run_id}")
+            console.print(f"Destino: {result.destination}")
+            table = Table(title="Artefactos exportados")
+            table.add_column("Artefacto")
+            table.add_column("Filas", justify="right")
+            table.add_column("SHA-256")
+            for manifest_artifact in result.manifest.artifacts:
+                table.add_row(
+                    manifest_artifact.artifact,
+                    f"{manifest_artifact.rows:,}",
+                    manifest_artifact.output_sha256[:16],
+                )
+            console.print(table)
+            return
+
         report = export_v03(
             project.repo_root,
             period,
@@ -837,13 +969,18 @@ def export_command(
         typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
         return
 
-    console.print(f"[bold green]Exportación PASS[/bold green] · {report.period} · {report.schema}")
+    console.print(
+        f"[bold yellow]Exportación transitoria PASS[/bold yellow] · "
+        f"{report.period} · {report.schema}"
+    )
     table = Table(title="Artefactos exportados")
     table.add_column("Artefacto")
     table.add_column("Filas", justify="right")
     table.add_column("Salida")
-    for artifact in report.artifacts:
-        table.add_row(artifact.artifact, f"{artifact.rows:,}", artifact.output)
+    for exported_artifact in report.artifacts:
+        table.add_row(
+            exported_artifact.artifact, f"{exported_artifact.rows:,}", exported_artifact.output
+        )
     console.print(table)
 
 
@@ -927,7 +1064,7 @@ def verify_command(
     target: Annotated[
         Path,
         typer.Argument(
-            help="Carpeta de corrida/publicación o paquete ZIP.",
+            help="Carpeta de corrida, publicación, exportación v0.3 o paquete ZIP.",
             exists=True,
             resolve_path=True,
         ),
@@ -947,7 +1084,7 @@ def verify_command(
         typer.Option("--json", help="Entrega el informe en JSON."),
     ] = False,
 ) -> None:
-    """Verifica manifest, hashes, tamaños y rutas seguras."""
+    """Verifica corridas, publicaciones, exportaciones y paquetes ZIP."""
 
     try:
         report = verify_target(target, repo_root=root)

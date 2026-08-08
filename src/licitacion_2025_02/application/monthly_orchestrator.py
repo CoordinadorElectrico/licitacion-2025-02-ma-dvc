@@ -264,6 +264,7 @@ class MonthlyOrchestrator:
         dry_run: bool = False,
         resume: bool = False,
         force: bool = False,
+        defer_controls: bool = False,
         progress_callback: StageProgressCallback | None = None,
     ) -> WorkflowRunReport:
         if resume and force:
@@ -326,6 +327,23 @@ class MonthlyOrchestrator:
                             duration_seconds=perf_counter() - stage_clock,
                             return_code=0,
                             message=f"Preflight {plan.preflight.status}.",
+                            outputs=(),
+                        )
+                    )
+                    current_definition = None
+                    continue
+
+                if defer_controls and definition.stage == WorkflowStage.CONTROLS:
+                    executions.append(
+                        StageExecution(
+                            stage=definition.stage,
+                            title=definition.title,
+                            status=ExecutionStatus.SKIPPED,
+                            started_at_utc=stage_started,
+                            finished_at_utc=utc_now_iso(),
+                            duration_seconds=perf_counter() - stage_clock,
+                            return_code=0,
+                            message="Controles diferidos al sellado de la corrida inmutable.",
                             outputs=(),
                         )
                     )

@@ -42,6 +42,8 @@ zero_energy_tolerance_mwh = "0.000000000001"
 calendar_exceptions = "config/calendar/exceptions.toml"
 cpi_registry = "config/references/cpi.toml"
 modulation_registry = "config/references/modulation.toml"
+tender_specification = "config/tenders/licitacion_2025_02.toml"
+validation_policy = "config/validation/default.toml"
 
 [[offer_points]]
 zone = "Z2"

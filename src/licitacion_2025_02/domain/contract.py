@@ -175,6 +175,8 @@ class ReferencePaths(StrictModel):
     calendar_exceptions: str = Field(min_length=1)
     cpi_registry: str = Field(min_length=1)
     modulation_registry: str = Field(min_length=1)
+    tender_specification: str = Field(min_length=1)
+    validation_policy: str = Field(min_length=1)
 
 
 class WorkflowConfig(StrictModel):

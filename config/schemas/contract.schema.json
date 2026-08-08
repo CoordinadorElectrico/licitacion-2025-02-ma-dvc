@@ -393,12 +393,24 @@
           "minLength": 1,
           "title": "Modulation Registry",
           "type": "string"
+        },
+        "tender_specification": {
+          "minLength": 1,
+          "title": "Tender Specification",
+          "type": "string"
+        },
+        "validation_policy": {
+          "minLength": 1,
+          "title": "Validation Policy",
+          "type": "string"
         }
       },
       "required": [
         "calendar_exceptions",
         "cpi_registry",
-        "modulation_registry"
+        "modulation_registry",
+        "tender_specification",
+        "validation_policy"
       ],
       "title": "ReferencePaths",
       "type": "object"

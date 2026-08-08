@@ -274,13 +274,20 @@ completa, limpia, inmovilizada y aprobada puede publicarse.
 
 ### Fase 10 — Controles formales
 
+**Estado:** implementación completada; aceptación funcional real pendiente.
+
+- [x] Modelar licitaciones y capacidades parametrizables.
+- [x] Incorporar capability gate entre licitación, contrato y runtime Z2/Z3.
+- [x] Definir política, tolerancias y schemas de validación.
+- [x] Generar `validation_report.json`, `.csv` y `.xlsx`.
+- [x] Ampliar validaciones de insumos, precio/MA, energía, calendario y DVC.
+- [x] Integrar performance gate y medición del propio framework de controles.
+- [x] Separar elegibilidad pre-sellado de verificación criptográfica post-sellado.
+- [x] Bloquear `VALIDATED` y `PUBLISHED` ante fallas formales o de integridad.
+- [x] Implementar exportación inmutable y verificable `v2 → v0.3` por `run_id`.
 - [ ] Ejecutar una corrida inmutable end-to-end real sobre junio de 2026.
-- [ ] Verificar la exportación real `v2 → v0.3` sobre la corrida validada.
-- [ ] Ampliar validaciones de insumos, schemas y cardinalidades.
-- [ ] Conciliar precio, MA, energía, DVC y baseline 2026S1.
-- [ ] Validar calendario y cobertura temporal.
-- [ ] Consolidar severidades `PASS`, `WARNING`, `FAIL` e `inspect`.
-- [ ] Confirmar que ninguna falla crítica llegue a `VALIDATED` o `PUBLISHED`.
+- [ ] Confirmar `PASS` formal, performance e integridad sobre la corrida real.
+- [ ] Verificar la exportación real `v2 → v0.3` y publicar junio.
 
 ### Fase 11 — Pruebas y CI
 
@@ -388,7 +395,7 @@ Reglas:
 | 7 | Completada | `feat/040-motor-dvc` | 2026-08-06 | dominio DVC modular, paridad y aislamiento histórico |
 | 8 | Completada | `feat/040-cli-orquestador` | 2026-08-07 | selector contractual, orquestador, hot paths rápidos y corrida completa |
 | 9 | Completada | `feat/040-runs-inmutables` | 2026-08-07 | run_id, snapshots, manifests, verify, publish, doctor y performance gates |
-| 10 | Pendiente |  |  |  |
+| 10 | En aceptación | `feat/040-controles-formales` | 2026-08-08 | controles formales, gates y exportación v0.3 implementados; falta corrida real |
 | 11 | Pendiente |  |  |  |
 | 12 | Pendiente |  |  |  |
 | 13 | Pendiente |  |  |  |

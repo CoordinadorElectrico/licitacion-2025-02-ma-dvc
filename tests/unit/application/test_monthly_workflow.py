@@ -30,7 +30,13 @@ def test_builder_creates_complete_ordered_graph() -> None:
         "inputs/semester/2026S1/dvc/factores_referenciacion/FR_Tablas_1erSem2026.xlsx"
     )
     assert builder.paths.controls_report.as_posix().endswith(
-        "reports/validation/202606/controles_mensuales__202606.json"
+        "reports/validation/202606/validation_report.json"
+    )
+    assert builder.paths.controls_report_csv.as_posix().endswith(
+        "reports/validation/202606/validation_report.csv"
+    )
+    assert builder.paths.controls_report_xlsx.as_posix().endswith(
+        "reports/validation/202606/validation_report.xlsx"
     )
 
 
