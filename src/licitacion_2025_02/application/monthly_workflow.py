@@ -125,6 +125,8 @@ class MonthlyPaths:
     ma_workbook: Path
     ma_workbook_manifest: Path
     controls_report: Path
+    controls_report_csv: Path
+    controls_report_xlsx: Path
 
     @property
     def external_inputs(self) -> tuple[Path, ...]:
@@ -552,9 +554,10 @@ class MonthlyWorkflowBuilder:
                 "DVC_Licitacion2025_02__{yyyymm}__manifest.json",
             )
         ).format(yyyymm=yyyymm, yymm=yymm)
-        controls_report = (
-            reports_dir / "validation" / yyyymm / f"controles_mensuales__{yyyymm}.json"
-        )
+        validation_dir = reports_dir / "validation" / yyyymm
+        controls_report = validation_dir / "validation_report.json"
+        controls_report_csv = validation_dir / "validation_report.csv"
+        controls_report_xlsx = validation_dir / "validation_report.xlsx"
 
         cpi_dataset = resolve_path(self.repo_root, self.project.cpi_dataset.path)
         modulation_dataset = resolve_path(
@@ -598,6 +601,8 @@ class MonthlyWorkflowBuilder:
             ma_workbook=ma_workbook,
             ma_workbook_manifest=ma_workbook_manifest,
             controls_report=controls_report,
+            controls_report_csv=controls_report_csv,
+            controls_report_xlsx=controls_report_xlsx,
         )
 
     def _command(
@@ -625,6 +630,7 @@ class MonthlyWorkflowBuilder:
             self.project.cpi_registry_path,
             self.project.modulation_registry_path,
             self.project.tender_path,
+            self.project.validation_path,
             self.paths.cpi_dataset,
             self.paths.modulation_dataset,
             *self.config.paths,
@@ -893,8 +899,11 @@ class MonthlyWorkflowBuilder:
             ),
             StageDefinition(
                 stage=WorkflowStage.CONTROLS,
-                title="Controles mínimos",
-                description="Valida schemas, cobertura temporal e identidades económicas.",
+                title="Controles formales",
+                description=(
+                    "Valida insumos, contrato, precio/MA, energía, calendario, "
+                    "DVC, rendimiento e integridad."
+                ),
                 commands=(),
                 inputs=(
                     *self.paths.ma_by_zone.values(),
@@ -903,7 +912,11 @@ class MonthlyWorkflowBuilder:
                     self.paths.dvc_interval,
                     self.paths.dvc_hour,
                 ),
-                outputs=(self.paths.controls_report,),
+                outputs=(
+                    self.paths.controls_report,
+                    self.paths.controls_report_csv,
+                    self.paths.controls_report_xlsx,
+                ),
                 signature_inputs=(
                     *common_signature,
                     *self.paths.ma_by_zone.values(),
@@ -939,6 +952,8 @@ class MonthlyWorkflowBuilder:
                     self.paths.dvc_workbook,
                     self.paths.dvc_manifest,
                     self.paths.controls_report,
+                    self.paths.controls_report_csv,
+                    self.paths.controls_report_xlsx,
                 ),
                 outputs=(self.paths.ma_workbook, self.paths.ma_workbook_manifest),
                 signature_inputs=(
@@ -949,6 +964,8 @@ class MonthlyWorkflowBuilder:
                     self.paths.dvc_workbook,
                     self.paths.dvc_manifest,
                     self.paths.controls_report,
+                    self.paths.controls_report_csv,
+                    self.paths.controls_report_xlsx,
                     scripts_dir / "generar_reporte_ma_excel.py",
                 ),
                 internal_action=InternalAction.REPORT_INVENTORY,
