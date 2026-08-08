@@ -42,7 +42,12 @@ def test_find_powershell_reports_absence(monkeypatch: pytest.MonkeyPatch) -> Non
         excel_module._find_powershell_executable()
 
 
-def test_recalculation_is_windows_only(tmp_path: Path) -> None:
+def test_recalculation_is_windows_only(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(os, "name", "posix")
+
     with pytest.raises(ExecutionError, match="solo está disponible en Windows"):
         excel_module.recalculate_workbook_with_excel(tmp_path / "missing.xlsx")
 
