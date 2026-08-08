@@ -162,7 +162,7 @@ ignore = ["E501"]
 "tests/**/*.py" = ["S101"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["licitacion_2025_02"]
+known-first-party = ["licitacion_2025_02", "tools"]
 
 [tool.ruff.format]
 quote-style = "double"

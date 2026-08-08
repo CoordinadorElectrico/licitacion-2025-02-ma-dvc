@@ -49,7 +49,7 @@ def test_excel_com_is_manual_and_requires_dedicated_windows_runner() -> None:
     assert "pull_request:" not in workflow
     assert "push:" not in workflow
     assert "[self-hosted, Windows, X64, excel]" in workflow
-    assert "RUN_EXCEL_COM_TESTS: \"1\"" in workflow
+    assert 'RUN_EXCEL_COM_TESTS: "1"' in workflow
     assert "pytest -q -m excel_com" in workflow
 
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -16,7 +18,7 @@ pytestmark = pytest.mark.unit
 
 
 def _simulate_windows(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(excel_module.os, "name", "nt")
+    monkeypatch.setattr(os, "name", "nt")
     monkeypatch.setattr(excel_module, "_find_powershell_executable", lambda: "pwsh.exe")
 
 
@@ -27,14 +29,14 @@ def test_find_powershell_prefers_first_available(monkeypatch: pytest.MonkeyPatch
         observed.append(name)
         return "C:/PowerShell/powershell.exe" if name == "powershell.exe" else None
 
-    monkeypatch.setattr(excel_module.shutil, "which", fake_which)
+    monkeypatch.setattr(shutil, "which", fake_which)
 
     assert excel_module._find_powershell_executable().endswith("powershell.exe")
     assert observed == ["powershell.exe"]
 
 
 def test_find_powershell_reports_absence(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(excel_module.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
 
     with pytest.raises(ExecutionError, match="No se encontró"):
         excel_module._find_powershell_executable()
@@ -74,7 +76,7 @@ def test_recalculation_invokes_encoded_powershell(
         captured["kwargs"] = kwargs
         return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
 
-    monkeypatch.setattr(excel_module.subprocess, "run", fake_run)
+    monkeypatch.setattr(subprocess, "run", fake_run)
 
     excel_module.recalculate_workbook_with_excel(workbook_path, timeout_seconds=7)
 
@@ -112,7 +114,7 @@ def test_recalculation_wraps_process_failures(
     def fail(*_args: object, **_kwargs: object) -> NoReturn:
         raise failure_factory()
 
-    monkeypatch.setattr(excel_module.subprocess, "run", fail)
+    monkeypatch.setattr(subprocess, "run", fail)
 
     with pytest.raises(ExecutionError, match=message):
         excel_module.recalculate_workbook_with_excel(workbook_path, timeout_seconds=1)
@@ -131,7 +133,7 @@ def test_recalculation_reports_powershell_diagnostics(
         stdout="detalle salida",
         stderr="detalle error",
     )
-    monkeypatch.setattr(excel_module.subprocess, "run", lambda *_args, **_kwargs: result)
+    monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: result)
 
     with pytest.raises(ExecutionError, match="detalle error"):
         excel_module.recalculate_workbook_with_excel(workbook_path)

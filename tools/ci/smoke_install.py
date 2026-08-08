@@ -120,7 +120,7 @@ def run_smoke_install(
         encoding="utf-8",
         newline="\n",
     )
-    report = {
+    report: dict[str, object] = {
         "schema_version": "1.0.0",
         "status": "PASS",
         "platform": sys.platform,

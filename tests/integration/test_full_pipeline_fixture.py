@@ -65,10 +65,13 @@ def test_small_fixture_preserves_energy_and_values_each_interval_before_aggregat
     hourly = aggregate_dvc_hour(contributions)
 
     assert assignment.assigned_energy_kwh == Decimal("-2000.00")
-    assert sum(
-        (item.energy_before_losses_kwh for item in allocations),
-        start=Decimal("0"),
-    ) == assignment.assigned_energy_kwh
+    assert (
+        sum(
+            (item.energy_before_losses_kwh for item in allocations),
+            start=Decimal("0"),
+        )
+        == assignment.assigned_energy_kwh
+    )
     assert equivalent_energy == Decimal("2.1420000000")
     assert dvc == Decimal("-42.8400000000")
     assert hourly.interval_count_z2 == 4
