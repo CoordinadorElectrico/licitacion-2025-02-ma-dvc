@@ -90,6 +90,8 @@ markers = [
   "artifact: contratos y schemas de artefactos productivos",
   "run: corridas inmutables, verificación, publicación y reproducibilidad",
   "performance: presupuestos sintéticos de rendimiento y no regresión",
+  "golden: regresión contra resultados técnicos aprobados y versionados",
+  "excel_com: integración opcional con Microsoft Excel COM en Windows",
 ]
 xfail_strict = true
 
