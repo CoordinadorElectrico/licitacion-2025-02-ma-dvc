@@ -73,7 +73,7 @@ required-version = ">=0.12.2,<0.13"
 [tool.pytest.ini_options]
 minversion = "9.0"
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 addopts = [
   "-ra",
   "--strict-config",
@@ -115,7 +115,7 @@ source = [
 ]
 
 [tool.coverage.report]
-fail_under = 90
+fail_under = 80
 precision = 2
 show_missing = true
 skip_covered = true
@@ -196,6 +196,7 @@ files = [
   "tools/config",
   "tools/validation",
   "tools/schemas",
+  "tools/ci",
 ]
 exclude = [
   "^src/licitacion_2025_02/pipelines/",

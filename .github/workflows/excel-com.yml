@@ -1,0 +1,41 @@
+name: Excel COM opcional
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
+  UV_NO_PROGRESS: "1"
+  UV_VERSION: 0.12.2
+  RUN_EXCEL_COM_TESTS: "1"
+
+jobs:
+  excel-com:
+    name: Recalcular workbook con Excel COM
+    runs-on: [self-hosted, Windows, X64, excel]
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v9
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Sincronizar entorno bloqueado
+        run: uv sync --locked --extra dev
+
+      - name: Ejecutar integración opcional Excel COM
+        run: uv run --locked pytest -q -m excel_com

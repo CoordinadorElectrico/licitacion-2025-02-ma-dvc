@@ -1,0 +1,67 @@
+"""Invariantes estructurales de la integración continua de la Fase 11."""
+
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.architecture
+ROOT = Path(__file__).resolve().parents[2]
+CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+EXCEL_WORKFLOW = ROOT / ".github" / "workflows" / "excel-com.yml"
+SMOKE_BUDGET = ROOT / "config" / "performance" / "ci_smoke.toml"
+
+
+def test_required_ci_gate_covers_quality_platforms_coverage_performance_and_build() -> None:
+    workflow = CI_WORKFLOW.read_text(encoding="utf-8")
+
+    required_fragments = (
+        "ubuntu-24.04",
+        "windows-2022",
+        'python-version: "3.12"',
+        "ruff check .",
+        "ruff format --check .",
+        "mypy",
+        "-m tools.ci.run_coverage_gate",
+        "--global-min 80",
+        "--domain-min 90",
+        "-m tools.ci.run_smoke_benchmarks",
+        "-m tools.ci.smoke_install",
+        "tools/schemas/generate_artifact_schemas.py --check",
+        "tools/schemas/generate_run_schemas.py --check",
+        "tools/schemas/generate_validation_schemas.py --check",
+        "actions/upload-artifact@v7",
+        "name: CI · gate",
+    )
+    for fragment in required_fragments:
+        assert fragment in workflow
+
+    assert '-m "not performance and not excel_com"' in workflow
+    assert "needs: [quality, tests-core, coverage, performance-smoke, build-smoke]" in workflow
+
+
+def test_excel_com_is_manual_and_requires_dedicated_windows_runner() -> None:
+    workflow = EXCEL_WORKFLOW.read_text(encoding="utf-8")
+
+    assert "workflow_dispatch:" in workflow
+    assert "pull_request:" not in workflow
+    assert "push:" not in workflow
+    assert "[self-hosted, Windows, X64, excel]" in workflow
+    assert "RUN_EXCEL_COM_TESTS: \"1\"" in workflow
+    assert "pytest -q -m excel_com" in workflow
+
+
+def test_ci_performance_budget_is_explicitly_non_authoritative() -> None:
+    with SMOKE_BUDGET.open("rb") as file:
+        budget = tomllib.load(file)
+
+    assert budget["authoritative"] is False
+    assert budget["runner_comparability_required"] is False
+    assert budget["formal_comparison_phase"] == 12
+    assert budget["purpose"] == "order_of_magnitude_regression_detection"
+    benchmarks = budget["benchmarks"]
+    assert len(benchmarks) == 3
+    assert all(int(item["rows"]) > 0 for item in benchmarks)
+    assert all(float(item["minimum"]) > 0 for item in benchmarks)

@@ -55,17 +55,17 @@ repos:
         language: system
         pass_filenames: false
         files: >-
-          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration|integration)/.*\.py|tools/(config|validation|schemas)/.*\.py)$
+          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration|integration|performance)/.*\.py|tools/(config|validation|schemas|ci)/.*\.py)$
 
-      - id: pytest-foundations
-        name: pytest · fundaciones compartidas
-        entry: uv run --locked --extra dev pytest -q tests/unit tests/architecture tests/configuration tests/integration
+      - id: pytest-coverage-gates
+        name: pytest · cobertura global 80 % y dominio 90 %
+        entry: uv run --locked --extra dev python -m tools.ci.run_coverage_gate
         language: system
         pass_filenames: false
         stages: [pre-push]
         always_run: true
         files: >-
-          ^(src/licitacion_2025_02/(domain|infrastructure|application)/.*\.py|tests/(unit|architecture|configuration|integration)/.*\.py|config/(contracts|calendar|references|schemas)/.*|inputs/reference/.*|tools/(config|schemas)/.*\.py)$
+          ^(src/licitacion_2025_02/.*\.py|tests/.*|config/.*|inputs/reference/.*|tools/(config|schemas|ci)/.*\.py)$
 
       - id: configuration-check
         name: configuración · contrato y referencias
@@ -106,11 +106,3 @@ repos:
         pass_filenames: false
         files: >-
           ^(config/schemas/runs/.*\.json|src/licitacion_2025_02/domain/runs\.py|tools/schemas/generate_run_schemas\.py)$
-
-      - id: pytest-smoke
-        name: pytest · smoke del paquete
-        entry: uv run --locked --extra dev pytest -q -m smoke
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
