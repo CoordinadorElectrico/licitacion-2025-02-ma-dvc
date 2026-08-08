@@ -58,3 +58,8 @@ def test_hourly_aggregation_sums_valued_intervals() -> None:
 
 def test_equivalent_ma_is_none_for_zero_energy() -> None:
     assert calculate_equivalent_ma("0", "0") is None
+
+
+def test_equivalent_ma_rejects_negative_zero_tolerance() -> None:
+    with pytest.raises(ValueError, match="no puede ser negativa"):
+        calculate_equivalent_ma("1", "1", zero_tolerance_mwh="-0.1")

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from rich.text import Text
 from typer.testing import CliRunner
 
 from licitacion_2025_02.cli import app
@@ -37,6 +38,7 @@ def test_run_help_exposes_immutability_and_lineage_options() -> None:
     result = RUNNER.invoke(app, ["run", "--help"])
 
     assert result.exit_code == 0
+    output = Text.from_ansi(result.stdout).plain
     for option in (
         "--parent-run",
         "--snapshot-mode",
@@ -44,7 +46,7 @@ def test_run_help_exposes_immutability_and_lineage_options() -> None:
         "--runs-dir",
         "--in-place",
     ):
-        assert option in result.stdout
+        assert option in output
 
 
 @pytest.mark.smoke

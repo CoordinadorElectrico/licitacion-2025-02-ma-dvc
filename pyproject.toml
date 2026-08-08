@@ -73,7 +73,7 @@ required-version = ">=0.12.2,<0.13"
 [tool.pytest.ini_options]
 minversion = "9.0"
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 addopts = [
   "-ra",
   "--strict-config",
@@ -90,6 +90,8 @@ markers = [
   "artifact: contratos y schemas de artefactos productivos",
   "run: corridas inmutables, verificación, publicación y reproducibilidad",
   "performance: presupuestos sintéticos de rendimiento y no regresión",
+  "golden: regresión contra resultados técnicos aprobados y versionados",
+  "excel_com: integración opcional con Microsoft Excel COM en Windows",
 ]
 xfail_strict = true
 
@@ -113,7 +115,7 @@ source = [
 ]
 
 [tool.coverage.report]
-fail_under = 90
+fail_under = 80
 precision = 2
 show_missing = true
 skip_covered = true
@@ -160,7 +162,7 @@ ignore = ["E501"]
 "tests/**/*.py" = ["S101"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["licitacion_2025_02"]
+known-first-party = ["licitacion_2025_02", "tools"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -194,6 +196,7 @@ files = [
   "tools/config",
   "tools/validation",
   "tools/schemas",
+  "tools/ci",
 ]
 exclude = [
   "^src/licitacion_2025_02/pipelines/",

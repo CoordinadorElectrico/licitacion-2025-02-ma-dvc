@@ -274,7 +274,7 @@ completa, limpia, inmovilizada y aprobada puede publicarse.
 
 ### Fase 10 — Controles formales
 
-**Estado:** implementación completada; aceptación funcional real pendiente.
+**Estado:** implementación y validación real completadas; publicación real pendiente.
 
 - [x] Modelar licitaciones y capacidades parametrizables.
 - [x] Incorporar capability gate entre licitación, contrato y runtime Z2/Z3.
@@ -285,17 +285,30 @@ completa, limpia, inmovilizada y aprobada puede publicarse.
 - [x] Separar elegibilidad pre-sellado de verificación criptográfica post-sellado.
 - [x] Bloquear `VALIDATED` y `PUBLISHED` ante fallas formales o de integridad.
 - [x] Implementar exportación inmutable y verificable `v2 → v0.3` por `run_id`.
-- [ ] Ejecutar una corrida inmutable end-to-end real sobre junio de 2026.
-- [ ] Confirmar `PASS` formal, performance e integridad sobre la corrida real.
+- [x] Ejecutar una corrida inmutable end-to-end real sobre junio de 2026.
+- [x] Confirmar `PASS` formal, performance e integridad sobre la corrida real.
 - [ ] Verificar la exportación real `v2 → v0.3` y publicar junio.
 
 ### Fase 11 — Pruebas y CI
 
-- [ ] Completar cobertura unitarias/integración/golden 2026S1.
-- [ ] Ejecutar Ruff, mypy, pytest, coverage, build y smoke install en CI.
-- [ ] Incorporar CI Windows/Linux para el núcleo.
-- [ ] Incorporar un smoke benchmark sintético que detecte regresiones de órdenes de magnitud.
-- [ ] Verificar schemas y manifests de corridas en cada PR.
+**Estado:** implementación completada; aceptación en GitHub pendiente del primer `CI · gate` verde.
+
+- [x] Completar cobertura unitarias/integración/golden 2026S1.
+- [x] Ejecutar Ruff, mypy, pytest, coverage, build y smoke install en CI.
+- [x] Incorporar CI Windows/Linux para el núcleo.
+- [x] Incorporar benchmarks sintéticos pequeños para detectar regresiones de órdenes de magnitud.
+- [x] Declarar los benchmarks de runners compartidos como no autoritativos.
+- [x] Verificar configuración, schemas y manifests de corridas en cada PR.
+- [x] Separar la prueba opcional Excel COM en un workflow manual sobre runner propio.
+- [x] Definir el check estable `CI · gate` y la política manual de merge para el plan privado actual.
+- [ ] Confirmar el primer `CI · gate` verde con Python 3.12 en GitHub.
+- [ ] Activar `CI · gate` como required status check cuando el plan del repositorio lo habilite
+      (dependencia externa; no bloquea el cierre técnico de la fase).
+- [ ] Resolver mediante gobernanza las tres derivas textuales de contenido detectadas en 2026S1.
+
+**Criterio de salida técnico:** calidad estática, suite multiplataforma, cobertura global `>= 80 %`,
+dominio `>= 90 %`, golden 2026S1, benchmarks no autoritativos, build y smoke install consolidados
+por `CI · gate`, con prohibición operativa de merge cuando el gate no esté verde.
 
 ### Fase 12 — Rendimiento y comparación v0.3/v0.4
 
@@ -395,8 +408,8 @@ Reglas:
 | 7 | Completada | `feat/040-motor-dvc` | 2026-08-06 | dominio DVC modular, paridad y aislamiento histórico |
 | 8 | Completada | `feat/040-cli-orquestador` | 2026-08-07 | selector contractual, orquestador, hot paths rápidos y corrida completa |
 | 9 | Completada | `feat/040-runs-inmutables` | 2026-08-07 | run_id, snapshots, manifests, verify, publish, doctor y performance gates |
-| 10 | En aceptación | `feat/040-controles-formales` | 2026-08-08 | controles formales, gates y exportación v0.3 implementados; falta corrida real |
-| 11 | Pendiente |  |  |  |
+| 10 | En cierre | `feat/040-controles-formales` | 2026-08-08 | corrida real junio PASS y publicable; falta verificar exportación/publicación real |
+| 11 | En aceptación | `test/040-regresion-calidad` | 2026-08-08 | CI Linux/Windows, cobertura, golden, benchmarks, build y smoke install implementados; falta primer gate remoto verde; enforcement automático depende del plan |
 | 12 | Pendiente |  |  |  |
 | 13 | Pendiente |  |  |  |
 | 14 | Pendiente |  |  |  |

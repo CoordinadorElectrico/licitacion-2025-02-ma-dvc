@@ -41,3 +41,8 @@ def test_convention_is_configurable_for_similar_contracts() -> None:
 def test_convention_rejects_non_sign_multiplier() -> None:
     with pytest.raises(ValueError, match="exactamente -1 o 1"):
         DvcEnergyConvention(withdrawal_sign_multiplier=Decimal("2"))
+
+
+def test_convention_requires_positive_unit_conversion() -> None:
+    with pytest.raises(ValueError, match="kwh_per_mwh"):
+        DvcEnergyConvention(kwh_per_mwh=Decimal("0"))

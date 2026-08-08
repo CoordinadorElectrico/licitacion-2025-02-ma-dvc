@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0.0",
+  "status": "REGISTERED_PREEXISTING_DRIFT",
+  "detected_in_phase": 11,
+  "baseline_id": "ma_dvc_2026s1_validated_v0.3.1",
+  "policy": "El baseline económico no se reescribe para ocultar deriva. CI fija tanto la huella histórica como la huella actual observada y falla ante cambios adicionales.",
+  "files": [
+    {
+      "path": "inputs/semester/2026S1/dvc/diccionario_barras_retiro/diccionario_barras_retiro_fr__2026S1.csv",
+      "classification": "line_endings_only_crlf_to_lf",
+      "baseline_sha256": "cec884b9120fe8e966159c699d858f1c5aae55c1f64d007490cce562d2e19a00",
+      "current_sha256": "fd9c2680bef82c47e6d6391d3f7e17b6ebf5c17beb1a8f7d7360b6f89ae0eaa3"
+    },
+    {
+      "path": "inputs/semester/2026S1/dvc/puntos_compra/puntos_compra_licitacion_2025_02__2026S1.csv",
+      "classification": "content_drift_requires_governance_review",
+      "baseline_sha256": "975d48c6a73b4fa0c78447261f4514c652268e94922cf86fd181bc353f4e6b4e",
+      "current_sha256": "27b4e8a2691a562e07f5f6056956e6f0df77bb6a49699dcd1590222dd7ae994d"
+    },
+    {
+      "path": "inputs/annual/2026/dvc/restricciones_cge/restricciones_puntos_compra_cge__2026.csv",
+      "classification": "content_drift_requires_governance_review",
+      "baseline_sha256": "91a42d55f86139a4af7b3be391f6b7ef44dae4905d8163f3d08499f9d6d076e7",
+      "current_sha256": "ac09e7990da73bb927573663c67a82b882c3af7b3d096d29027dc35c07f4d364"
+    },
+    {
+      "path": "inputs/master/dvc/propietarios_objetivo_licitacion_2025_02.csv",
+      "classification": "content_drift_requires_governance_review",
+      "baseline_sha256": "70c8e99aaa27b76e41868dd5e0150c4dbd206fc697af18486f4ce19d3fd193f0",
+      "current_sha256": "fb1d02f9aee8930fa82a0e69fae989566f329f70c884f7f96a5e923df8613357"
+    }
+  ]
+}

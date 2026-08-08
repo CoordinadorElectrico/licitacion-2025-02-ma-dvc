@@ -54,3 +54,35 @@ def test_restriction_rejects_catalog_without_positive_fr() -> None:
             _entries(),
             allowed_purchase_points={"C"},
         )
+
+
+def test_reference_inputs_reject_empty_negative_and_missing_entries() -> None:
+    with pytest.raises(DataContractError, match="no puede estar vacío"):
+        apply_purchase_point_restrictions((ReferenceFactor(" ", Decimal("1")),))
+
+    with pytest.raises(DataContractError, match="no puede ser negativo"):
+        apply_purchase_point_restrictions((ReferenceFactor("A", Decimal("-0.1")),))
+
+    with pytest.raises(DataContractError, match="no contiene entradas"):
+        apply_purchase_point_restrictions(())
+
+
+def test_reference_sum_and_restriction_catalog_are_strict() -> None:
+    from licitacion_2025_02.domain.referencing import validate_reference_sum
+
+    with pytest.raises(ValueError, match="no puede ser negativa"):
+        validate_reference_sum(_entries(), tolerance="-0.1")
+
+    with pytest.raises(DataContractError, match="debe ser uno"):
+        validate_reference_sum((ReferenceFactor("A", Decimal("0.9")),))
+
+    with pytest.raises(DataContractError, match="no contiene barras habilitadas"):
+        apply_purchase_point_restrictions(_entries(), allowed_purchase_points={"", " "})
+
+
+def test_distribution_rejects_only_zero_factors() -> None:
+    with pytest.raises(DataContractError, match="no produjo energía"):
+        distribute_by_reference_factor(
+            "-100",
+            (ReferenceFactor("A", Decimal("0")),),
+        )

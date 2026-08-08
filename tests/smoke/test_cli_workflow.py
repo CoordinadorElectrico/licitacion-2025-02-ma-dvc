@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from rich.text import Text
 from typer.testing import CliRunner
 
 from licitacion_2025_02.application.monthly_orchestrator import (
@@ -124,6 +125,7 @@ def test_run_help_documents_operational_options() -> None:
     result = runner.invoke(app, ["run", "--help"])
 
     assert result.exit_code == 0
+    output = Text.from_ansi(result.stdout).plain
 
     for option in (
         "--contract",
@@ -133,7 +135,7 @@ def test_run_help_documents_operational_options() -> None:
         "--resume",
         "--force",
     ):
-        assert option in result.stdout
+        assert option in output
 
 
 @pytest.mark.smoke
@@ -153,4 +155,4 @@ def test_operational_commands_expose_contract_selector(
     result = runner.invoke(app, arguments)
 
     assert result.exit_code == 0
-    assert "--contract" in result.stdout
+    assert "--contract" in Text.from_ansi(result.stdout).plain

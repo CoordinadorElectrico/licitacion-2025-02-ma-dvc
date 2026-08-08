@@ -38,3 +38,10 @@ def test_assignment_factor_uses_contractual_tolerance() -> None:
 
     with pytest.raises(DataContractError, match=r"rango \[0, 1\]"):
         calculate_assignment("-100", "1.0000005", tolerance="0.000000001")
+
+
+def test_assignment_tolerance_must_be_non_negative_and_snaps_zero() -> None:
+    with pytest.raises(ValueError, match="no puede ser negativa"):
+        validate_assignment_factor("0.5", tolerance="-0.1")
+
+    assert validate_assignment_factor("0.0000005", tolerance="0.000001") == Decimal("0")
