@@ -912,8 +912,7 @@ class MonthlyWorkflowBuilder:
                     self.paths.dvc_interval,
                     self.paths.dvc_hour,
                 ),
-                outputs=(
-                ),
+                outputs=(),
                 signature_inputs=(
                     *common_signature,
                     *self.paths.ma_by_zone.values(),

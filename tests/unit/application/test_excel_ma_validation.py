@@ -43,6 +43,7 @@ def _zone_result(zone: str, *, mismatches: int = 0) -> ExcelMaZoneValidation:
 def _formula_sheet() -> Any:
     workbook = Workbook()
     sheet = workbook.active
+    assert sheet is not None
     for column, header in enumerate(excel_validation.TEMPLATE_INPUT_HEADERS, start=1):
         sheet.cell(row=1, column=column, value=header)
     sheet["J2"] = "=G2+1"
@@ -230,6 +231,7 @@ def test_compare_zone_counts_deltas_and_price_fallback(tmp_path: Path) -> None:
     workbook_path = tmp_path / "comparison.xlsx"
     workbook = Workbook()
     sheet = workbook.active
+    assert sheet is not None
     sheet.title = "excel_z2"
     sheet["J2"] = 100.0
     sheet["K2"] = 1.0
@@ -285,8 +287,7 @@ def test_compare_zone_requires_existing_sheet(tmp_path: Path) -> None:
 def _write_validation_inputs(tmp_path: Path) -> tuple[Path, dict[str, Path]]:
     cmg_path = tmp_path / "cmg.csv"
     cmg_path.write_text(
-        "FECHA;HORA;CMg[CLP/KWh];CMg[USD/MWh];nombre_barra_cmg;USD\n"
-        "2026-06-01;1;50;60;BARRA;900\n",
+        "FECHA;HORA;CMg[CLP/KWh];CMg[USD/MWh];nombre_barra_cmg;USD\n2026-06-01;1;50;60;BARRA;900\n",
         encoding="utf-8",
         newline="\n",
     )
@@ -294,8 +295,7 @@ def _write_validation_inputs(tmp_path: Path) -> tuple[Path, dict[str, Path]]:
     for zone in ("z2", "z3"):
         path = tmp_path / f"mai_{zone}.csv"
         path.write_text(
-            "pci_usd_mwh;mai_usd_mwh;precio_energia_indexado_usd_mwh\n"
-            "100;1;99\n",
+            "pci_usd_mwh;mai_usd_mwh;precio_energia_indexado_usd_mwh\n100;1;99\n",
             encoding="utf-8",
             newline="\n",
         )

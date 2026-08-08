@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import importlib.metadata as importlib_metadata
+import platform
+import shutil
+import socket
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import NoReturn
@@ -19,7 +24,7 @@ def test_git_returns_none_without_executable(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(system_info.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
 
     assert system_info._git(tmp_path, "status") is None
 
@@ -28,19 +33,19 @@ def test_git_handles_success_failure_and_os_error(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(system_info.shutil, "which", lambda _name: "git")
+    monkeypatch.setattr(shutil, "which", lambda _name: "git")
     success = subprocess.CompletedProcess(["git"], 0, stdout=" value \n", stderr="")
-    monkeypatch.setattr(system_info.subprocess, "run", lambda *_args, **_kwargs: success)
+    monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: success)
     assert system_info._git(tmp_path, "status") == "value"
 
     failure = subprocess.CompletedProcess(["git"], 1, stdout="ignored", stderr="error")
-    monkeypatch.setattr(system_info.subprocess, "run", lambda *_args, **_kwargs: failure)
+    monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: failure)
     assert system_info._git(tmp_path, "status") is None
 
     def raise_os_error(*_args: object, **_kwargs: object) -> NoReturn:
         raise OSError("git unavailable")
 
-    monkeypatch.setattr(system_info.subprocess, "run", raise_os_error)
+    monkeypatch.setattr(subprocess, "run", raise_os_error)
     assert system_info._git(tmp_path, "status") is None
 
 
@@ -88,7 +93,7 @@ def test_installed_dependencies_are_normalized_and_sorted(
         SimpleNamespace(metadata={"Name": "Alpha"}, version="1.0"),
         SimpleNamespace(metadata={}, version="ignored"),
     ]
-    monkeypatch.setattr(system_info.importlib.metadata, "distributions", lambda: distributions)
+    monkeypatch.setattr(importlib_metadata, "distributions", lambda: distributions)
 
     assert system_info.installed_dependencies() == ("alpha==1.0", "zeta==2.0")
 
@@ -98,11 +103,11 @@ def test_collect_runtime_metadata_is_deterministic(
 ) -> None:
     monkeypatch.setattr(system_info, "installed_dependencies", lambda: ("a==1", "b==2"))
     monkeypatch.setenv("USERNAME", "alvaro")
-    monkeypatch.setattr(system_info.socket, "gethostname", lambda: "host")
-    monkeypatch.setattr(system_info.platform, "platform", lambda: "Windows-test")
-    monkeypatch.setattr(system_info.platform, "python_version", lambda: "3.12.0")
-    monkeypatch.setattr(system_info.platform, "python_implementation", lambda: "CPython")
-    monkeypatch.setattr(system_info.sys, "executable", "python.exe")
+    monkeypatch.setattr(socket, "gethostname", lambda: "host")
+    monkeypatch.setattr(platform, "platform", lambda: "Windows-test")
+    monkeypatch.setattr(platform, "python_version", lambda: "3.12.0")
+    monkeypatch.setattr(platform, "python_implementation", lambda: "CPython")
+    monkeypatch.setattr(sys, "executable", "python.exe")
 
     metadata, dependencies = system_info.collect_runtime_metadata()
 

@@ -66,9 +66,7 @@ def _run_benchmark(
     source_path = str(repo_root / "src")
     existing_pythonpath = environment.get("PYTHONPATH")
     environment["PYTHONPATH"] = (
-        source_path
-        if not existing_pythonpath
-        else source_path + os.pathsep + existing_pythonpath
+        source_path if not existing_pythonpath else source_path + os.pathsep + existing_pythonpath
     )
     completed = subprocess.run(  # noqa: S603
         command,
@@ -136,8 +134,7 @@ def main() -> None:
     config = _load_config(config_path)
 
     results = [
-        _run_benchmark(repo_root, benchmark, output_dir)
-        for benchmark in config["benchmarks"]
+        _run_benchmark(repo_root, benchmark, output_dir) for benchmark in config["benchmarks"]
     ]
     status = "PASS" if all(result.status == "PASS" for result in results) else "FAIL"
     report = {
