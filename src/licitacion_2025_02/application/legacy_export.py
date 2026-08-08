@@ -1,12 +1,19 @@
-"""Exportación explícita de artefactos canónicos al esquema histórico v0.3."""
+"""Exportación streaming de artefactos canónicos al layout histórico v0.3."""
 
 from __future__ import annotations
 
+import csv
+import os
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
+from pydantic import ValidationError
+
 from ..domain.artifacts import (
+    ArtifactModel,
     DVCHourV2,
     DVCIntervalV2,
     EnergiaPuntoCompraIntervalV2,
@@ -14,26 +21,41 @@ from ..domain.artifacts import (
     RetiroAsignadoIntervalV2,
 )
 from ..domain.period import Period, parse_period
-from ..infrastructure.artifact_io import read_artifact_csv
-from ..infrastructure.csv_io import write_csv
+from ..infrastructure.csv_io import csv_encoding
+from ..infrastructure.hashing import sha256_file
 
 LEGACY_SCHEMA_ID = "v0.3"
+Mapper = Callable[[Mapping[str, str]], tuple[str, ...]]
+
+
+@dataclass(frozen=True, slots=True)
+class LegacyExportSources:
+    """Ocho artefactos canónicos requeridos por la compatibilidad v0.3."""
+
+    ma_z2: Path
+    ma_z3: Path
+    assigned_z2: Path
+    assigned_z3: Path
+    purchase_z2: Path
+    purchase_z3: Path
+    dvc_interval: Path
+    dvc_hour: Path
 
 
 @dataclass(frozen=True, slots=True)
 class ExportedArtifact:
-    """Resultado de exportar un artefacto al esquema histórico."""
-
     artifact: str
     source: str
     output: str
     rows: int
+    source_sha256: str
+    output_sha256: str
+    source_schema: str
+    target_schema: str = LEGACY_SCHEMA_ID
 
 
 @dataclass(frozen=True, slots=True)
 class LegacyExportReport:
-    """Informe completo de una exportación de compatibilidad."""
-
     period: str
     schema: str
     output_dir: str
@@ -49,132 +71,35 @@ class LegacyExportReport:
         }
 
 
-def _legacy_operational_fields(record: Any) -> dict[str, Any]:
-    timestamp = record.timestamp_referencia or ""
+def _yes_no(value: str) -> str:
+    return "SI" if value.strip().casefold() in {"1", "true", "si", "sí", "yes"} else "NO"
+
+
+def _fecha(value: str) -> str:
+    return value.replace("-", "")
+
+
+def _operational(row: Mapping[str, str]) -> dict[str, str]:
+    timestamp = row.get("timestamp_referencia", "") or ""
     return {
-        "fecha": record.fecha_operacional.strftime("%Y%m%d"),
-        "hora": record.hora_operacional,
-        "cuarto_hora": record.cuarto_hora,
+        "fecha": _fecha(row["fecha_operacional"]),
+        "hora": row["hora_operacional"],
+        "cuarto_hora": row["cuarto_hora"],
         "timestamp_intervalo": timestamp,
-        "fecha_operacional": record.fecha_operacional.isoformat(),
-        "hora_operacional": record.hora_operacional,
-        "hora_mes_operacional": record.hora_mes_operacional,
-        "intervalo_operacional": record.intervalo_operacional,
+        "fecha_operacional": row["fecha_operacional"],
+        "hora_operacional": row["hora_operacional"],
+        "hora_mes_operacional": row["hora_mes_operacional"],
+        "intervalo_operacional": row["intervalo_operacional"],
         "timestamp_referencia": timestamp,
-        "timestamp_referencia_ambigua": ("SI" if record.timestamp_referencia_ambigua else "NO"),
+        "timestamp_referencia_ambigua": _yes_no(row["timestamp_referencia_ambigua"]),
     }
 
 
-def _export_ma_record(record: MAIntervalV2) -> dict[str, Any]:
-    return {
-        "periodo": record.periodo,
-        "yymm": record.periodo[2:],
-        **_legacy_operational_fields(record),
-        "zona": record.zona.value.lower(),
-        "barra_oferta": record.barra_oferta,
-        "tension": record.tension_oferta_kv,
-        "cmg_usd_mwh": str(record.cmg_usd_mwh),
-        "precio_contrato_usd_mwh": str(record.pci_usd_mwh),
-        "pmme_usd_mwh": str(record.pmme_usd_mwh),
-        "limite_inferior_usd_mwh": str(record.limite_inferior_usd_mwh),
-        "limite_activacion_inferior_usd_mwh": str(record.limite_activacion_inferior_usd_mwh),
-        "limite_activacion_superior_usd_mwh": str(record.limite_activacion_superior_usd_mwh),
-        "limite_superior_usd_mwh": str(record.limite_superior_usd_mwh),
-        "banda_ma": record.banda_ma.value,
-        "mai_usd_mwh": str(record.mai_usd_mwh),
-        "fuente_cmg": record.fuente_cmg,
-        "metodologia": record.metodologia_calculo,
-        "motor_calculo": record.motor_calculo,
-    }
+def _tuple(fields: tuple[str, ...], payload: Mapping[str, Any]) -> tuple[str, ...]:
+    return tuple(str(payload.get(field, "")) for field in fields)
 
 
-def _export_assigned_withdrawal_record(
-    record: RetiroAsignadoIntervalV2,
-) -> dict[str, Any]:
-    return {
-        "nombre_barra": record.nombre_barra_retiro,
-        "tension": record.tension_retiro_kv,
-        "clave": record.clave,
-        "Cuarto de Hora": record.cuarto_hora_mes_origen or "",
-        "Fecha_Medicion": record.fecha_medicion_origen or "",
-        **_legacy_operational_fields(record),
-        "descripcion": record.descripcion or "",
-        "medida_3": str(record.energia_asignada_kwh),
-        "medida_3_original": str(record.energia_retiro_original_kwh),
-        "factor_licitacion_2025_02": str(record.factor_asignacion),
-        "zona_licitacion": record.zona.value,
-        "metodo_asignacion": record.metodo_asignacion,
-        "Zona": record.zona_balance_origen or "",
-        "Nombre_Corto": record.nombre_corto,
-    }
-
-
-def _export_purchase_point_record(
-    record: EnergiaPuntoCompraIntervalV2,
-) -> dict[str, Any]:
-    energy = str(record.energia_punto_compra_kwh)
-    return {
-        **_legacy_operational_fields(record),
-        "zona": record.zona.value,
-        "barra_pto_compra": record.barra_punto_compra,
-        "Barra_Pto_Compra": record.barra_punto_compra,
-        "energia_pto_compra_kwh": energy,
-        "medida_3": energy,
-        "source_rows_count": record.source_rows_count,
-        "sign_convention": "mantiene_signo_balance_kwh",
-    }
-
-
-def _export_dvc_interval_record(record: DVCIntervalV2) -> dict[str, Any]:
-    return {
-        **_legacy_operational_fields(record),
-        "zona": record.zona.value,
-        "barra_pto_compra": record.barra_punto_compra,
-        "Barra_Pto_Compra": record.barra_punto_compra,
-        "energia_pto_compra_kwh": str(record.energia_punto_compra_kwh),
-        "fm": str(record.fm_punto_compra),
-        "fm_po": str(record.fm_punto_oferta),
-        "factor_modulacion": str(record.factor_modulacion),
-        "energia_eq_mwh": str(record.energia_equivalente_mwh),
-        "mai_usd_mwh": str(record.mai_usd_mwh),
-        "dvc_usd": str(record.dvc_usd),
-        "source_rows_count": record.source_rows_count,
-        "metodologia_calculo": record.metodologia_calculo,
-        "sign_convention": "retiro_kwh_a_mwh_mediante_division_por_-1000",
-    }
-
-
-def _export_dvc_hour_record(record: DVCHourV2) -> dict[str, Any]:
-    timestamp = record.timestamp_referencia_hora or ""
-    return {
-        "fecha_hora": f"{record.fecha_operacional.isoformat()} {record.hora_operacional:02d}:00",
-        "fecha_operacional": record.fecha_operacional.isoformat(),
-        "hora_operacional": record.hora_operacional,
-        "hora_mes_operacional": record.hora_mes_operacional,
-        "hora": record.hora_mes_operacional,
-        "timestamp_referencia_hora": timestamp,
-        "timestamp_referencia_ambigua": ("SI" if record.timestamp_referencia_ambigua else "NO"),
-        "energia_eq_z2_mwh": str(record.energia_equivalente_z2_mwh),
-        "energia_eq_z3_mwh": str(record.energia_equivalente_z3_mwh),
-        "energia_eq_total_mwh": str(record.energia_equivalente_total_mwh),
-        "dvc_z2_usd": str(record.dvc_z2_usd),
-        "dvc_z3_usd": str(record.dvc_z3_usd),
-        "dvc_total_usd": str(record.dvc_total_usd),
-        "mai_eq_z2_usd_mwh": (
-            ""
-            if record.mai_equivalente_z2_usd_mwh is None
-            else str(record.mai_equivalente_z2_usd_mwh)
-        ),
-        "mai_eq_z3_usd_mwh": (
-            ""
-            if record.mai_equivalente_z3_usd_mwh is None
-            else str(record.mai_equivalente_z3_usd_mwh)
-        ),
-        "metodologia_calculo": record.metodologia_calculo,
-    }
-
-
-LEGACY_MA_FIELDS = [
+LEGACY_MA_FIELDS = (
     "periodo",
     "yymm",
     "fecha",
@@ -202,9 +127,8 @@ LEGACY_MA_FIELDS = [
     "fuente_cmg",
     "metodologia",
     "motor_calculo",
-]
-
-LEGACY_ASSIGNED_WITHDRAWAL_FIELDS = [
+)
+LEGACY_ASSIGNED_WITHDRAWAL_FIELDS = (
     "nombre_barra",
     "tension",
     "clave",
@@ -228,9 +152,8 @@ LEGACY_ASSIGNED_WITHDRAWAL_FIELDS = [
     "metodo_asignacion",
     "Zona",
     "Nombre_Corto",
-]
-
-LEGACY_PURCHASE_POINT_FIELDS = [
+)
+LEGACY_PURCHASE_POINT_FIELDS = (
     "fecha",
     "hora",
     "cuarto_hora",
@@ -248,9 +171,8 @@ LEGACY_PURCHASE_POINT_FIELDS = [
     "medida_3",
     "source_rows_count",
     "sign_convention",
-]
-
-LEGACY_DVC_INTERVAL_FIELDS = [
+)
+LEGACY_DVC_INTERVAL_FIELDS = (
     "fecha",
     "hora",
     "cuarto_hora",
@@ -274,9 +196,8 @@ LEGACY_DVC_INTERVAL_FIELDS = [
     "source_rows_count",
     "metodologia_calculo",
     "sign_convention",
-]
-
-LEGACY_DVC_HOUR_FIELDS = [
+)
+LEGACY_DVC_HOUR_FIELDS = (
     "fecha_hora",
     "fecha_operacional",
     "hora_operacional",
@@ -293,34 +214,293 @@ LEGACY_DVC_HOUR_FIELDS = [
     "mai_eq_z2_usd_mwh",
     "mai_eq_z3_usd_mwh",
     "metodologia_calculo",
-]
+)
 
 
-def _export_one(
-    *,
+def _ma(row: Mapping[str, str]) -> tuple[str, ...]:
+    payload = {
+        "periodo": row["periodo"],
+        "yymm": row["periodo"][2:],
+        **_operational(row),
+        "zona": row["zona"].lower(),
+        "barra_oferta": row["barra_oferta"],
+        "tension": row["tension_oferta_kv"],
+        "cmg_usd_mwh": row["cmg_usd_mwh"],
+        # Alias histórico: PCi, no PrecioEnergía indexado.
+        "precio_contrato_usd_mwh": row["pci_usd_mwh"],
+        "pmme_usd_mwh": row["pmme_usd_mwh"],
+        "limite_inferior_usd_mwh": row["limite_inferior_usd_mwh"],
+        "limite_activacion_inferior_usd_mwh": row["limite_activacion_inferior_usd_mwh"],
+        "limite_activacion_superior_usd_mwh": row["limite_activacion_superior_usd_mwh"],
+        "limite_superior_usd_mwh": row["limite_superior_usd_mwh"],
+        "banda_ma": row["banda_ma"],
+        "mai_usd_mwh": row["mai_usd_mwh"],
+        "fuente_cmg": row["fuente_cmg"],
+        "metodologia": row["metodologia_calculo"],
+        "motor_calculo": row["motor_calculo"],
+    }
+    return _tuple(LEGACY_MA_FIELDS, payload)
+
+
+def _assigned(row: Mapping[str, str]) -> tuple[str, ...]:
+    payload = {
+        "nombre_barra": row["nombre_barra_retiro"],
+        "tension": row["tension_retiro_kv"],
+        "clave": row["clave"],
+        "Cuarto de Hora": row.get("cuarto_hora_mes_origen", "") or "",
+        "Fecha_Medicion": row.get("fecha_medicion_origen", "") or "",
+        **_operational(row),
+        "descripcion": row.get("descripcion", "") or "",
+        "medida_3": row["energia_asignada_kwh"],
+        "medida_3_original": row["energia_retiro_original_kwh"],
+        "factor_licitacion_2025_02": row["factor_asignacion"],
+        "zona_licitacion": row["zona"],
+        "metodo_asignacion": row["metodo_asignacion"],
+        "Zona": row.get("zona_balance_origen", "") or "",
+        "Nombre_Corto": row["nombre_corto"],
+    }
+    return _tuple(LEGACY_ASSIGNED_WITHDRAWAL_FIELDS, payload)
+
+
+def _purchase(row: Mapping[str, str]) -> tuple[str, ...]:
+    energy = row["energia_punto_compra_kwh"]
+    payload = {
+        **_operational(row),
+        "zona": row["zona"],
+        "barra_pto_compra": row["barra_punto_compra"],
+        "Barra_Pto_Compra": row["barra_punto_compra"],
+        "energia_pto_compra_kwh": energy,
+        "medida_3": energy,
+        "source_rows_count": row["source_rows_count"],
+        "sign_convention": "mantiene_signo_balance_kwh",
+    }
+    return _tuple(LEGACY_PURCHASE_POINT_FIELDS, payload)
+
+
+def _dvc_interval(row: Mapping[str, str]) -> tuple[str, ...]:
+    payload = {
+        **_operational(row),
+        "zona": row["zona"],
+        "barra_pto_compra": row["barra_punto_compra"],
+        "Barra_Pto_Compra": row["barra_punto_compra"],
+        "energia_pto_compra_kwh": row["energia_punto_compra_kwh"],
+        "fm": row["fm_punto_compra"],
+        "fm_po": row["fm_punto_oferta"],
+        "factor_modulacion": row["factor_modulacion"],
+        "energia_eq_mwh": row["energia_equivalente_mwh"],
+        "mai_usd_mwh": row["mai_usd_mwh"],
+        "dvc_usd": row["dvc_usd"],
+        "source_rows_count": row["source_rows_count"],
+        "metodologia_calculo": row["metodologia_calculo"],
+        "sign_convention": "retiro_kwh_a_mwh_mediante_division_por_-1000",
+    }
+    return _tuple(LEGACY_DVC_INTERVAL_FIELDS, payload)
+
+
+def _dvc_hour(row: Mapping[str, str]) -> tuple[str, ...]:
+    payload = {
+        "fecha_hora": f"{row['fecha_operacional']} {int(row['hora_operacional']):02d}:00",
+        "fecha_operacional": row["fecha_operacional"],
+        "hora_operacional": row["hora_operacional"],
+        "hora_mes_operacional": row["hora_mes_operacional"],
+        "hora": row["hora_mes_operacional"],
+        "timestamp_referencia_hora": row.get("timestamp_referencia_hora", "") or "",
+        "timestamp_referencia_ambigua": _yes_no(row["timestamp_referencia_ambigua"]),
+        "energia_eq_z2_mwh": row["energia_equivalente_z2_mwh"],
+        "energia_eq_z3_mwh": row["energia_equivalente_z3_mwh"],
+        "energia_eq_total_mwh": row["energia_equivalente_total_mwh"],
+        "dvc_z2_usd": row["dvc_z2_usd"],
+        "dvc_z3_usd": row["dvc_z3_usd"],
+        "dvc_total_usd": row["dvc_total_usd"],
+        "mai_eq_z2_usd_mwh": row.get("mai_equivalente_z2_usd_mwh", "") or "",
+        "mai_eq_z3_usd_mwh": row.get("mai_equivalente_z3_usd_mwh", "") or "",
+        "metodologia_calculo": row["metodologia_calculo"],
+    }
+    return _tuple(LEGACY_DVC_HOUR_FIELDS, payload)
+
+
+class _RowView(Mapping[str, str]):
+    def __init__(self, header: tuple[str, ...], index: dict[str, int], row: list[str]) -> None:
+        self.header = header
+        self.index = index
+        self.row = row
+
+    def __getitem__(self, key: str) -> str:
+        return self.row[self.index[key]]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.header)
+
+    def __len__(self) -> int:
+        return len(self.header)
+
+
+def _export_one[ArtifactT: ArtifactModel](
     source: Path,
     destination: Path,
-    model_type: type[Any],
-    fieldnames: list[str],
-    mapper: Any,
-    artifact_name: str,
+    model_type: type[ArtifactT],
+    fields: tuple[str, ...],
+    mapper: Mapper,
+    artifact: str,
+    *,
     delimiter: str,
+    sample_first: int = 32,
+    sample_every: int = 250_000,
 ) -> ExportedArtifact:
-    records = read_artifact_csv(source, model_type, delimiter=delimiter)
-    write_csv(
-        destination,
-        fieldnames,
-        (mapper(record) for record in records),
-        delimiter,
-        encoding="utf-8",
-        extrasaction="raise",
-        atomic=True,
-    )
+    source_hash = sha256_file(source)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    rows = 0
+    temporary: Path | None = None
+    try:
+        with source.open(
+            "r",
+            encoding=csv_encoding("utf-8-sig"),
+            newline="",
+            buffering=8 * 1024**2,
+        ) as src:
+            reader = csv.reader(src, delimiter=delimiter)
+            header = tuple(next(reader))
+            expected = tuple(model_type.csv_fields())
+            if header != expected:
+                raise ValueError(f"Encabezado incompatible en {source}: {header} != {expected}")
+            index = {name: position for position, name in enumerate(header)}
+            with NamedTemporaryFile(
+                "w",
+                encoding="utf-8-sig",
+                newline="",
+                dir=destination.parent,
+                prefix=f".{destination.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as out:
+                temporary = Path(out.name)
+                writer = csv.writer(out, delimiter=delimiter)
+                writer.writerow(fields)
+                for row in reader:
+                    rows += 1
+                    if len(row) != len(header):
+                        raise ValueError(f"Fila {rows + 1} con ancho inválido en {source}.")
+                    view = _RowView(header, index, row)
+                    if rows <= sample_first or rows % sample_every == 0:
+                        try:
+                            model_type.model_validate(dict(view))
+                        except ValidationError as exc:
+                            raise ValueError(f"Fila canónica inválida en {source}: {exc}") from exc
+                    writer.writerow(mapper(view))
+                out.flush()
+                os.fsync(out.fileno())
+        if temporary is None:
+            raise RuntimeError("No se creó el archivo temporal de exportación.")
+        os.replace(temporary, destination)
+    except BaseException:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+        raise
     return ExportedArtifact(
-        artifact=artifact_name,
+        artifact=artifact,
         source=source.as_posix(),
         output=destination.as_posix(),
-        rows=len(records),
+        rows=rows,
+        source_sha256=source_hash,
+        output_sha256=sha256_file(destination),
+        source_schema=model_type.schema_id,
+    )
+
+
+def export_v03_from_sources(
+    sources: LegacyExportSources,
+    period: str | Period,
+    destination_root: Path,
+    *,
+    delimiter: str = ";",
+) -> LegacyExportReport:
+    parsed = parse_period(period)
+    if destination_root.exists():
+        raise FileExistsError(f"La exportación inmutable ya existe: {destination_root}")
+    destination_root.mkdir(parents=True)
+    specs = (
+        (sources.ma_z2, MAIntervalV2, LEGACY_MA_FIELDS, _ma, "ma_interval_z2"),
+        (sources.ma_z3, MAIntervalV2, LEGACY_MA_FIELDS, _ma, "ma_interval_z3"),
+        (
+            sources.assigned_z2,
+            RetiroAsignadoIntervalV2,
+            LEGACY_ASSIGNED_WITHDRAWAL_FIELDS,
+            _assigned,
+            "assigned_withdrawal_interval_z2",
+        ),
+        (
+            sources.assigned_z3,
+            RetiroAsignadoIntervalV2,
+            LEGACY_ASSIGNED_WITHDRAWAL_FIELDS,
+            _assigned,
+            "assigned_withdrawal_interval_z3",
+        ),
+        (
+            sources.purchase_z2,
+            EnergiaPuntoCompraIntervalV2,
+            LEGACY_PURCHASE_POINT_FIELDS,
+            _purchase,
+            "purchase_point_energy_interval_z2",
+        ),
+        (
+            sources.purchase_z3,
+            EnergiaPuntoCompraIntervalV2,
+            LEGACY_PURCHASE_POINT_FIELDS,
+            _purchase,
+            "purchase_point_energy_interval_z3",
+        ),
+        (
+            sources.dvc_interval,
+            DVCIntervalV2,
+            LEGACY_DVC_INTERVAL_FIELDS,
+            _dvc_interval,
+            "dvc_interval",
+        ),
+        (sources.dvc_hour, DVCHourV2, LEGACY_DVC_HOUR_FIELDS, _dvc_hour, "dvc_hour"),
+    )
+    artifacts = []
+    for source, model, fields, mapper, name in specs:
+        artifacts.append(
+            _export_one(
+                source,
+                destination_root / source.name,
+                model,
+                fields,
+                mapper,
+                name,
+                delimiter=delimiter,
+            )
+        )
+    return LegacyExportReport(
+        parsed.iso, LEGACY_SCHEMA_ID, destination_root.as_posix(), tuple(artifacts)
+    )
+
+
+def sources_from_in_place(repo_root: Path, period: str | Period) -> LegacyExportSources:
+    parsed = parse_period(period)
+    processed = repo_root / "data" / "processed" / parsed.yyyymm
+    reports = repo_root / "reports" / "dvc" / parsed.yyyymm
+    return LegacyExportSources(
+        ma_z2=processed / "ma" / "mai_15min" / f"mai_15min__z2__{parsed.yyyymm}.csv",
+        ma_z3=processed / "ma" / "mai_15min" / f"mai_15min__z3__{parsed.yyyymm}.csv",
+        assigned_z2=processed
+        / "dvc"
+        / "retiros_asignados_15min"
+        / f"retiros_asignados_15min__z2__{parsed.yyyymm}.csv",
+        assigned_z3=processed
+        / "dvc"
+        / "retiros_asignados_15min"
+        / f"retiros_asignados_15min__z3__{parsed.yyyymm}.csv",
+        purchase_z2=processed
+        / "dvc"
+        / "pto_compra_15min"
+        / f"energia_pto_compra_15min__z2__{parsed.yyyymm}.csv",
+        purchase_z3=processed
+        / "dvc"
+        / "pto_compra_15min"
+        / f"energia_pto_compra_15min__z3__{parsed.yyyymm}.csv",
+        dvc_interval=reports / f"dvc_15min__{parsed.yyyymm}.csv",
+        dvc_hour=reports / f"dvc_horario__{parsed.yyyymm}.csv",
     )
 
 
@@ -331,116 +511,21 @@ def export_v03(
     output_dir: Path | None = None,
     delimiter: str = ";",
 ) -> LegacyExportReport:
-    """Exporta los cinco artefactos canónicos al layout histórico v0.3."""
-
     parsed = parse_period(period)
-    destination_root = (
-        output_dir.resolve()
-        if output_dir is not None
-        else (repo_root / "exports" / "v0.3" / parsed.yyyymm).resolve()
-    )
-    destination_root.mkdir(parents=True, exist_ok=True)
-
-    artifacts: list[ExportedArtifact] = []
-
-    for zone in ("z2", "z3"):
-        artifacts.append(
-            _export_one(
-                source=(
-                    repo_root
-                    / "data"
-                    / "processed"
-                    / parsed.yyyymm
-                    / "ma"
-                    / "mai_15min"
-                    / f"mai_15min__{zone}__{parsed.yyyymm}.csv"
-                ),
-                destination=destination_root / f"mai_15min__{zone}__{parsed.yyyymm}.csv",
-                model_type=MAIntervalV2,
-                fieldnames=LEGACY_MA_FIELDS,
-                mapper=_export_ma_record,
-                artifact_name=f"ma_interval_{zone}",
-                delimiter=delimiter,
-            )
-        )
-        artifacts.append(
-            _export_one(
-                source=(
-                    repo_root
-                    / "data"
-                    / "processed"
-                    / parsed.yyyymm
-                    / "dvc"
-                    / "retiros_asignados_15min"
-                    / f"retiros_asignados_15min__{zone}__{parsed.yyyymm}.csv"
-                ),
-                destination=destination_root
-                / f"retiros_asignados_15min__{zone}__{parsed.yyyymm}.csv",
-                model_type=RetiroAsignadoIntervalV2,
-                fieldnames=LEGACY_ASSIGNED_WITHDRAWAL_FIELDS,
-                mapper=_export_assigned_withdrawal_record,
-                artifact_name=f"assigned_withdrawal_interval_{zone}",
-                delimiter=delimiter,
-            )
-        )
-        artifacts.append(
-            _export_one(
-                source=(
-                    repo_root
-                    / "data"
-                    / "processed"
-                    / parsed.yyyymm
-                    / "dvc"
-                    / "pto_compra_15min"
-                    / f"energia_pto_compra_15min__{zone}__{parsed.yyyymm}.csv"
-                ),
-                destination=destination_root
-                / f"energia_pto_compra_15min__{zone}__{parsed.yyyymm}.csv",
-                model_type=EnergiaPuntoCompraIntervalV2,
-                fieldnames=LEGACY_PURCHASE_POINT_FIELDS,
-                mapper=_export_purchase_point_record,
-                artifact_name=f"purchase_point_energy_interval_{zone}",
-                delimiter=delimiter,
-            )
-        )
-
-    artifacts.append(
-        _export_one(
-            source=(
-                repo_root / "reports" / "dvc" / parsed.yyyymm / f"dvc_15min__{parsed.yyyymm}.csv"
-            ),
-            destination=destination_root / f"dvc_15min__{parsed.yyyymm}.csv",
-            model_type=DVCIntervalV2,
-            fieldnames=LEGACY_DVC_INTERVAL_FIELDS,
-            mapper=_export_dvc_interval_record,
-            artifact_name="dvc_interval",
-            delimiter=delimiter,
-        )
-    )
-    artifacts.append(
-        _export_one(
-            source=(
-                repo_root / "reports" / "dvc" / parsed.yyyymm / f"dvc_horario__{parsed.yyyymm}.csv"
-            ),
-            destination=destination_root / f"dvc_horario__{parsed.yyyymm}.csv",
-            model_type=DVCHourV2,
-            fieldnames=LEGACY_DVC_HOUR_FIELDS,
-            mapper=_export_dvc_hour_record,
-            artifact_name="dvc_hour",
-            delimiter=delimiter,
-        )
-    )
-
-    return LegacyExportReport(
-        period=parsed.iso,
-        schema=LEGACY_SCHEMA_ID,
-        output_dir=destination_root.as_posix(),
-        artifacts=tuple(artifacts),
+    destination = output_dir or repo_root / "exports" / "v0.3" / parsed.yyyymm
+    return export_v03_from_sources(
+        sources_from_in_place(repo_root, parsed),
+        parsed,
+        destination.resolve(),
+        delimiter=delimiter,
     )
 
 
 __all__ = [
     "ExportedArtifact",
     "LegacyExportReport",
+    "LegacyExportSources",
     "export_v03",
+    "export_v03_from_sources",
+    "sources_from_in_place",
 ]

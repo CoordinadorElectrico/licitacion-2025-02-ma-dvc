@@ -20,11 +20,15 @@ def verify_target(
     *,
     repo_root: Path | None = None,
 ) -> VerificationReport:
-    """Verifica una carpeta de corrida o un ZIP sin modificarlo."""
+    """Verifica una corrida, publicación, exportación compatible o ZIP."""
 
     resolved = target.resolve()
     repository = RunRepository((repo_root or Path.cwd()).resolve())
     if resolved.is_dir():
+        if (resolved / "export_manifest.json").is_file():
+            from .run_legacy_export import verify_legacy_export
+
+            return verify_legacy_export(resolved)
         return repository.verify_run(resolved)
     if resolved.is_file() and resolved.suffix.lower() == ".zip":
         return repository.verify_zip(resolved)

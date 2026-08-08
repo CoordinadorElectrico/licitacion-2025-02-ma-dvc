@@ -17,6 +17,8 @@ def test_export_help() -> None:
 
     assert result.exit_code == 0
     assert "--schema" in result.stdout
+    assert "--run" in result.stdout
+    assert "--in-place" in result.stdout
     assert "v0.3" in result.stdout
 
 
@@ -25,3 +27,10 @@ def test_export_rejects_unknown_schema() -> None:
 
     assert result.exit_code != 0
     assert "Solo se admite" in result.output
+
+
+def test_export_requires_run_or_explicit_in_place_mode() -> None:
+    result = runner.invoke(app, ["export", "2026-06", "--schema", "v0.3"])
+
+    assert result.exit_code != 0
+    assert "exige --run" in result.output
