@@ -104,3 +104,9 @@ exports/
 
 # Corridas inmutables, almacén de contenido y publicaciones locales.
 /runs/
+
+# ============================================================
+# Evidencia local de CI y benchmarks sintéticos
+# Se regenera mediante tools/ci; no se versiona.
+# ============================================================
+_ci/

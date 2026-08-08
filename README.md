@@ -288,23 +288,32 @@ templates/                 plantillas de presentación
 runs/                      corridas inmutables, content store y publicaciones locales
 ```
 
-## Calidad
+## Calidad y CI
+
+La integración continua ejecuta calidad estática, schemas, pruebas Linux/Windows con Python 3.12,
+puertas de cobertura, regresión 2026S1, benchmarks sintéticos, build y smoke install. El check
+consolidado de aceptación es `CI · gate`. Mientras el repositorio privado opere bajo un plan
+sin protección de ramas, su exigencia se aplica mediante la política manual de merge documentada
+en `docs/PRUEBAS_CI.md`.
+
+Validación local equivalente:
 
 ```bat
-uv run --locked --extra dev ruff check .
-uv run --locked --extra dev ruff format --check .
-uv run --locked --extra dev mypy
-uv run --locked --extra dev pytest -q
-python -m build
+uv sync --locked --extra dev
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked mypy
+uv run --locked python -m tools.ci.run_coverage_gate --global-min 80 --domain-min 90
+uv run --locked pytest -q -m performance
+uv run --locked python -m tools.ci.run_smoke_benchmarks
+uv run --locked python -m build
 ```
 
-El baseline económico está en:
+El baseline económico está en `tests/golden/2026S1/expected_totals.json` y no se modifica para
+hacer pasar una prueba. Los benchmarks de CI son alarmas no autoritativas; la comparación formal
+de rendimiento se realiza en la Fase 12 sobre la misma máquina y los mismos insumos.
 
-```text
-tests/golden/2026S1/expected_totals.json
-```
-
-No se modifica para hacer pasar una prueba.
+Guía completa: `docs/PRUEBAS_CI.md`.
 
 ## Documentación esencial
 
@@ -314,6 +323,7 @@ docs/CONTRATO_DATOS.md
 docs/ARQUITECTURA.md
 docs/OPERACION_MENSUAL.md
 docs/ESQUEMAS_ARTEFACTOS.md
+docs/PRUEBAS_CI.md
 ```
 
 ## Datos y resultados
