@@ -133,3 +133,23 @@ def test_invalid_calendar_values_are_rejected() -> None:
         from_components("2026-01-01", 26, 1)
     with pytest.raises(CalendarError):
         from_components("2026-01-01", 1, 5)
+
+
+def test_operational_interval_identity_helpers_are_stable() -> None:
+    from licitacion_2025_02.domain.calendar import (
+        build_hora_mes_operacional_map,
+        operational_sort_key,
+    )
+
+    interval = from_components("2026-01-02", 3, 2)
+    earlier = from_components("2026-01-01", 24, 4)
+    updated = interval.with_hora_mes_operacional(27)
+
+    assert interval.hour_key == ("2026-01-02", 3)
+    assert interval.interval_key == ("2026-01-02", 3, 2)
+    assert updated.hora_mes_operacional == 27
+    assert operational_sort_key(interval) == interval.interval_key
+    assert build_hora_mes_operacional_map((interval, earlier)) == {
+        ("2026-01-01", 24): 1,
+        ("2026-01-02", 3): 2,
+    }
