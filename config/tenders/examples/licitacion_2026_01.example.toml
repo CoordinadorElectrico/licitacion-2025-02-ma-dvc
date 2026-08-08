@@ -1,0 +1,130 @@
+schema_version = "1.0.0"
+tender_id = "licitacion_2026_01"
+name = "Ejemplo parametrizable de Licitación de Suministro 2026/01"
+status = "draft"
+process_type = "regular"
+supply_start = 2027-01-01
+supply_end = 2040-12-31
+
+[capabilities]
+ma_enabled = false
+dvc_enabled = false
+power_enabled = true
+base_variable_quantities = true
+block_subblocks = false
+offer_grouping = false
+
+[[data_sources]]
+source_id = "future_purchase_points"
+path = "inputs/future/licitacion_2026_01/purchase_points.csv"
+schema_id = "purchase_points@future"
+required = false
+
+[[electrical_points]]
+point_id = "atacama_220"
+official_name = "Atacama 220 kV"
+tension_kv = 220
+roles = ["offer"]
+
+[[electrical_points]]
+point_id = "alto_jahuel_220"
+official_name = "Alto Jahuel 220 kV"
+tension_kv = 220
+roles = ["offer"]
+
+[[electrical_points]]
+point_id = "charrua_220"
+official_name = "Charrúa 220 kV"
+tension_kv = 220
+roles = ["offer"]
+
+[[electrical_points]]
+point_id = "melipulli_220"
+official_name = "Melipulli 220 kV"
+tension_kv = 220
+roles = ["offer"]
+
+[[zones]]
+zone_id = "Z1"
+offer_point_ids = ["atacama_220"]
+purchase_points_source_id = "future_purchase_points"
+
+[[zones]]
+zone_id = "Z2"
+offer_point_ids = ["alto_jahuel_220"]
+purchase_points_source_id = "future_purchase_points"
+
+[[zones]]
+zone_id = "Z3"
+offer_point_ids = ["charrua_220"]
+purchase_points_source_id = "future_purchase_points"
+
+[[zones]]
+zone_id = "Z4"
+offer_point_ids = ["melipulli_220"]
+purchase_points_source_id = "future_purchase_points"
+
+[[time_segments]]
+segment_id = "A"
+name = "Segmento A"
+definition = "Definición independiente según Bases del proceso."
+
+[[time_segments]]
+segment_id = "B"
+name = "Segmento B"
+definition = "Definición independiente según Bases del proceso."
+
+[[time_segments]]
+segment_id = "C"
+name = "Segmento C"
+definition = "Definición independiente según Bases del proceso."
+
+[[blocks]]
+block_id = "A"
+name = "Bloque A"
+segment_ids = ["A"]
+quantity_type = "combined"
+base_quantity_gwh = "0"
+variable_quantity_gwh = "0"
+
+[[blocks]]
+block_id = "B"
+name = "Bloque B"
+segment_ids = ["B"]
+quantity_type = "combined"
+base_quantity_gwh = "0"
+variable_quantity_gwh = "0"
+
+[[blocks]]
+block_id = "C"
+name = "Bloque C"
+segment_ids = ["C"]
+quantity_type = "combined"
+base_quantity_gwh = "0"
+variable_quantity_gwh = "0"
+
+[[offers]]
+offer_id = "A"
+block_ids = ["A"]
+grouping_rule = "Oferta independiente A."
+independent = true
+
+[[offers]]
+offer_id = "B"
+block_ids = ["B"]
+grouping_rule = "Oferta independiente B."
+independent = true
+
+[[offers]]
+offer_id = "C"
+block_ids = ["C"]
+grouping_rule = "Oferta independiente C."
+independent = true
+
+[energy_transformation]
+eij_enabled = false
+fpz_enabled = false
+reference_factor_enabled = false
+loss_factor_enabled = false
+modulation_enabled = false
+dvc_enabled = false

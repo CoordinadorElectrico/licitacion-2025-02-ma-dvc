@@ -624,6 +624,7 @@ class MonthlyWorkflowBuilder:
             self.project.calendar_path,
             self.project.cpi_registry_path,
             self.project.modulation_registry_path,
+            self.project.tender_path,
             self.paths.cpi_dataset,
             self.paths.modulation_dataset,
             *self.config.paths,

@@ -268,6 +268,7 @@ def validate_project_configuration(
         "calendar": sha256_file(project.calendar_path),
         "cpi_registry": sha256_file(project.cpi_registry_path),
         "modulation_registry": sha256_file(project.modulation_registry_path),
+        "tender_specification": sha256_file(project.tender_path),
         "cpi_dataset": project.cpi_dataset.sha256,
         **{f"modulation_dataset:{key}": value for key, value in modulation_hashes.items()},
         **{
