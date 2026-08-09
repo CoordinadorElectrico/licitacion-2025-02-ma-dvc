@@ -117,7 +117,7 @@ formal_comparison_phase = 12
 
 Un resultado PASS de GitHub Actions no demuestra que el rendimiento sea aceptable en el notebook
 corporativo. La comparación formal `v0.3` versus `v0.4`, con igual máquina, iguales insumos y
-corridas frías/calientes repetidas, permanece en la Fase 12.
+corridas frías/calientes repetidas, se conserva como evidencia autoritativa fuera de CI.
 
 La evidencia queda en:
 

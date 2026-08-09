@@ -1,0 +1,40 @@
+schema_version = "1.0.0"
+package_type = "official_monthly_ma_dvc"
+output_root = "packages/official"
+archive_name_template = "MA_DVC__{contract_id}__{yyyymm}__{run_id}.zip"
+report_name_template = "Informe_Oficial_MA_DVC__{contract_id}__{yyyymm}.xlsx"
+
+[policy]
+source = "published_immutable_run"
+require_current_publication = true
+require_validated = true
+require_clean_packager_git = true
+single_package_only = true
+include_raw_inputs = false
+include_personal_paths = false
+include_legacy = false
+include_git_directory = false
+include_virtual_environment = false
+
+[contents]
+include_official_report = true
+include_canonical_ma_15min = true
+include_canonical_dvc_15min = true
+include_canonical_dvc_hourly = true
+include_reporting_aggregates = true
+include_validation_summary = true
+include_input_hash_manifest = true
+include_source_configuration = true
+include_json_schemas = true
+include_wheel = true
+include_source_archive = true
+include_lockfile = true
+include_requirements = true
+include_spdx_sbom = true
+
+[security]
+max_files = 50000
+max_uncompressed_gib = 50
+max_member_gib = 20
+max_compression_ratio = 2000.0
+scan_text_for_personal_paths = true

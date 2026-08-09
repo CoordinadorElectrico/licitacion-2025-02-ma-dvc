@@ -10,6 +10,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from licitacion_2025_02.domain.packages import OfficialPackageManifest
 from licitacion_2025_02.domain.runs import (
     PublicationRecord,
     RunManifest,
@@ -23,16 +24,19 @@ MODELS: tuple[RunSchemaModel, ...] = (
     RunManifest,
     PublicationRecord,
     VerificationReport,
+    OfficialPackageManifest,
 )
 FILE_NAMES: dict[str, str] = {
     "RunManifest": "run_manifest_v1.schema.json",
     "PublicationRecord": "publication_manifest_v1.schema.json",
     "VerificationReport": "verification_report_v1.schema.json",
+    "OfficialPackageManifest": "official_package_manifest_v1.schema.json",
 }
 SCHEMA_IDS: dict[str, str] = {
     "RunManifest": "run_manifest@1.0.0",
     "PublicationRecord": "publication_manifest@1.0.0",
     "VerificationReport": "verification_report@1.0.0",
+    "OfficialPackageManifest": "official_package_manifest@1.0.0",
 }
 
 

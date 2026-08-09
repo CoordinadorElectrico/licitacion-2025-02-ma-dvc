@@ -186,6 +186,20 @@ con insumos inmovilizados y presupuestos mínimos de rendimiento aprobados. La c
 se modifica: la publicación crea un registro inmutable separado y actualiza únicamente un puntero
 `current.json`.
 
+El entregable externo es un único paquete oficial mensual, construido exclusivamente desde la
+publicación vigente bajo `runs/_published`:
+
+```bat
+ma-dvc package 2026-06 --contract licitacion_2025_02 --run <run_id>
+ma-dvc verify "packages\official\licitacion_2025_02\202606\<paquete>.zip"
+```
+
+El ZIP reúne el informe Excel consolidado, CSV canónicos, parámetros aplicados, controles,
+manifest de insumos por hash, configuración fuente, schemas, código soportado, wheel, lockfile,
+requirements, SBOM SPDX y checksums. No incorpora insumos brutos, rutas personales, `.git`,
+`.venv`, respaldos ni código legacy. El hash del ZIP se entrega en un sidecar externo para evitar
+una dependencia circular.
+
 El modo anterior que escribe directamente en `data/` y `reports/` queda disponible solo para
 diagnóstico transitorio:
 
@@ -311,7 +325,8 @@ uv run --locked python -m build
 
 El baseline económico está en `tests/golden/2026S1/expected_totals.json` y no se modifica para
 hacer pasar una prueba. Los benchmarks de CI son alarmas no autoritativas; la comparación formal
-de rendimiento se realiza en la Fase 12 sobre la misma máquina y los mismos insumos.
+de rendimiento se ejecuta sobre la misma máquina, los mismos insumos y corridas frías/calientes
+repetidas.
 
 Guía completa: `docs/PRUEBAS_CI.md`.
 
