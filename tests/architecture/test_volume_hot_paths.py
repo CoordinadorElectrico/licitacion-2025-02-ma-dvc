@@ -11,6 +11,9 @@ from licitacion_2025_02.steps.construir_energia_punto_compra_15min import (
 from licitacion_2025_02.steps.generar_reporte_dvc_excel import (
     build_dvc_15min_rows,
     build_hourly_rows,
+    infer_interval_from_operational_row,
+    load_energy_15min,
+    load_mai_15min,
 )
 
 
@@ -37,3 +40,15 @@ def test_dvc_interval_and_hour_boundaries_use_fast_paths() -> None:
     assert "calculate_dvc_interval_record(" not in interval_source
     assert "aggregate_dvc_hour_rows_fast(" in hourly_source
     assert "DVCIntervalV2.model_validate" not in hourly_source
+
+
+def test_dvc_report_reuses_pre_normalized_csv_keys() -> None:
+    sources = (
+        inspect.getsource(infer_interval_from_operational_row),
+        inspect.getsource(load_energy_15min),
+        inspect.getsource(load_mai_15min),
+    )
+
+    for source in sources:
+        assert "get_first_normalized(" in source
+        assert "get_first(" not in source

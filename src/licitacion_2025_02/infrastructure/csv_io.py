@@ -132,6 +132,25 @@ def get_first(
     return default
 
 
+def get_first_normalized(
+    row: Mapping[str, Any],
+    candidates: Sequence[str],
+    default: Any = "",
+) -> Any:
+    """Obtiene el primer valor no vacío desde una fila ya normalizada.
+
+    A diferencia de :func:`get_first`, no renormaliza llaves ni candidatos. Debe
+    usarse únicamente cuando el lector de origen garantiza llaves producidas por
+    :func:`normalize_header`.
+    """
+
+    for candidate in candidates:
+        value = row.get(candidate)
+        if value is not None and str(value).strip() != "":
+            return value
+    return default
+
+
 @contextmanager
 def open_csv_reader(
     path: Path,
@@ -227,6 +246,7 @@ __all__ = [
     "column_lookup",
     "csv_encoding",
     "get_first",
+    "get_first_normalized",
     "normalize_header",
     "normalize_text",
     "normalized_row",

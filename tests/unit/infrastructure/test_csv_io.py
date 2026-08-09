@@ -9,6 +9,7 @@ import pytest
 from licitacion_2025_02.domain.errors import MissingColumnsError, NumericParseError
 from licitacion_2025_02.infrastructure.csv_io import (
     get_first,
+    get_first_normalized,
     normalize_header,
     normalize_text,
     parse_float,
@@ -40,6 +41,18 @@ def test_columns_and_first_candidate() -> None:
     assert get_first({"Nombre Corto": "ENEL"}, ["nombre_corto"]) == "ENEL"
     with pytest.raises(MissingColumnsError):
         require_columns(["Zona"], ["nombre_corto"], source="fixture.csv")
+
+
+def test_get_first_normalized_uses_pre_normalized_keys_only() -> None:
+    row = {
+        "cuarto_de_hora": "3",
+        "nombre_corto": "ENEL",
+        "vacio": "",
+    }
+    assert get_first_normalized(row, ["cuarto_de_hora", "qh"]) == "3"
+    assert get_first_normalized(row, ["vacio", "nombre_corto"]) == "ENEL"
+    assert get_first_normalized(row, ["missing"], default="fallback") == "fallback"
+    assert get_first_normalized({"Nombre Corto": "ENEL"}, ["nombre_corto"]) == ""
 
 
 def test_csv_read_write_and_atomic_mode(tmp_path: Path) -> None:
