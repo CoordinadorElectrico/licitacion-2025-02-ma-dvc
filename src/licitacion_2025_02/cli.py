@@ -23,6 +23,7 @@ from .application.monthly_orchestrator import (
     WorkflowPlan,
     WorkflowRunReport,
 )
+from .application.official_package import build_official_package
 from .application.project_configuration import (
     ProjectConfiguration,
     load_project_configuration,
@@ -1057,6 +1058,99 @@ def publish_command(
             f"[bold green]Publicación PASS[/bold green] · {record.period} · {record.run_id}"
         )
         console.print(f"Destino: {destination}")
+
+
+@app.command("package")
+def package_command(
+    period: Annotated[
+        str,
+        typer.Argument(help="Período YYYY-MM, YYYYMM o YYMM."),
+    ],
+    run_id: Annotated[
+        str,
+        typer.Option("--run", help="run_id ya publicado bajo runs/_published."),
+    ],
+    contract: Annotated[
+        str | None,
+        typer.Option("--contract", help="contract_id o ruta TOML."),
+    ] = None,
+    runs_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--runs-dir",
+            help="Raíz de corridas/publicaciones. Default: <repo>/runs.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    output_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-dir",
+            help="Destino del único paquete oficial. Default: <repo>/packages/official.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Entrega resultado y manifest en JSON."),
+    ] = False,
+) -> None:
+    """Genera el único paquete oficial desde una publicación inmutable."""
+
+    try:
+        project = _load_selected_project(root, contract)
+        result = build_official_package(
+            project,
+            period,
+            run_id,
+            runs_root=runs_dir,
+            output_dir=output_dir,
+        )
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps(
+                    {"status": "FAIL", "error": str(exc)},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            console.print(f"[bold red]Paquete oficial fallido:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    payload = {
+        "status": "PASS",
+        "archive": result.archive.as_posix(),
+        "archive_sha256": result.archive_sha256,
+        "sidecar": result.sidecar.as_posix(),
+        "verification": result.verification.model_dump(mode="json"),
+        "package": result.package_manifest.model_dump(mode="json"),
+    }
+    if json_output:
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+    console.print(
+        f"[bold green]Paquete oficial PASS[/bold green] · "
+        f"{result.package_manifest.period} · {result.package_manifest.run_id}"
+    )
+    console.print(f"ZIP: {result.archive}")
+    console.print(f"SHA-256: {result.archive_sha256}")
+    console.print(f"Sidecar: {result.sidecar}")
 
 
 @app.command("verify")

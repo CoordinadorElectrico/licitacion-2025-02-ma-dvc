@@ -89,7 +89,7 @@ def write_json_atomic(
     payload = json.dumps(data, ensure_ascii=False, indent=indent) + "\n"
 
     fd, temporary_name = tempfile.mkstemp(
-        prefix=f".{destination.name}.",
+        prefix=".tmp-",
         suffix=".tmp",
         dir=destination.parent,
         text=True,

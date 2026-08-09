@@ -19,12 +19,14 @@ def test_run_schemas_are_versioned_and_synchronized() -> None:
     paths = sorted(schema_dir.glob("*.schema.json"))
 
     assert [path.name for path in paths] == [
+        "official_package_manifest_v1.schema.json",
         "publication_manifest_v1.schema.json",
         "run_manifest_v1.schema.json",
         "verification_report_v1.schema.json",
     ]
     titles = {json.loads(path.read_text(encoding="utf-8"))["title"] for path in paths}
     assert titles == {
+        "official_package_manifest@1.0.0",
         "publication_manifest@1.0.0",
         "run_manifest@1.0.0",
         "verification_report@1.0.0",
