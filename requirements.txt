@@ -8,6 +8,8 @@ colorama==0.4.6 ; sys_platform == 'win32'
     # via typer
 et-xmlfile==2.0.0
     # via openpyxl
+lxml==6.1.1
+    # via licitacion-2025-02-ma-dvc
 markdown-it-py==4.2.0
     # via rich
 mdurl==0.1.2
