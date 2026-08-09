@@ -29,9 +29,13 @@ def _content_digest(entries: list[JSONValue]) -> str:
         path = entry.get("path")
         size = entry.get("size_bytes")
         sha256 = entry.get("sha256")
-        if not isinstance(path, str) or not isinstance(size, int) or not isinstance(
-            sha256,
-            str,
+        if (
+            not isinstance(path, str)
+            or not isinstance(size, int)
+            or not isinstance(
+                sha256,
+                str,
+            )
         ):
             raise TypeError("Entrada de manifiesto incompleta.")
         digest.update(path.encode("utf-8"))

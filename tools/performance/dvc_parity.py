@@ -212,13 +212,9 @@ def _select(
     side: str,
 ) -> DVCCandidate:
     if selector is not None:
-        selected = [
-            candidate for candidate in candidates if _selector(candidate) == selector
-        ]
+        selected = [candidate for candidate in candidates if _selector(candidate) == selector]
         if len(selected) != 1:
-            raise ValueError(
-                f"Selector {side} no encontrado de forma única: {selector!r}."
-            )
+            raise ValueError(f"Selector {side} no encontrado de forma única: {selector!r}.")
         return selected[0]
 
     nonzero = [candidate for candidate in candidates if candidate.total != 0]
@@ -242,7 +238,9 @@ def discovery_payload(root: Path) -> dict[str, JSONValue]:
         "created_at_utc": utc_now_iso(),
         "root": str(root.expanduser().resolve()),
         "candidate_count": len(candidates),
-        "candidates": [candidate.to_json() | {"selector": _selector(candidate)} for candidate in candidates],
+        "candidates": [
+            candidate.to_json() | {"selector": _selector(candidate)} for candidate in candidates
+        ],
     }
 
 
@@ -273,10 +271,7 @@ def compare_dvc(
         if denominator != 0
         else (Decimal("0") if absolute_difference == 0 else Decimal("Infinity"))
     )
-    passed = (
-        absolute_difference <= absolute_tolerance
-        and relative_difference <= relative_tolerance
-    )
+    passed = absolute_difference <= absolute_tolerance and relative_difference <= relative_tolerance
 
     return {
         "schema_version": 1,
@@ -332,8 +327,7 @@ def main() -> int:
     )
     atomic_write_json(output, payload)
     print(
-        f"{payload['status']}: paridad DVC · diferencia="
-        f"{payload['difference_usd']} USD · {output}"
+        f"{payload['status']}: paridad DVC · diferencia={payload['difference_usd']} USD · {output}"
     )
     return 0 if payload["status"] == "PASS" else 1
 

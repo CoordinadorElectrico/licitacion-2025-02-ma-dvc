@@ -181,17 +181,12 @@ def _distribution(values: list[float]) -> dict[str, JSONValue]:
         "mad": statistics.median(deviations),
         "mean": mean,
         "pstdev": standard_deviation,
-        "coefficient_of_variation": (
-            standard_deviation / mean if mean != 0 else 0.0
-        ),
+        "coefficient_of_variation": (standard_deviation / mean if mean != 0 else 0.0),
     }
 
 
 def _summary(records: list[dict[str, JSONValue]]) -> dict[str, JSONValue]:
-    wall = [
-        _number(record, "wall_seconds", Path(str(record["_path"])))
-        for record in records
-    ]
+    wall = [_number(record, "wall_seconds", Path(str(record["_path"]))) for record in records]
     peak_rss = [
         value
         for record in records
@@ -224,29 +219,27 @@ def _median_seconds(
     return float(value)
 
 
+def _json_string_list(values: set[str]) -> list[JSONValue]:
+    return [value for value in sorted(values)]
+
+
 def _comparability_checks(
     records: list[dict[str, JSONValue]],
 ) -> list[dict[str, JSONValue]]:
     fingerprints = {
-        str(value)
-        for record in records
-        if (value := record.get("environment_fingerprint_sha256"))
+        str(value) for record in records if (value := record.get("environment_fingerprint_sha256"))
     }
-    manifests = {
-        str(value)
-        for record in records
-        if (value := record.get("input_manifest_sha256"))
-    }
+    manifests = {str(value) for record in records if (value := record.get("input_manifest_sha256"))}
     return [
         {
             "id": "comparability:same_machine",
             "status": "PASS" if len(fingerprints) == 1 else "FAIL",
-            "observed": sorted(fingerprints),
+            "observed": _json_string_list(fingerprints),
         },
         {
             "id": "comparability:same_inputs",
             "status": "PASS" if len(manifests) == 1 else "FAIL",
-            "observed": sorted(manifests),
+            "observed": _json_string_list(manifests),
         },
     ]
 
@@ -258,16 +251,14 @@ def evaluate(
     dvc_parity_path: Path,
 ) -> dict[str, JSONValue]:
     records = _measurement_records(measurements_dir)
-    grouped: defaultdict[tuple[str, str], list[dict[str, JSONValue]]] = defaultdict(
-        list
-    )
+    grouped: defaultdict[tuple[str, str], list[dict[str, JSONValue]]] = defaultdict(list)
     versions: defaultdict[str, set[str]] = defaultdict(set)
 
     for record in records:
-        scenario = str(record["scenario"])
+        scenario_name = str(record["scenario"])
         state = str(record["cache_state"])
-        grouped[(scenario, state)].append(record)
-        versions[scenario].add(str(record["version"]))
+        grouped[(scenario_name, state)].append(record)
+        versions[scenario_name].add(str(record["version"]))
 
     checks: list[dict[str, JSONValue]] = _comparability_checks(records)
     summaries: dict[tuple[str, str], dict[str, JSONValue]] = {}
@@ -279,7 +270,7 @@ def evaluate(
                 "id": f"version:{scenario.name}",
                 "status": "PASS" if version_ok else "FAIL",
                 "expected": scenario.version,
-                "observed": sorted(observed_versions),
+                "observed": _json_string_list(observed_versions),
             }
         )
         for state in scenario.required_states:
@@ -318,20 +309,14 @@ def evaluate(
                 [
                     {
                         "id": f"core_workflow_ratio:{state}",
-                        "status": (
-                            "PASS"
-                            if core_ratio <= spec.core_ratio_max
-                            else "FAIL"
-                        ),
+                        "status": ("PASS" if core_ratio <= spec.core_ratio_max else "FAIL"),
                         "ratio": core_ratio,
                         "maximum": spec.core_ratio_max,
                     },
                     {
                         "id": f"immutable_total_ratio:{state}",
                         "status": (
-                            "PASS"
-                            if immutable_ratio <= spec.immutable_ratio_max
-                            else "FAIL"
+                            "PASS" if immutable_ratio <= spec.immutable_ratio_max else "FAIL"
                         ),
                         "ratio": immutable_ratio,
                         "maximum": spec.immutable_ratio_max,
@@ -351,18 +336,13 @@ def evaluate(
                 }
             )
             continue
-        ratio = (
-            _median_seconds(summaries, candidate_scenario, "warm")
-            / _median_seconds(summaries, baseline_scenario, "warm")
+        ratio = _median_seconds(summaries, candidate_scenario, "warm") / _median_seconds(
+            summaries, baseline_scenario, "warm"
         )
         ratio_checks.append(
             {
                 "id": f"critical_stage_ratio:{stage_id}",
-                "status": (
-                    "PASS"
-                    if ratio <= spec.critical_stage_ratio_max
-                    else "FAIL"
-                ),
+                "status": ("PASS" if ratio <= spec.critical_stage_ratio_max else "FAIL"),
                 "ratio": ratio,
                 "maximum": spec.critical_stage_ratio_max,
             }
@@ -379,21 +359,17 @@ def evaluate(
     )
 
     all_checks = [*checks, *ratio_checks]
-    status = (
-        "PASS"
-        if all(item.get("status") == "PASS" for item in all_checks)
-        else "FAIL"
-    )
+    status = "PASS" if all(item.get("status") == "PASS" for item in all_checks) else "FAIL"
     summary_json: dict[str, JSONValue] = {
-        f"{scenario}:{state}": value
-        for (scenario, state), value in sorted(summaries.items())
+        f"{scenario}:{state}": value for (scenario, state), value in sorted(summaries.items())
     }
+    checks_json: list[JSONValue] = [check for check in all_checks]
     return {
         "schema_version": 1,
         "created_at_utc": utc_now_iso(),
         "experiment_id": spec.experiment_id,
         "status": status,
-        "checks": all_checks,
+        "checks": checks_json,
         "summaries": summary_json,
         "dvc_parity": dvc,
     }
@@ -445,9 +421,7 @@ def render_markdown(report: dict[str, JSONValue]) -> str:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Valida o evalúa la comparación formal v0.3/v0.4."
-    )
+    parser = argparse.ArgumentParser(description="Valida o evalúa la comparación formal v0.3/v0.4.")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     validate = subparsers.add_parser("validate")

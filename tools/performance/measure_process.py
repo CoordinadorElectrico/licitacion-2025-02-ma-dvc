@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -105,18 +106,19 @@ def _parse_environment(items: Sequence[str]) -> dict[str, str]:
     for item in items:
         key, separator, value = item.partition("=")
         if not separator or not key:
-            raise ValueError(
-                f"Variable inválida {item!r}; use el formato NOMBRE=VALOR."
-            )
+            raise ValueError(f"Variable inválida {item!r}; use el formato NOMBRE=VALOR.")
         parsed[key] = value
     return parsed
 
 
-
 def _git_commit(cwd: Path) -> str | None:
+    git_executable = shutil.which("git")
+    if git_executable is None:
+        return None
     try:
-        completed = subprocess.run(
-            ["git", "-C", str(cwd), "rev-parse", "HEAD"],
+        # Git se resuelve por ruta absoluta y se ejecuta sin shell.
+        completed = subprocess.run(  # noqa: S603
+            [git_executable, "-C", str(cwd), "rev-parse", "HEAD"],
             check=False,
             capture_output=True,
             text=True,
@@ -129,7 +131,6 @@ def _git_commit(cwd: Path) -> str | None:
         return None
     value = completed.stdout.strip()
     return value or None
-
 
 
 def _input_manifest_fingerprint(path: Path | None) -> str | None:
@@ -201,7 +202,8 @@ def measure_process(
         stdout_path.open("wb") as stdout_stream,
         stderr_path.open("wb") as stderr_stream,
     ):
-        process = subprocess.Popen(
+        # Ejecutar el comando recibido es la función explícita de esta herramienta; shell=False.
+        process = subprocess.Popen(  # noqa: S603
             list(command),
             cwd=resolved_cwd,
             env=environment,
@@ -220,9 +222,7 @@ def measure_process(
     ended_at = utc_now_iso()
     wall_seconds = (ended_ns - started_ns) / 1_000_000_000
     rows_per_second = (
-        row_count / wall_seconds
-        if row_count is not None and wall_seconds > 0
-        else None
+        row_count / wall_seconds if row_count is not None and wall_seconds > 0 else None
     )
 
     payload: dict[str, JSONValue] = {
@@ -236,14 +236,10 @@ def measure_process(
         "cwd": str(resolved_cwd),
         "git_commit": _git_commit(resolved_cwd),
         "environment_fingerprint_sha256": _environment_fingerprint(
-            environment_file.expanduser().resolve()
-            if environment_file is not None
-            else None
+            environment_file.expanduser().resolve() if environment_file is not None else None
         ),
         "input_manifest_sha256": _input_manifest_fingerprint(
-            input_manifest.expanduser().resolve()
-            if input_manifest is not None
-            else None
+            input_manifest.expanduser().resolve() if input_manifest is not None else None
         ),
         "command": list(command),
         "command_display": command_display(command),
@@ -259,8 +255,7 @@ def measure_process(
 
     if return_code != 0:
         raise RuntimeError(
-            f"El benchmark {scenario} terminó con código {return_code}. "
-            f"Revise {stderr_path}."
+            f"El benchmark {scenario} terminó con código {return_code}. Revise {stderr_path}."
         )
     return payload
 

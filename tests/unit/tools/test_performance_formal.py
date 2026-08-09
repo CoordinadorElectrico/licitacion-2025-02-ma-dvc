@@ -44,8 +44,6 @@ def _write_measurement(
     )
 
 
-
-
 def test_critical_benchmark_helpers_are_generic() -> None:
     assert _benchmark_id({"script": "tools/benchmarks/benchmark_generic.py"}) == "generic"
     assert (
@@ -181,8 +179,7 @@ def test_formal_report_enforces_all_ratios_and_dvc(tmp_path: Path) -> None:
         "v04_dvc_fast_path": 3.5,
     }
     scenario_versions = {
-        name: ("v0.3.0" if name.startswith("v03") else "v0.4.0")
-        for name in scenario_seconds
+        name: ("v0.3.0" if name.startswith("v03") else "v0.4.0") for name in scenario_seconds
     }
 
     for scenario in specification.scenarios:
@@ -213,9 +210,7 @@ def test_formal_report_enforces_all_ratios_and_dvc(tmp_path: Path) -> None:
 
 
 def test_specification_rejects_fewer_than_three_runs(tmp_path: Path) -> None:
-    source = Path("benchmarks/formal/v03_v04_202606.toml").read_text(
-        encoding="utf-8"
-    )
+    source = Path("benchmarks/formal/v03_v04_202606.toml").read_text(encoding="utf-8")
     invalid = tmp_path / "invalid.toml"
     invalid.write_text(source.replace("cold_runs = 3", "cold_runs = 2"), encoding="utf-8")
 

@@ -22,9 +22,13 @@ def _find_number(node: JSONValue, aliases: set[str]) -> float | None:
     if isinstance(node, dict):
         for key, value in node.items():
             normalized = key.casefold().replace("-", "_")
-            if normalized in aliases and isinstance(value, int | float) and not isinstance(
-                value,
-                bool,
+            if (
+                normalized in aliases
+                and isinstance(value, int | float)
+                and not isinstance(
+                    value,
+                    bool,
+                )
             ):
                 return float(value)
         for value in node.values():
@@ -148,9 +152,7 @@ def run_critical_benchmarks(
                     },
                 )
                 if seconds is None or seconds <= 0:
-                    raise ValueError(
-                        f"No se encontró duración válida para {benchmark_id}."
-                    )
+                    raise ValueError(f"No se encontró duración válida para {benchmark_id}.")
                 rows_per_second = _find_number(
                     result,
                     {
