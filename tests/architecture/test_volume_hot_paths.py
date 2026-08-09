@@ -15,6 +15,9 @@ from licitacion_2025_02.steps.generar_reporte_dvc_excel import (
     load_energy_15min,
     load_mai_15min,
 )
+from licitacion_2025_02.steps.generar_reporte_dvc_excel import (
+    main as generate_dvc_report,
+)
 
 
 def test_purchase_point_routes_are_compiled_once_and_reused() -> None:
@@ -52,3 +55,10 @@ def test_dvc_report_reuses_pre_normalized_csv_keys() -> None:
     for source in sources:
         assert "get_first_normalized(" in source
         assert "get_first(" not in source
+
+
+def test_dvc_report_streams_excel_serialization() -> None:
+    source = inspect.getsource(generate_dvc_report)
+
+    assert "Workbook(write_only=True)" in source
+    assert "Workbook()" not in source
