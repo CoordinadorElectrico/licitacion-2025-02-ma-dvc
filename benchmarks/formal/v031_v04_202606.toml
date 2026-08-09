@@ -1,7 +1,7 @@
 schema_version = 1
 
 [experiment]
-id = "ma-dvc-v03-v04-202606"
+id = "ma-dvc-v031-v04-202606"
 period = "2026-06"
 contract = "licitacion_2025_02"
 cold_runs = 3
@@ -9,6 +9,7 @@ warm_runs = 3
 warmup_runs = 1
 platform = "Windows corporativo"
 python = "3.12"
+baseline_release = "v0.3.1"
 
 [acceptance]
 core_workflow_ratio_max = 1.0
@@ -17,8 +18,8 @@ critical_stage_ratio_max = 1.0
 dvc_absolute_tolerance_usd = "0"
 dvc_relative_tolerance = "0"
 
-[scenarios.v03_total]
-version = "v0.3.0"
+[scenarios.v031_total]
+version = "v0.3.1"
 role = "baseline_total"
 required_states = ["cold", "warm"]
 runs_per_state = 3
@@ -35,53 +36,53 @@ role = "candidate_immutable_total"
 required_states = ["cold", "warm"]
 runs_per_state = 3
 
-[scenarios.v03_assigned_withdrawals]
-version = "v0.3.0"
+[scenarios.v031_assigned_withdrawals]
+version = "v0.3.1"
 role = "critical_baseline"
-required_states = ["warm"]
+required_states = ["cold", "warm"]
 runs_per_state = 3
 
 [scenarios.v04_assigned_withdrawals]
 version = "v0.4.0"
 role = "critical_candidate"
-required_states = ["warm"]
+required_states = ["cold", "warm"]
 runs_per_state = 3
 
-[scenarios.v03_purchase_point_routing]
-version = "v0.3.0"
+[scenarios.v031_purchase_point_energy]
+version = "v0.3.1"
 role = "critical_baseline"
-required_states = ["warm"]
+required_states = ["cold", "warm"]
 runs_per_state = 3
 
-[scenarios.v04_purchase_point_routing]
+[scenarios.v04_purchase_point_energy]
 version = "v0.4.0"
 role = "critical_candidate"
-required_states = ["warm"]
+required_states = ["cold", "warm"]
 runs_per_state = 3
 
-[scenarios.v03_dvc_fast_path]
-version = "v0.3.0"
+[scenarios.v031_dvc]
+version = "v0.3.1"
 role = "critical_baseline"
-required_states = ["warm"]
+required_states = ["cold", "warm"]
 runs_per_state = 3
 
-[scenarios.v04_dvc_fast_path]
+[scenarios.v04_dvc]
 version = "v0.4.0"
 role = "critical_candidate"
-required_states = ["warm"]
+required_states = ["cold", "warm"]
 runs_per_state = 3
 
 [[critical_stage_comparisons]]
 id = "assigned_withdrawals"
-baseline_scenario = "v03_assigned_withdrawals"
+baseline_scenario = "v031_assigned_withdrawals"
 candidate_scenario = "v04_assigned_withdrawals"
 
 [[critical_stage_comparisons]]
-id = "purchase_point_routing"
-baseline_scenario = "v03_purchase_point_routing"
-candidate_scenario = "v04_purchase_point_routing"
+id = "purchase_point_energy"
+baseline_scenario = "v031_purchase_point_energy"
+candidate_scenario = "v04_purchase_point_energy"
 
 [[critical_stage_comparisons]]
-id = "dvc_fast_path"
-baseline_scenario = "v03_dvc_fast_path"
-candidate_scenario = "v04_dvc_fast_path"
+id = "dvc"
+baseline_scenario = "v031_dvc"
+candidate_scenario = "v04_dvc"

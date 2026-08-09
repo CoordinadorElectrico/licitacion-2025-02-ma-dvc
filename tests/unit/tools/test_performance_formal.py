@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from tools.performance.critical_benchmarks import _benchmark_id, _find_number
 from tools.performance.dvc_parity import compare_dvc, discover_dvc
 from tools.performance.formal_report import evaluate, load_specification
 from tools.performance.manifest import build_manifest, compare_manifests
@@ -41,17 +40,6 @@ def _write_measurement(
     (directory / f"{scenario}-{state}-{iteration}.json").write_text(
         json.dumps(payload),
         encoding="utf-8",
-    )
-
-
-def test_critical_benchmark_helpers_are_generic() -> None:
-    assert _benchmark_id({"script": "tools/benchmarks/benchmark_generic.py"}) == "generic"
-    assert (
-        _find_number(
-            {"metrics": {"elapsed_seconds": 1.25, "rows_per_second": 800.0}},
-            {"elapsed_seconds"},
-        )
-        == 1.25
     )
 
 
@@ -155,31 +143,47 @@ def test_dvc_parity_is_exact_and_decimal_safe(tmp_path: Path) -> None:
         candidate_selector=None,
         absolute_tolerance=Decimal("0"),
         relative_tolerance=Decimal("0"),
+        period=None,
     )
 
     assert report["status"] == "PASS"
     assert report["difference_usd"] == "0.00"
 
 
+def test_dvc_discovery_can_filter_period(tmp_path: Path) -> None:
+    for period, total in (("202605", "10"), ("202606", "20")):
+        directory = tmp_path / period
+        directory.mkdir()
+        (directory / f"dvc_resumen__{period}.json").write_text(
+            json.dumps({"dvc_total_usd": total}),
+            encoding="utf-8",
+        )
+
+    candidates = discover_dvc(tmp_path, period="2026-06")
+
+    assert len(candidates) == 1
+    assert candidates[0].total == Decimal("20")
+
+
 def test_formal_report_enforces_all_ratios_and_dvc(tmp_path: Path) -> None:
-    spec_path = Path("benchmarks/formal/v03_v04_202606.toml")
+    spec_path = Path("benchmarks/formal/v031_v04_202606.toml")
     specification = load_specification(spec_path)
     measurements = tmp_path / "measurements"
     measurements.mkdir()
 
     scenario_seconds = {
-        "v03_total": 10.0,
+        "v031_total": 10.0,
         "v04_core": 9.0,
         "v04_immutable_total": 10.0,
-        "v03_assigned_withdrawals": 2.0,
+        "v031_assigned_withdrawals": 2.0,
         "v04_assigned_withdrawals": 2.0,
-        "v03_purchase_point_routing": 3.0,
-        "v04_purchase_point_routing": 2.5,
-        "v03_dvc_fast_path": 4.0,
-        "v04_dvc_fast_path": 3.5,
+        "v031_purchase_point_energy": 3.0,
+        "v04_purchase_point_energy": 2.5,
+        "v031_dvc": 4.0,
+        "v04_dvc": 3.5,
     }
     scenario_versions = {
-        name: ("v0.3.0" if name.startswith("v03") else "v0.4.0") for name in scenario_seconds
+        name: ("v0.3.1" if name.startswith("v031") else "v0.4.0") for name in scenario_seconds
     }
 
     for scenario in specification.scenarios:
@@ -203,14 +207,14 @@ def test_formal_report_enforces_all_ratios_and_dvc(tmp_path: Path) -> None:
     report = evaluate(
         spec=specification,
         measurements_dir=measurements,
-        dvc_parity_path=dvc_path,
+        dvc_parity_paths=(dvc_path,),
     )
 
     assert report["status"] == "PASS"
 
 
 def test_specification_rejects_fewer_than_three_runs(tmp_path: Path) -> None:
-    source = Path("benchmarks/formal/v03_v04_202606.toml").read_text(encoding="utf-8")
+    source = Path("benchmarks/formal/v031_v04_202606.toml").read_text(encoding="utf-8")
     invalid = tmp_path / "invalid.toml"
     invalid.write_text(source.replace("cold_runs = 3", "cold_runs = 2"), encoding="utf-8")
 

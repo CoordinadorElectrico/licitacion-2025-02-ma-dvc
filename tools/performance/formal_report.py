@@ -1,4 +1,4 @@
-"""Puerta formal de aceptación v0.3/v0.4."""
+"""Puerta formal de aceptación entre una release baseline y un candidato."""
 
 from __future__ import annotations
 
@@ -248,7 +248,7 @@ def evaluate(
     *,
     spec: Specification,
     measurements_dir: Path,
-    dvc_parity_path: Path,
+    dvc_parity_paths: tuple[Path, ...],
 ) -> dict[str, JSONValue]:
     records = _measurement_records(measurements_dir)
     grouped: defaultdict[tuple[str, str], list[dict[str, JSONValue]]] = defaultdict(list)
@@ -325,38 +325,48 @@ def evaluate(
             )
 
     for stage_id, baseline_scenario, candidate_scenario in spec.critical_pairs:
-        key_baseline = (baseline_scenario, "warm")
-        key_candidate = (candidate_scenario, "warm")
-        if key_baseline not in summaries or key_candidate not in summaries:
+        for state in ("cold", "warm"):
+            key_baseline = (baseline_scenario, state)
+            key_candidate = (candidate_scenario, state)
+            if key_baseline not in summaries or key_candidate not in summaries:
+                ratio_checks.append(
+                    {
+                        "id": f"critical_stage_ratio:{stage_id}:{state}",
+                        "status": "FAIL",
+                        "reason": f"Faltan mediciones {state} comparables.",
+                    }
+                )
+                continue
+            ratio = _median_seconds(
+                summaries,
+                candidate_scenario,
+                state,
+            ) / _median_seconds(
+                summaries,
+                baseline_scenario,
+                state,
+            )
             ratio_checks.append(
                 {
-                    "id": f"critical_stage_ratio:{stage_id}",
-                    "status": "FAIL",
-                    "reason": "Faltan mediciones warm comparables.",
+                    "id": f"critical_stage_ratio:{stage_id}:{state}",
+                    "status": ("PASS" if ratio <= spec.critical_stage_ratio_max else "FAIL"),
+                    "ratio": ratio,
+                    "maximum": spec.critical_stage_ratio_max,
                 }
             )
-            continue
-        ratio = _median_seconds(summaries, candidate_scenario, "warm") / _median_seconds(
-            summaries, baseline_scenario, "warm"
-        )
-        ratio_checks.append(
+
+    dvc_reports: list[JSONValue] = []
+    for index, parity_path in enumerate(dvc_parity_paths, start=1):
+        dvc = load_json_object(parity_path)
+        dvc_ok = dvc.get("status") == "PASS"
+        checks.append(
             {
-                "id": f"critical_stage_ratio:{stage_id}",
-                "status": ("PASS" if ratio <= spec.critical_stage_ratio_max else "FAIL"),
-                "ratio": ratio,
-                "maximum": spec.critical_stage_ratio_max,
+                "id": f"economic_parity:dvc:{index}",
+                "status": "PASS" if dvc_ok else "FAIL",
+                "source": str(parity_path.resolve()),
             }
         )
-
-    dvc = load_json_object(dvc_parity_path)
-    dvc_ok = dvc.get("status") == "PASS"
-    checks.append(
-        {
-            "id": "economic_parity:dvc",
-            "status": "PASS" if dvc_ok else "FAIL",
-            "source": str(dvc_parity_path.resolve()),
-        }
-    )
+        dvc_reports.append(dvc)
 
     all_checks = [*checks, *ratio_checks]
     status = "PASS" if all(item.get("status") == "PASS" for item in all_checks) else "FAIL"
@@ -371,7 +381,7 @@ def evaluate(
         "status": status,
         "checks": checks_json,
         "summaries": summary_json,
-        "dvc_parity": dvc,
+        "dvc_parity": dvc_reports,
     }
 
 
@@ -383,7 +393,7 @@ def _format_metric(value: object) -> str:
 
 def render_markdown(report: dict[str, JSONValue]) -> str:
     lines = [
-        "# Comparación formal de rendimiento v0.3/v0.4",
+        "# Comparación formal de rendimiento baseline/candidato",
         "",
         f"Estado: **{report['status']}**",
         "",
@@ -413,7 +423,7 @@ def render_markdown(report: dict[str, JSONValue]) -> str:
             "## Interpretación",
             "",
             "La aceptación exige paridad económica exacta, mismo equipo, mismos "
-            "insumos y que las medianas de v0.4 no superen las de v0.3.",
+            "insumos compartidos y que las medianas del candidato no superen las de la baseline.",
             "",
         ]
     )
@@ -421,7 +431,7 @@ def render_markdown(report: dict[str, JSONValue]) -> str:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Valida o evalúa la comparación formal v0.3/v0.4.")
+    parser = argparse.ArgumentParser(description="Valida o evalúa la comparación formal baseline/candidato.")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     validate = subparsers.add_parser("validate")
@@ -430,7 +440,7 @@ def _build_parser() -> argparse.ArgumentParser:
     evaluate_parser = subparsers.add_parser("evaluate")
     evaluate_parser.add_argument("--spec", type=Path, required=True)
     evaluate_parser.add_argument("--measurements-dir", type=Path, required=True)
-    evaluate_parser.add_argument("--dvc-parity", type=Path, required=True)
+    evaluate_parser.add_argument("--dvc-parity", type=Path, action="append", required=True)
     evaluate_parser.add_argument("--output-json", type=Path, required=True)
     evaluate_parser.add_argument("--output-markdown", type=Path, required=True)
     return parser
@@ -449,7 +459,7 @@ def main() -> int:
     report = evaluate(
         spec=specification,
         measurements_dir=arguments.measurements_dir,
-        dvc_parity_path=arguments.dvc_parity,
+        dvc_parity_paths=tuple(arguments.dvc_parity),
     )
     atomic_write_json(arguments.output_json.expanduser().resolve(), report)
     markdown = render_markdown(report)

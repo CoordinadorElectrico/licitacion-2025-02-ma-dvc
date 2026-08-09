@@ -16,7 +16,7 @@ los algoritmos.
 
 ## Protocolo formal
 
-La comparación v0.3/v0.4 se ejecuta en el mismo notebook corporativo, con:
+La comparación formal `v0.3.1`/candidato `v0.4` se ejecuta en el mismo notebook corporativo, con:
 
 - Windows y Python 3.12;
 - el mismo conjunto inmutable de insumos;
@@ -38,7 +38,7 @@ limpieza del caché del sistema operativo mediante comandos no verificables.
 La especificación versionada está en:
 
 ```text
-benchmarks/formal/v03_v04_202606.toml
+benchmarks/formal/v031_v04_202606.toml
 ```
 
 La evidencia completa se genera bajo `_benchmarks/`, que está excluido de Git
@@ -50,10 +50,10 @@ operacionales.
 La comparación solo queda aprobada cuando se cumplen simultáneamente:
 
 ```text
-mediana(core_workflow_v0.4) / mediana(total_v0.3) <= 1,0
-mediana(immutable_total_v0.4) / mediana(total_v0.3) <= 1,0
-mediana(etapa_crítica_v0.4) / mediana(etapa_crítica_v0.3) <= 1,0
-DVC total v0.4 - DVC total v0.3 = 0 USD
+mediana(core_workflow_v0.4) / mediana(total_v0.3.1) <= 1,0
+mediana(immutable_total_v0.4) / mediana(total_v0.3.1) <= 1,0
+mediana(etapa_crítica_v0.4) / mediana(etapa_crítica_v0.3.1) <= 1,0
+DVC total v0.4 - DVC total aprobado = 0 USD
 ```
 
 Las razones se evalúan por separado para `cold` y `warm`. No se acepta una
@@ -62,6 +62,13 @@ regresión crítica aunque la media global parezca favorable.
 Los benchmarks sintéticos de CI son alarmas tempranas no autoritativas. La
 decisión formal corresponde únicamente a la ejecución controlada en el
 notebook corporativo.
+
+Las comparaciones críticas formales utilizan etapas de negocio presentes en ambas
+arquitecturas sobre los mismos datos reales: retiros asignados, energía en punto de
+compra y DVC. Los microbenchmarks sintéticos de CI continúan siendo controles
+preventivos, pero no se usan para afirmar que una implementación interna de `v0.3.1`
+es equivalente a una función refactorizada de `v0.4`.
+
 
 ## Medición y evidencia
 
@@ -76,8 +83,8 @@ python -m tools.performance.formal_report
 ```
 
 Cada medición conserva el comando exacto, directorio de trabajo, tiempos,
-código de salida, logs y memoria RSS máxima. Los insumos y respaldos DVC se
-inventarían mediante SHA-256.
+código de salida, logs y memoria RSS máxima del árbol de procesos. Los insumos
+operacionales compartidos y respaldos DVC se inventariarán mediante SHA-256.
 
 ## Política de optimización
 
@@ -97,11 +104,19 @@ para producir un commit de optimización.
 
 ## Igualdad del contexto de ejecución
 
-La comparación entre versiones solo es válida cuando ambas ejecutan el mismo período,
-contrato, insumos y configuración contractual. Antes de medir se deben generar y
-comparar manifests SHA-256 de `inputs/` y `config/`; cualquier diferencia invalida
-la serie completa. Las representaciones internas propias de cada versión pueden
-diferir, pero no los parámetros económicos, calendarios, factores ni datasets
-utilizados por el cálculo.
+La comparación solo es válida cuando ambas versiones ejecutan en el mismo notebook,
+con el mismo Python 3.12, el mismo período y los mismos insumos operacionales
+mensuales. Los insumos `data/raw/YYYYMM` e `inputs/monthly/YYYYMM` se copian desde
+una única fuente y se verifican por SHA-256.
 
-La paridad económica formal exige diferencia Decimal igual a cero entre el respaldo aprobado, el rerun de `v0.3.0`, el modo core de `v0.4` y la corrida inmutable completa de `v0.4`.
+`v0.3.1` y `v0.4` no comparten la misma representación de configuración: la
+configuración tipada, los datasets de referencia y el lockfile fueron introducidos
+durante la industrialización de `v0.4`. Por eso no se exige igualdad binaria entre
+sus directorios `config/`. Cada release ejecuta su configuración versionada y la
+equivalencia económica se demuestra mediante la paridad DVC exacta contra el
+respaldo aprobado.
+
+La release de referencia formal es `v0.3.1`, porque constituye el cierre operacional
+y baseline técnico estable de 2026S1 previo a `v0.4`. La paridad exige diferencia
+Decimal igual a cero entre el respaldo aprobado, el rerun de `v0.3.1`, el modo core
+de `v0.4` y la corrida inmutable completa de `v0.4`.

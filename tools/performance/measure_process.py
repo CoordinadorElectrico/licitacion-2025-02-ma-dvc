@@ -24,6 +24,9 @@ from tools.performance.common import (
 _POLL_SECONDS: Final = 0.05
 _PROCESS_QUERY_INFORMATION: Final = 0x0400
 _PROCESS_VM_READ: Final = 0x0010
+_TH32CS_SNAPPROCESS: Final = 0x00000002
+_MAX_PATH: Final = 260
+_INVALID_HANDLE_VALUE: Final = ctypes.c_void_p(-1).value
 
 
 class _ProcessMemoryCounters(ctypes.Structure):
@@ -38,6 +41,21 @@ class _ProcessMemoryCounters(ctypes.Structure):
         ("quota_non_paged_pool_usage", ctypes.c_size_t),
         ("pagefile_usage", ctypes.c_size_t),
         ("peak_pagefile_usage", ctypes.c_size_t),
+    ]
+
+
+class _ProcessEntry32W(ctypes.Structure):
+    _fields_ = [
+        ("dwSize", ctypes.c_ulong),
+        ("cntUsage", ctypes.c_ulong),
+        ("th32ProcessID", ctypes.c_ulong),
+        ("th32DefaultHeapID", ctypes.c_size_t),
+        ("th32ModuleID", ctypes.c_ulong),
+        ("cntThreads", ctypes.c_ulong),
+        ("th32ParentProcessID", ctypes.c_ulong),
+        ("pcPriClassBase", ctypes.c_long),
+        ("dwFlags", ctypes.c_ulong),
+        ("szExeFile", ctypes.c_wchar * _MAX_PATH),
     ]
 
 
@@ -79,6 +97,60 @@ def _windows_rss_bytes(pid: int) -> int | None:
         close_handle(handle)
 
 
+def _windows_process_tree_pids(root_pid: int) -> set[int]:
+    """Obtiene el PID raíz y sus descendientes mediante Toolhelp32."""
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    create_snapshot = kernel32.CreateToolhelp32Snapshot
+    create_snapshot.argtypes = [ctypes.c_ulong, ctypes.c_ulong]
+    create_snapshot.restype = ctypes.c_void_p
+    process_first = kernel32.Process32FirstW
+    process_first.argtypes = [ctypes.c_void_p, ctypes.POINTER(_ProcessEntry32W)]
+    process_first.restype = ctypes.c_int
+    process_next = kernel32.Process32NextW
+    process_next.argtypes = [ctypes.c_void_p, ctypes.POINTER(_ProcessEntry32W)]
+    process_next.restype = ctypes.c_int
+    close_handle = kernel32.CloseHandle
+    close_handle.argtypes = [ctypes.c_void_p]
+    close_handle.restype = ctypes.c_int
+
+    snapshot = create_snapshot(_TH32CS_SNAPPROCESS, 0)
+    if snapshot == _INVALID_HANDLE_VALUE or snapshot is None:
+        return {root_pid}
+
+    parent_by_pid: dict[int, int] = {}
+    try:
+        entry = _ProcessEntry32W()
+        entry.dwSize = ctypes.sizeof(_ProcessEntry32W)
+        if process_first(snapshot, ctypes.byref(entry)):
+            while True:
+                parent_by_pid[int(entry.th32ProcessID)] = int(entry.th32ParentProcessID)
+                entry.dwSize = ctypes.sizeof(_ProcessEntry32W)
+                if not process_next(snapshot, ctypes.byref(entry)):
+                    break
+    finally:
+        close_handle(snapshot)
+
+    descendants = {root_pid}
+    changed = True
+    while changed:
+        changed = False
+        for pid, parent_pid in parent_by_pid.items():
+            if parent_pid in descendants and pid not in descendants:
+                descendants.add(pid)
+                changed = True
+    return descendants
+
+
+def _windows_process_tree_rss_bytes(root_pid: int) -> int | None:
+    values = [
+        value
+        for pid in _windows_process_tree_pids(root_pid)
+        if (value := _windows_rss_bytes(pid)) is not None
+    ]
+    return sum(values) if values else None
+
+
 def _linux_rss_bytes(pid: int) -> int | None:
     status_path = Path("/proc") / str(pid) / "status"
     try:
@@ -93,9 +165,9 @@ def _linux_rss_bytes(pid: int) -> int | None:
     return None
 
 
-def _rss_bytes(pid: int) -> int | None:
+def _process_tree_rss_bytes(pid: int) -> int | None:
     if os.name == "nt":
-        return _windows_rss_bytes(pid)
+        return _windows_process_tree_rss_bytes(pid)
     if sys.platform.startswith("linux"):
         return _linux_rss_bytes(pid)
     return None
@@ -212,7 +284,7 @@ def measure_process(
             stderr=stderr_stream,
         )
         while process.poll() is None:
-            current_rss = _rss_bytes(process.pid)
+            current_rss = _process_tree_rss_bytes(process.pid)
             if current_rss is not None:
                 peak_rss_bytes = max(peak_rss_bytes or 0, current_rss)
             time.sleep(_POLL_SECONDS)
@@ -262,7 +334,7 @@ def measure_process(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Mide un proceso para el benchmark formal v0.3/v0.4."
+        description="Mide un proceso para un benchmark formal baseline/candidato."
     )
     parser.add_argument("--version", required=True)
     parser.add_argument("--scenario", required=True)
