@@ -34,6 +34,7 @@ class Specification:
     core_ratio_max: float
     immutable_ratio_max: float
     critical_stage_ratio_max: float
+    dvc_parity_policy: str
     scenarios: tuple[Scenario, ...]
     critical_pairs: tuple[tuple[str, str, str], ...]
 
@@ -133,6 +134,7 @@ def load_specification(path: Path) -> Specification:
             acceptance,
             "critical_stage_ratio_max",
         ),
+        dvc_parity_policy=_required_str(acceptance, "dvc_parity_policy"),
         scenarios=tuple(scenarios),
         critical_pairs=tuple(critical_pairs),
     )
@@ -382,6 +384,7 @@ def evaluate(
         "checks": checks_json,
         "summaries": summary_json,
         "dvc_parity": dvc_reports,
+        "dvc_parity_policy": spec.dvc_parity_policy,
     }
 
 
@@ -422,8 +425,9 @@ def render_markdown(report: dict[str, JSONValue]) -> str:
             "",
             "## Interpretación",
             "",
-            "La aceptación exige paridad económica exacta, mismo equipo, mismos "
-            "insumos compartidos y que las medianas del candidato no superen las de la baseline.",
+            "La aceptación exige paridad económica dentro de la tolerancia gobernada "
+            "por el baseline aprobado, mismo equipo, mismos insumos compartidos y que "
+            "las medianas del candidato no superen las de la baseline.",
             "",
         ]
     )
