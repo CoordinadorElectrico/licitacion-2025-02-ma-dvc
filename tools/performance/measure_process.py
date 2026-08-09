@@ -11,7 +11,7 @@ import sys
 import time
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 from tools.performance.common import (
     JSONValue,
@@ -27,6 +27,11 @@ _PROCESS_VM_READ: Final = 0x0010
 _TH32CS_SNAPPROCESS: Final = 0x00000002
 _MAX_PATH: Final = 260
 _INVALID_HANDLE_VALUE: Final = ctypes.c_void_p(-1).value
+
+# WinDLL existe solo en Windows según ctypes/typeshed. El alias conserva el mismo
+# objeto en runtime y evita que mypy POSIX descarte el atributo al analizar CI.
+_CTYPES_WINDOWS: Any = ctypes
+_RUNTIME_PLATFORM = sys.platform
 
 
 class _ProcessMemoryCounters(ctypes.Structure):
@@ -60,8 +65,8 @@ class _ProcessEntry32W(ctypes.Structure):
 
 
 def _windows_rss_bytes(pid: int) -> int | None:
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    psapi = ctypes.WinDLL("psapi", use_last_error=True)
+    kernel32 = _CTYPES_WINDOWS.WinDLL("kernel32", use_last_error=True)
+    psapi = _CTYPES_WINDOWS.WinDLL("psapi", use_last_error=True)
     open_process = kernel32.OpenProcess
     open_process.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
     open_process.restype = ctypes.c_void_p
@@ -100,7 +105,7 @@ def _windows_rss_bytes(pid: int) -> int | None:
 def _windows_process_tree_pids(root_pid: int) -> set[int]:
     """Obtiene el PID raíz y sus descendientes mediante Toolhelp32."""
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32 = _CTYPES_WINDOWS.WinDLL("kernel32", use_last_error=True)
     create_snapshot = kernel32.CreateToolhelp32Snapshot
     create_snapshot.argtypes = [ctypes.c_ulong, ctypes.c_ulong]
     create_snapshot.restype = ctypes.c_void_p
@@ -168,7 +173,7 @@ def _linux_rss_bytes(pid: int) -> int | None:
 def _process_tree_rss_bytes(pid: int) -> int | None:
     if os.name == "nt":
         return _windows_process_tree_rss_bytes(pid)
-    if sys.platform.startswith("linux"):
+    if _RUNTIME_PLATFORM.startswith("linux"):
         return _linux_rss_bytes(pid)
     return None
 
