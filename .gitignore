@@ -110,3 +110,6 @@ exports/
 # Se regenera mediante tools/ci; no se versiona.
 # ============================================================
 _ci/
+
+# Evidencia local y sensible de benchmarks formales
+_benchmarks/

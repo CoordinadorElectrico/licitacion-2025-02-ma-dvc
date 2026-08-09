@@ -46,6 +46,7 @@ from licitacion_2025_02.infrastructure.csv_io import (
 from licitacion_2025_02.infrastructure.hashing import fingerprint_file
 from licitacion_2025_02.infrastructure.logging import configure_logging
 from licitacion_2025_02.infrastructure.paths import (
+    execution_reference_root,
     find_project_root,
     relative_to_root,
     resolve_path,
@@ -306,6 +307,7 @@ def calculate_target_rows(
     period: Period,
     price_energy_usd_mwh: Decimal,
     project: ProjectConfiguration,
+    reference_root: Path,
 ) -> list[MAIntervalV2]:
     """Aplica el motor MA y valida el contrato canónico de cada fila."""
 
@@ -372,7 +374,7 @@ def calculate_target_rows(
                     "mai_usd_mwh": decimal_to_text(result.mai_usd_mwh),
                     "fuente_cmg": relative_to_root(
                         target.input_path,
-                        project.repo_root,
+                        reference_root,
                     ),
                     "metodologia_calculo": METHODOLOGY_ID,
                     "motor_calculo": CALCULATION_ENGINE,
@@ -568,6 +570,11 @@ def main() -> None:
         repo_root,
         str(paths_cfg.get("processed_dir", "data/processed")),
     )
+    reference_root = execution_reference_root(
+        repo_root,
+        config_path.parent,
+        processed_dir,
+    )
 
     input_config = cmg_config.get("input")
     input_cfg = (
@@ -638,6 +645,7 @@ def main() -> None:
                 price_result.price_energy_usd_mwh
             ),
             project=project,
+            reference_root=reference_root,
         )
         calendar_metrics = calendar_metrics_from_rows(
             (row.to_csv_row() for row in output_rows),
@@ -661,11 +669,11 @@ def main() -> None:
         zone = target.offer_point.zone.value.lower()
         input_fingerprint = fingerprint_file(
             target.input_path,
-            relative_to=repo_root,
+            relative_to=reference_root,
         )
         output_fingerprint = fingerprint_file(
             target.output_path,
-            relative_to=repo_root,
+            relative_to=reference_root,
         )
 
         inputs[zone] = input_fingerprint.to_dict()

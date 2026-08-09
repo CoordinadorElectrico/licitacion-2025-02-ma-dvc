@@ -40,6 +40,7 @@ from licitacion_2025_02.infrastructure.csv_io import (
 from licitacion_2025_02.infrastructure.hashing import fingerprint_file
 from licitacion_2025_02.infrastructure.logging import configure_logging
 from licitacion_2025_02.infrastructure.paths import (
+    execution_reference_root,
     find_project_root,
     resolve_path,
 )
@@ -639,6 +640,13 @@ def main() -> None:
             )
         ),
     )
+    reference_root = execution_reference_root(
+        repo_root,
+        config_path.parent,
+        processed_dir,
+        reports_dir,
+        template_path.parent,
+    )
 
     if not template_path.exists():
         raise FileNotFoundError(
@@ -756,11 +764,11 @@ def main() -> None:
                 "offer_point": offer_point.source_bar_name,
                 "cmg": fingerprint_file(
                     cmg_path,
-                    relative_to=repo_root,
+                    relative_to=reference_root,
                 ).to_dict(),
                 "mai": fingerprint_file(
                     mai_path,
-                    relative_to=repo_root,
+                    relative_to=reference_root,
                 ).to_dict(),
                 "sheet": sheet.title,
                 "rows": len(cmg_rows),
@@ -803,7 +811,7 @@ def main() -> None:
         },
         "template": fingerprint_file(
             template_path,
-            relative_to=repo_root,
+            relative_to=reference_root,
         ).to_dict(),
         "input_schema": {
             "schema_id": MAIntervalV2.schema_id,
@@ -814,7 +822,7 @@ def main() -> None:
         "inputs": loads,
         "output": fingerprint_file(
             output_xlsx,
-            relative_to=repo_root,
+            relative_to=reference_root,
         ).to_dict(),
     }
     write_json_atomic(output_manifest, manifest)
