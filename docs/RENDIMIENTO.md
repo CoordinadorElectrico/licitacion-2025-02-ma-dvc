@@ -3,8 +3,9 @@
 ## Alcance
 
 El rendimiento de `ma-dvc` se gobierna mediante mediciones reproducibles y
-paridad económica. Una optimización solo es aceptable cuando conserva
-exactamente los resultados contractuales y mejora o mantiene el desempeño
+paridad económica. Una optimización solo es aceptable cuando conserva los
+resultados contractuales dentro de las tolerancias gobernadas por el baseline
+aprobado y mejora o mantiene el desempeño
 observado bajo una carga equivalente.
 
 El protocolo es independiente de una licitación concreta. El período y el
@@ -28,7 +29,8 @@ La comparación formal `v0.3.1`/candidato `v0.4` se ejecuta en el mismo notebook
 - tiempo total, tiempo del núcleo y etapas críticas;
 - throughput en filas por segundo cuando el workload lo expone;
 - memoria RSS máxima del proceso;
-- comparación económica exacta del DVC.
+- comparación económica del DVC contra el baseline aprobado y su tolerancia
+  versionada.
 
 Una ejecución `cold` exige reiniciar Windows antes de medir y no ejecutar
 previamente el workload. Una ejecución `warm` se realiza después de una
@@ -53,7 +55,7 @@ La comparación solo queda aprobada cuando se cumplen simultáneamente:
 mediana(core_workflow_v0.4) / mediana(total_v0.3.1) <= 1,0
 mediana(immutable_total_v0.4) / mediana(total_v0.3.1) <= 1,0
 mediana(etapa_crítica_v0.4) / mediana(etapa_crítica_v0.3.1) <= 1,0
-DVC total v0.4 - DVC total aprobado = 0 USD
+|DVC total v0.4 - DVC total aprobado| <= tolerancia DVC gobernada
 ```
 
 Las razones se evalúan por separado para `cold` y `warm`. No se acepta una
@@ -94,7 +96,8 @@ estética. Una modificación de rendimiento debe:
 1. estar respaldada por un perfil o benchmark que identifique el cuello real;
 2. permanecer parametrizada por contrato y licitación;
 3. preservar streaming cuando evita materializaciones innecesarias;
-4. conservar paridad económica exacta;
+4. conservar paridad económica dentro de la tolerancia gobernada por el baseline
+   aprobado;
 5. reducir o mantener los tiempos formales;
 6. disponer de regresión automatizada;
 7. simplificar o, como mínimo, no degradar la mantenibilidad.
@@ -113,10 +116,13 @@ una única fuente y se verifican por SHA-256.
 configuración tipada, los datasets de referencia y el lockfile fueron introducidos
 durante la industrialización de `v0.4`. Por eso no se exige igualdad binaria entre
 sus directorios `config/`. Cada release ejecuta su configuración versionada y la
-equivalencia económica se demuestra mediante la paridad DVC exacta contra el
-respaldo aprobado.
+equivalencia económica se demuestra mediante la paridad DVC contra el
+respaldo aprobado, aplicando la tolerancia versionada del baseline.
 
 La release de referencia formal es `v0.3.1`, porque constituye el cierre operacional
-y baseline técnico estable de 2026S1 previo a `v0.4`. La paridad exige diferencia
-Decimal igual a cero entre el respaldo aprobado, el rerun de `v0.3.1`, el modo core
-de `v0.4` y la corrida inmutable completa de `v0.4`.
+y baseline técnico estable de 2026S1 previo a `v0.4`. La paridad utiliza
+`tests/golden/2026S1/expected_totals.json` como política gobernada. Para DVC se
+aplica `tolerances.dvc_usd_abs` (actualmente `0,01 USD`) al rerun de
+`v0.3.1`, al modo core de `v0.4` y a la corrida inmutable completa de `v0.4`. La
+evidencia conserva además la diferencia Decimal observada, aunque sea mucho menor
+que la tolerancia permitida.

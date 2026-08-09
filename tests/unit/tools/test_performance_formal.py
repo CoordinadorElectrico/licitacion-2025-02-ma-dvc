@@ -10,7 +10,11 @@ from pathlib import Path
 import pytest
 
 from tools.performance.dvc_parity import compare_dvc, discover_dvc
-from tools.performance.formal_report import evaluate, load_specification
+from tools.performance.formal_report import (
+    evaluate,
+    load_specification,
+    render_markdown,
+)
 from tools.performance.manifest import build_manifest, compare_manifests
 from tools.performance.measure_process import measure_process
 
@@ -211,6 +215,8 @@ def test_formal_report_enforces_all_ratios_and_dvc(tmp_path: Path) -> None:
     )
 
     assert report["status"] == "PASS"
+    assert report["dvc_parity_policy"] == "tests/golden/2026S1/expected_totals.json"
+    assert "tolerancia gobernada" in render_markdown(report)
 
 
 def test_specification_rejects_fewer_than_three_runs(tmp_path: Path) -> None:

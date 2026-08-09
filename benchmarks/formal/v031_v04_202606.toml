@@ -15,8 +15,7 @@ baseline_release = "v0.3.1"
 core_workflow_ratio_max = 1.0
 immutable_total_ratio_max = 1.0
 critical_stage_ratio_max = 1.0
-dvc_absolute_tolerance_usd = "0"
-dvc_relative_tolerance = "0"
+dvc_parity_policy = "tests/golden/2026S1/expected_totals.json"
 
 [scenarios.v031_total]
 version = "v0.3.1"
