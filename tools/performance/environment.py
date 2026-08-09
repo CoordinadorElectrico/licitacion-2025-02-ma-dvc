@@ -7,6 +7,7 @@ import ctypes
 import hashlib
 import os
 import platform
+import shutil
 import socket
 import subprocess
 import sys
@@ -55,9 +56,13 @@ def _total_memory_bytes() -> int | None:
 
 
 def _git_value(repo: Path, *arguments: str) -> str | None:
+    git_executable = shutil.which("git")
+    if git_executable is None:
+        return None
     try:
-        completed = subprocess.run(
-            ["git", "-C", str(repo), *arguments],
+        # Git se resuelve por ruta absoluta y se ejecuta sin shell.
+        completed = subprocess.run(  # noqa: S603
+            [git_executable, "-C", str(repo), *arguments],
             check=False,
             capture_output=True,
             text=True,

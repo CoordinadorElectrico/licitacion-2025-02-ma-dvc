@@ -9,10 +9,9 @@ import tempfile
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TypeAlias
 
-JSONScalar: TypeAlias = None | bool | int | float | str
-JSONValue: TypeAlias = JSONScalar | list["JSONValue"] | dict[str, "JSONValue"]
+type JSONScalar = bool | int | float | str | None
+type JSONValue = JSONScalar | list[JSONValue] | dict[str, JSONValue]
 
 
 def utc_now_iso() -> str:
