@@ -1,4 +1,4 @@
-"""Comparación económica exacta de DVC entre v0.3 y v0.4."""
+"""Comparación económica exacta de DVC entre una referencia y un candidato."""
 
 from __future__ import annotations
 
@@ -18,6 +18,28 @@ _DVC_TOKENS = (
     "diferenciadevalorizaciondelcontrato",
     "diferenciavalorizacioncontrato",
 )
+
+_PERIOD_RE = re.compile(r"^(?P<y>\d{4})[-_/]?(?P<m>\d{2})$")
+
+
+def _period_tokens(period: str | None) -> tuple[str, ...]:
+    if period is None:
+        return ()
+    match = _PERIOD_RE.fullmatch(period.strip())
+    if match is None:
+        raise ValueError("El período debe usar YYYY-MM o YYYYMM.")
+    year = match.group("y")
+    month = match.group("m")
+    if not 1 <= int(month) <= 12:
+        raise ValueError(f"Mes inválido en período: {period}.")
+    return (f"{year}{month}", f"{year[2:]}{month}")
+
+
+def _matches_period(path: Path, tokens: tuple[str, ...]) -> bool:
+    if not tokens:
+        return True
+    normalized = _normalize(path.as_posix())
+    return any(token in normalized for token in tokens)
 
 
 @dataclass(frozen=True)
@@ -167,15 +189,19 @@ def _scan_json(root: Path, path: Path) -> list[DVCCandidate]:
     ]
 
 
-def discover_dvc(root: Path) -> list[DVCCandidate]:
-    """Descubre posibles totales DVC sin asumir nombres de una licitación."""
+def discover_dvc(root: Path, *, period: str | None = None) -> list[DVCCandidate]:
+    """Descubre posibles totales DVC, opcionalmente acotados a un período."""
 
     resolved = root.expanduser().resolve()
     if not resolved.is_dir():
         raise NotADirectoryError(f"No existe el directorio DVC: {resolved}")
 
+    period_tokens = _period_tokens(period)
     candidates: list[DVCCandidate] = []
     for path in sorted(item for item in resolved.rglob("*") if item.is_file()):
+        relative = path.relative_to(resolved)
+        if not _matches_period(relative, period_tokens):
+            continue
         suffix = path.suffix.casefold()
         if suffix == ".csv":
             candidates.extend(_scan_csv(resolved, path))
@@ -231,12 +257,13 @@ def _select(
     return ranked[0]
 
 
-def discovery_payload(root: Path) -> dict[str, JSONValue]:
-    candidates = discover_dvc(root)
+def discovery_payload(root: Path, *, period: str | None = None) -> dict[str, JSONValue]:
+    candidates = discover_dvc(root, period=period)
     return {
         "schema_version": 1,
         "created_at_utc": utc_now_iso(),
         "root": str(root.expanduser().resolve()),
+        "period": period,
         "candidate_count": len(candidates),
         "candidates": [
             candidate.to_json() | {"selector": _selector(candidate)} for candidate in candidates
@@ -252,14 +279,15 @@ def compare_dvc(
     candidate_selector: str | None,
     absolute_tolerance: Decimal,
     relative_tolerance: Decimal,
+    period: str | None = None,
 ) -> dict[str, JSONValue]:
     baseline = _select(
-        discover_dvc(baseline_root),
+        discover_dvc(baseline_root, period=period),
         selector=baseline_selector,
         side="baseline",
     )
     candidate = _select(
-        discover_dvc(candidate_root),
+        discover_dvc(candidate_root, period=period),
         selector=candidate_selector,
         side="candidate",
     )
@@ -276,6 +304,7 @@ def compare_dvc(
     return {
         "schema_version": 1,
         "created_at_utc": utc_now_iso(),
+        "period": period,
         "status": "PASS" if passed else "FAIL",
         "baseline": baseline.to_json() | {"selector": _selector(baseline)},
         "candidate": candidate.to_json() | {"selector": _selector(candidate)},
@@ -295,6 +324,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     discover = subparsers.add_parser("discover")
     discover.add_argument("root", type=Path)
+    discover.add_argument("--period")
     discover.add_argument("--output", type=Path, required=True)
 
     compare = subparsers.add_parser("compare")
@@ -304,6 +334,7 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument("--candidate-selector")
     compare.add_argument("--absolute-tolerance-usd", default="0")
     compare.add_argument("--relative-tolerance", default="0")
+    compare.add_argument("--period")
     compare.add_argument("--output", type=Path, required=True)
     return parser
 
@@ -312,7 +343,7 @@ def main() -> int:
     arguments = build_parser().parse_args()
     output = arguments.output.expanduser().resolve()
     if arguments.command == "discover":
-        payload = discovery_payload(arguments.root)
+        payload = discovery_payload(arguments.root, period=arguments.period)
         atomic_write_json(output, payload)
         print(f"Candidatos DVC: {payload['candidate_count']} · {output}")
         return 0
@@ -324,6 +355,7 @@ def main() -> int:
         candidate_selector=arguments.candidate_selector,
         absolute_tolerance=Decimal(str(arguments.absolute_tolerance_usd)),
         relative_tolerance=Decimal(str(arguments.relative_tolerance)),
+        period=arguments.period,
     )
     atomic_write_json(output, payload)
     print(
