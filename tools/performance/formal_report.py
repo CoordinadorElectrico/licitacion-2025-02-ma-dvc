@@ -431,7 +431,9 @@ def render_markdown(report: dict[str, JSONValue]) -> str:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Valida o evalúa la comparación formal baseline/candidato.")
+    parser = argparse.ArgumentParser(
+        description="Valida o evalúa la comparación formal baseline/candidato."
+    )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     validate = subparsers.add_parser("validate")

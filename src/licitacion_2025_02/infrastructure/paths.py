@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -90,6 +91,36 @@ def ensure_parent(path: Path) -> Path:
     return resolved
 
 
+def execution_reference_root(repo_root: Path, *anchors: Path) -> Path:
+    """Selecciona una raíz portable para rutas de una ejecución.
+
+    En modo in-place todas las rutas operacionales viven bajo ``repo_root`` y
+    se conserva esa referencia histórica. En una corrida inmutable los
+    artefactos pueden residir bajo un ``--runs-dir`` externo; en ese caso se
+    usa el ancestro común de los anclajes externos, evitando rutas absolutas y
+    sin asumir que la raíz de corridas debe estar dentro del repositorio.
+    """
+
+    resolved_repo = repo_root.resolve()
+    resolved_anchors = tuple(anchor.resolve() for anchor in anchors)
+    external = tuple(
+        anchor for anchor in resolved_anchors if not anchor.is_relative_to(resolved_repo)
+    )
+    if not external:
+        return resolved_repo
+    try:
+        common = Path(os.path.commonpath([str(anchor) for anchor in external])).resolve()
+    except ValueError as exc:
+        raise ExecutionError(
+            "Los artefactos externos de una ejecución no comparten una raíz portable."
+        ) from exc
+    if common == Path(common.anchor):
+        raise ExecutionError(
+            "La raíz común de artefactos externos es demasiado amplia para registrarla."
+        )
+    return common
+
+
 def relative_to_root(path: Path, root: Path) -> str:
     """Devuelve una ruta POSIX relativa y falla si escapa de la raíz."""
 
@@ -100,6 +131,7 @@ __all__ = [
     "ProjectPaths",
     "ensure_directory",
     "ensure_parent",
+    "execution_reference_root",
     "find_project_root",
     "is_project_root",
     "relative_to_root",
