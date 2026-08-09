@@ -6,12 +6,18 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+from openpyxl import Workbook, load_workbook
+
 from licitacion_2025_02.domain.artifacts import DVCIntervalV2
 from licitacion_2025_02.domain.contract import ZoneId
 from licitacion_2025_02.infrastructure.csv_io import write_csv
+from licitacion_2025_02.infrastructure.workbook_io import save_workbook_atomic
 from licitacion_2025_02.steps.generar_reporte_dvc_excel import (
     DVC_15MIN_FIELDS,
     assign_hora_mes_to_rows,
+    configure_workbook_recalc_on_open,
+    write_key_value_sheet,
+    write_table,
 )
 
 
@@ -67,3 +73,44 @@ def test_assign_hora_mes_preserves_dvc_interval_schema(tmp_path: Path) -> None:
     )
 
     assert output.is_file()
+
+
+def test_dvc_workbook_streaming_preserves_visible_contract(tmp_path: Path) -> None:
+    """El modo write-only conserva contenido, formato base y navegación."""
+
+    output = tmp_path / "dvc.xlsx"
+    wb = Workbook(write_only=True)
+    configure_workbook_recalc_on_open(wb)
+
+    summary = wb.create_sheet("Resumen_DVC")
+    write_key_value_sheet(
+        summary,
+        "Resumen DVC",
+        [("Periodo", "202606"), ("DVC total [US$]", Decimal("10.25"))],
+    )
+
+    detail = wb.create_sheet("DVC_Horario")
+    write_table(
+        detail,
+        ["periodo", "dvc_total_usd"],
+        [
+            {"periodo": "202606", "dvc_total_usd": Decimal("10.25")},
+            {"periodo": "202606", "dvc_total_usd": Decimal("-2.50")},
+        ],
+    )
+    save_workbook_atomic(wb, output)
+
+    loaded = load_workbook(output, read_only=False, data_only=False)
+    assert loaded.sheetnames == ["Resumen_DVC", "DVC_Horario"]
+    assert loaded["Resumen_DVC"]["A1"].value == "Resumen DVC"
+    assert loaded["Resumen_DVC"]["A3"].value == "Campo"
+    assert loaded["Resumen_DVC"]["B3"].value == "Valor"
+    assert loaded["Resumen_DVC"]["A4"].value == "Periodo"
+    assert loaded["Resumen_DVC"]["B4"].value == "202606"
+    assert loaded["DVC_Horario"].freeze_panes == "A2"
+    assert loaded["DVC_Horario"]["A1"].value == "periodo"
+    assert loaded["DVC_Horario"]["B1"].value == "dvc_total_usd"
+    assert loaded["DVC_Horario"]["A2"].value == "202606"
+    assert loaded["DVC_Horario"]["B2"].value == 10.25
+    assert loaded["DVC_Horario"]["A1"].font.bold is True
+    assert loaded["DVC_Horario"].column_dimensions["A"].width >= 10

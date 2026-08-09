@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.workbook.properties import CalcProperties
@@ -415,46 +416,69 @@ def style_title(cell) -> None:
     cell.alignment = Alignment(horizontal="left", vertical="center")
 
 
-def autofit(ws, max_width: int = 42) -> None:
-    for col_idx in range(1, ws.max_column + 1):
-        max_len = 0
-
-        for row_idx in range(1, min(ws.max_row, 1000) + 1):
-            value = ws.cell(row=row_idx, column=col_idx).value
-            if value is None:
-                continue
-            max_len = max(max_len, len(str(value)))
-
-        ws.column_dimensions[get_column_letter(col_idx)].width = min(max(max_len + 2, 10), max_width)
+def _display_width(value: Any) -> int:
+    if value is None:
+        return 0
+    return len(str(value))
 
 
-def write_table(ws, headers: List[str], rows: Iterable[Dict[str, Any]]) -> None:
-    for col_idx, header in enumerate(headers, start=1):
-        cell = ws.cell(row=1, column=col_idx, value=header)
+def _set_streaming_widths(
+    ws,
+    headers: List[str],
+    rows: List[Dict[str, Any]],
+    *,
+    max_width: int = 42,
+    sample_rows: int = 1000,
+) -> None:
+    """Calcula anchos antes de escribir un worksheet ``write_only``."""
+
+    widths = [_display_width(header) for header in headers]
+    for row in rows[:sample_rows]:
+        for index, header in enumerate(headers):
+            widths[index] = max(widths[index], _display_width(row.get(header, "")))
+
+    for index, width in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(index)].width = min(max(width + 2, 10), max_width)
+
+
+def _styled_write_only_cell(ws, value: Any, *, title: bool = False):
+    cell = WriteOnlyCell(ws, value=value)
+    if title:
+        style_title(cell)
+    else:
         style_header(cell)
+    return cell
 
-    for row_idx, row in enumerate(rows, start=2):
-        for col_idx, header in enumerate(headers, start=1):
-            ws.cell(row=row_idx, column=col_idx, value=row.get(header, ""))
 
+def write_table(ws, headers: List[str], rows: List[Dict[str, Any]]) -> None:
+    """Escribe una tabla grande en streaming, sin retener celdas OpenPyXL."""
+
+    _set_streaming_widths(ws, headers, rows)
     ws.freeze_panes = "A2"
-    autofit(ws)
+    ws.append([_styled_write_only_cell(ws, header) for header in headers])
+
+    for row in rows:
+        ws.append([row.get(header, "") for header in headers])
 
 
 def write_key_value_sheet(ws, title: str, rows: List[Tuple[str, Any]]) -> None:
-    ws["A1"] = title
-    style_title(ws["A1"])
+    widths = [
+        max(_display_width(title), _display_width("Campo"), *(_display_width(key) for key, _ in rows)),
+        max(_display_width("Valor"), *(_display_width(value) for _, value in rows)),
+    ]
+    for index, width in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(index)].width = min(max(width + 2, 10), 42)
 
-    ws["A3"] = "Campo"
-    ws["B3"] = "Valor"
-    style_header(ws["A3"])
-    style_header(ws["B3"])
-
-    for row_idx, (key, value) in enumerate(rows, start=4):
-        ws.cell(row=row_idx, column=1, value=key)
-        ws.cell(row=row_idx, column=2, value=value)
-
-    autofit(ws)
+    ws.append([_styled_write_only_cell(ws, title, title=True)])
+    ws.append([])
+    ws.append(
+        [
+            _styled_write_only_cell(ws, "Campo"),
+            _styled_write_only_cell(ws, "Valor"),
+        ]
+    )
+    for key, value in rows:
+        ws.append([key, value])
 
 
 def safe_sheet_name(name: str) -> str:
@@ -1358,11 +1382,10 @@ def main() -> None:
     )
     write_json_atomic(out_summary_json, summary)
 
-    wb = Workbook()
+    wb = Workbook(write_only=True)
     configure_workbook_recalc_on_open(wb)
 
-    ws_summary = wb.active
-    ws_summary.title = safe_sheet_name(sheet_names["summary"])
+    ws_summary = wb.create_sheet(safe_sheet_name(sheet_names["summary"]))
 
     summary_rows = [
         ("Periodo", yyyymm),
