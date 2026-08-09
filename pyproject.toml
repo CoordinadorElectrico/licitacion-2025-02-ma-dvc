@@ -33,6 +33,7 @@ classifiers = [
   "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
+  "lxml>=6.1.1,<7",
   "openpyxl>=3.1.5,<4",
   "pydantic>=2.12,<3",
   "rich>=15.0,<16",

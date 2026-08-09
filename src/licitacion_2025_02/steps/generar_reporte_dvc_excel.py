@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.workbook.properties import CalcProperties
@@ -42,7 +43,7 @@ from licitacion_2025_02.infrastructure.config import (
 )
 from licitacion_2025_02.infrastructure.csv_io import (
     csv_encoding,
-    get_first,
+    get_first_normalized,
     normalize_header,
     normalize_text,
     parse_float,
@@ -262,8 +263,8 @@ def infer_interval_from_operational_row(
     default_zona: str,
     treat_hora_as_operational: bool,
 ) -> Dict[str, Any]:
-    fecha_operacional_raw = get_first(row, ["fecha_operacional"], "")
-    fecha_raw = get_first(row, ["fecha"], "")
+    fecha_operacional_raw = get_first_normalized(row, ["fecha_operacional"], "")
+    fecha_raw = get_first_normalized(row, ["fecha"], "")
 
     if fecha_operacional_raw:
         fecha_operacional = parse_date_value(fecha_operacional_raw).isoformat()
@@ -272,11 +273,14 @@ def infer_interval_from_operational_row(
     else:
         raise ValueError(f"Fila sin fecha/fecha_operacional en {source_name}")
 
-    hora_operacional_raw = get_first(row, ["hora_operacional"], "")
+    hora_operacional_raw = get_first_normalized(row, ["hora_operacional"], "")
     if hora_operacional_raw != "":
         hora_operacional = parse_required_int(hora_operacional_raw, field_name="hora_operacional")
     elif treat_hora_as_operational:
-        hora_operacional = parse_required_int(get_first(row, ["hora"], ""), field_name="hora")
+        hora_operacional = parse_required_int(
+            get_first_normalized(row, ["hora"], ""),
+            field_name="hora",
+        )
     else:
         raise ValueError(
             f"Fila sin hora_operacional en {source_name}. "
@@ -284,7 +288,7 @@ def infer_interval_from_operational_row(
         )
 
     cuarto_hora = parse_required_int(
-        get_first(row, ["cuarto_hora", "Cuarto de Hora", "qh"], ""),
+        get_first_normalized(row, ["cuarto_hora", "cuarto_de_hora", "qh"], ""),
         field_name="cuarto_hora",
     )
 
@@ -296,18 +300,22 @@ def infer_interval_from_operational_row(
 
     fecha_compacta = fecha_operacional.replace("-", "")
 
-    intervalo_operacional = str(get_first(row, ["intervalo_operacional"], "")).strip()
+    intervalo_operacional = str(
+        get_first_normalized(row, ["intervalo_operacional"], "")
+    ).strip()
     if not intervalo_operacional:
         intervalo_operacional = f"{fecha_compacta}_{hora_operacional:02d}_{cuarto_hora}"
 
     timestamp_ref = str(
-        get_first(
+        get_first_normalized(
             row,
             ["timestamp_referencia", "timestamp_intervalo", "timestamp", "datetime"],
             "",
         )
     ).strip()
-    timestamp_ambigua = normalize_bool_si(get_first(row, ["timestamp_referencia_ambigua"], ""))
+    timestamp_ambigua = normalize_bool_si(
+        get_first_normalized(row, ["timestamp_referencia_ambigua"], "")
+    )
 
     if not timestamp_ref:
         timestamp_ref, timestamp_ambigua = timestamp_reference(
@@ -316,9 +324,11 @@ def infer_interval_from_operational_row(
             cuarto_hora,
         )
 
-    hora_mes_operacional = parse_optional_int(get_first(row, ["hora_mes_operacional"], ""))
+    hora_mes_operacional = parse_optional_int(
+        get_first_normalized(row, ["hora_mes_operacional"], "")
+    )
 
-    legacy_hora = get_first(row, ["hora"], "")
+    legacy_hora = get_first_normalized(row, ["hora"], "")
     if legacy_hora == "":
         legacy_hora = hora_mes_operacional if hora_mes_operacional is not None else ""
 
@@ -326,14 +336,17 @@ def infer_interval_from_operational_row(
         "fecha": fecha_compacta,
         "hora": legacy_hora,
         "cuarto_hora": cuarto_hora,
-        "timestamp_intervalo": str(get_first(row, ["timestamp_intervalo"], timestamp_ref)).strip(),
+        "timestamp_intervalo": str(
+            get_first_normalized(row, ["timestamp_intervalo"], timestamp_ref)
+        ).strip(),
         "fecha_operacional": fecha_operacional,
         "hora_operacional": hora_operacional,
         "hora_mes_operacional": hora_mes_operacional if hora_mes_operacional is not None else "",
         "intervalo_operacional": intervalo_operacional,
         "timestamp_referencia": timestamp_ref,
         "timestamp_referencia_ambigua": timestamp_ambigua,
-        "zona": str(get_first(row, ["zona"], default_zona)).strip().upper() or default_zona,
+        "zona": str(get_first_normalized(row, ["zona"], default_zona)).strip().upper()
+        or default_zona,
     }
 
 
@@ -403,46 +416,69 @@ def style_title(cell) -> None:
     cell.alignment = Alignment(horizontal="left", vertical="center")
 
 
-def autofit(ws, max_width: int = 42) -> None:
-    for col_idx in range(1, ws.max_column + 1):
-        max_len = 0
-
-        for row_idx in range(1, min(ws.max_row, 1000) + 1):
-            value = ws.cell(row=row_idx, column=col_idx).value
-            if value is None:
-                continue
-            max_len = max(max_len, len(str(value)))
-
-        ws.column_dimensions[get_column_letter(col_idx)].width = min(max(max_len + 2, 10), max_width)
+def _display_width(value: Any) -> int:
+    if value is None:
+        return 0
+    return len(str(value))
 
 
-def write_table(ws, headers: List[str], rows: Iterable[Dict[str, Any]]) -> None:
-    for col_idx, header in enumerate(headers, start=1):
-        cell = ws.cell(row=1, column=col_idx, value=header)
+def _set_streaming_widths(
+    ws,
+    headers: List[str],
+    rows: List[Dict[str, Any]],
+    *,
+    max_width: int = 42,
+    sample_rows: int = 1000,
+) -> None:
+    """Calcula anchos antes de escribir un worksheet ``write_only``."""
+
+    widths = [_display_width(header) for header in headers]
+    for row in rows[:sample_rows]:
+        for index, header in enumerate(headers):
+            widths[index] = max(widths[index], _display_width(row.get(header, "")))
+
+    for index, width in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(index)].width = min(max(width + 2, 10), max_width)
+
+
+def _styled_write_only_cell(ws, value: Any, *, title: bool = False):
+    cell = WriteOnlyCell(ws, value=value)
+    if title:
+        style_title(cell)
+    else:
         style_header(cell)
+    return cell
 
-    for row_idx, row in enumerate(rows, start=2):
-        for col_idx, header in enumerate(headers, start=1):
-            ws.cell(row=row_idx, column=col_idx, value=row.get(header, ""))
 
+def write_table(ws, headers: List[str], rows: List[Dict[str, Any]]) -> None:
+    """Escribe una tabla grande en streaming, sin retener celdas OpenPyXL."""
+
+    _set_streaming_widths(ws, headers, rows)
     ws.freeze_panes = "A2"
-    autofit(ws)
+    ws.append([_styled_write_only_cell(ws, header) for header in headers])
+
+    for row in rows:
+        ws.append([row.get(header, "") for header in headers])
 
 
 def write_key_value_sheet(ws, title: str, rows: List[Tuple[str, Any]]) -> None:
-    ws["A1"] = title
-    style_title(ws["A1"])
+    widths = [
+        max(_display_width(title), _display_width("Campo"), *(_display_width(key) for key, _ in rows)),
+        max(_display_width("Valor"), *(_display_width(value) for _, value in rows)),
+    ]
+    for index, width in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(index)].width = min(max(width + 2, 10), 42)
 
-    ws["A3"] = "Campo"
-    ws["B3"] = "Valor"
-    style_header(ws["A3"])
-    style_header(ws["B3"])
-
-    for row_idx, (key, value) in enumerate(rows, start=4):
-        ws.cell(row=row_idx, column=1, value=key)
-        ws.cell(row=row_idx, column=2, value=value)
-
-    autofit(ws)
+    ws.append([_styled_write_only_cell(ws, title, title=True)])
+    ws.append([])
+    ws.append(
+        [
+            _styled_write_only_cell(ws, "Campo"),
+            _styled_write_only_cell(ws, "Valor"),
+        ]
+    )
+    for key, value in rows:
+        ws.append([key, value])
 
 
 def safe_sheet_name(name: str) -> str:
@@ -555,15 +591,9 @@ def load_mai_15min(
 
         intervalo_operacional = str(interval["intervalo_operacional"])
         mai_value = parse_float(
-            get_first(
+            get_first_normalized(
                 raw,
-                [
-                    "mai_usd_mwh",
-                    "MAi",
-                    "mai",
-                    "MAi_USD_MWh",
-                    "mai_usd/MWh",
-                ],
+                ["mai_usd_mwh", "mai"],
             )
         )
 
@@ -576,22 +606,17 @@ def load_mai_15min(
         mai_by_interval[intervalo_operacional] = mai_value
         interval_meta_by_key[intervalo_operacional] = interval
 
-        pci_raw = get_first(
+        pci_raw = get_first_normalized(
             raw,
-            (
-                "pci_usd_mwh",
-                "precio_contrato_usd_mwh",
-                "PCi",
-                "pci",
-            ),
+            ("pci_usd_mwh", "precio_contrato_usd_mwh", "pci"),
             default="",
         )
-        price_raw = get_first(
+        price_raw = get_first_normalized(
             raw,
             (
                 "precio_energia_indexado_usd_mwh",
                 "precio_energia_usd_mwh",
-                "PrecioEnergia",
+                "precioenergia",
             ),
             default="",
         )
@@ -603,20 +628,22 @@ def load_mai_15min(
             {
                 **interval,
                 "zona": zona,
-                "barra_oferta": get_first(
+                "barra_oferta": get_first_normalized(
                     raw,
                     ["barra_oferta", "nombre_barra", "barra"],
                 ),
-                "tension": get_first(raw, ["tension_oferta_kv", "tension", "kv"]),
-                "cmg_usd_mwh": get_first(
+                "tension": get_first_normalized(
+                    raw, ["tension_oferta_kv", "tension", "kv"]
+                ),
+                "cmg_usd_mwh": get_first_normalized(
                     raw,
-                    ["cmg_usd_mwh", "CMg", "cmg"],
+                    ["cmg_usd_mwh", "cmg"],
                 ),
                 "precio_energia_indexado_usd_mwh": price_raw,
                 "pci_usd_mwh": pci_raw,
                 "mai_usd_mwh": f"{mai_value:.12f}",
-                "banda_ma": get_first(raw, ["banda_ma", "banda"]),
-                "metodologia": get_first(
+                "banda_ma": get_first_normalized(raw, ["banda_ma", "banda"]),
+                "metodologia": get_first_normalized(
                     raw,
                     ["metodologia_calculo", "metodologia", "methodology"],
                     METHODOLOGY_ID,
@@ -656,12 +683,11 @@ def load_energy_15min(
         interval_meta_by_key[intervalo_operacional] = interval
 
         barra = str(
-            get_first(
+            get_first_normalized(
                 raw,
                 [
                     "barra_punto_compra",
                     "barra_pto_compra",
-                    "Barra_Pto_Compra",
                     "pto_compra",
                     "barra",
                 ],
@@ -672,7 +698,7 @@ def load_energy_15min(
             raise ValueError(f"Fila de energía sin barra punto de compra en {path}")
 
         energia_kwh = parse_float(
-            get_first(
+            get_first_normalized(
                 raw,
                 [
                     "energia_punto_compra_kwh",
@@ -682,7 +708,9 @@ def load_energy_15min(
                 ],
             )
         )
-        source_count = parse_optional_int(get_first(raw, ["source_rows_count"], 0)) or 0
+        source_count = (
+            parse_optional_int(get_first_normalized(raw, ["source_rows_count"], 0)) or 0
+        )
 
         key = (intervalo_operacional, barra)
 
@@ -693,7 +721,7 @@ def load_energy_15min(
                 "barra_pto_compra": barra,
                 "energia_pto_compra_kwh": 0.0,
                 "source_rows_count": 0,
-                "sign_convention": get_first(
+                "sign_convention": get_first_normalized(
                     raw,
                     ["sign_convention"],
                     "mantiene_signo_balance_kwh",
@@ -1354,11 +1382,10 @@ def main() -> None:
     )
     write_json_atomic(out_summary_json, summary)
 
-    wb = Workbook()
+    wb = Workbook(write_only=True)
     configure_workbook_recalc_on_open(wb)
 
-    ws_summary = wb.active
-    ws_summary.title = safe_sheet_name(sheet_names["summary"])
+    ws_summary = wb.create_sheet(safe_sheet_name(sheet_names["summary"]))
 
     summary_rows = [
         ("Periodo", yyyymm),

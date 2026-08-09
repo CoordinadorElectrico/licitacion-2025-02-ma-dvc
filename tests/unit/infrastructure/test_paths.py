@@ -11,6 +11,7 @@ from licitacion_2025_02.infrastructure.paths import (
     ProjectPaths,
     ensure_directory,
     ensure_parent,
+    execution_reference_root,
     find_project_root,
     relative_to_root,
     resolve_path,
@@ -43,3 +44,16 @@ def test_path_helpers(tmp_path: Path) -> None:
 def test_missing_project_root_is_explicit(tmp_path: Path) -> None:
     with pytest.raises(ExecutionError, match="pyproject"):
         find_project_root(tmp_path)
+
+
+def test_execution_reference_root_supports_external_run_workspace(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    run = tmp_path / "runs" / "contract" / "202606" / "run-id"
+    config_dir = run / "inputs" / "effective" / "config" / "workflow"
+    processed_dir = run / "intermediate" / "data" / "processed"
+
+    assert execution_reference_root(repo, repo / "config", repo / "data") == repo.resolve()
+    assert execution_reference_root(repo, config_dir, processed_dir) == run.resolve()
