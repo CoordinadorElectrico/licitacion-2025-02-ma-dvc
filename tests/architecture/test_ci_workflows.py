@@ -1,4 +1,4 @@
-"""Invariantes estructurales de la integración continua de la Fase 11."""
+"""Invariantes estructurales de la integración continua del producto."""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ def test_required_ci_gate_covers_quality_platforms_coverage_performance_and_buil
         "ruff check .",
         "ruff format --check .",
         "mypy",
+        "python -m tools.docs.check_documentation",
         "-m tools.ci.run_coverage_gate",
         "--global-min 80",
         "--domain-min 90",

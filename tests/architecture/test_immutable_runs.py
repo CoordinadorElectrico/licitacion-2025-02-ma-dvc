@@ -46,7 +46,7 @@ def test_runs_are_ignored_and_in_place_mode_is_explicitly_transitional() -> None
     assert "runs/" in gitignore
     assert '"--in-place"' in cli
     assert "ImmutableRunService" in cli
-    assert "Modo transitorio de Fase 8" in cli
+    assert "Modo transitorio que escribe en data/ y reports/" in cli
 
 
 def test_publication_does_not_mutate_sealed_run_manifest() -> None:

@@ -54,7 +54,7 @@ dev = [
 
 [project.urls]
 Repository = "https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc"
-Documentation = "https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc/tree/dev/docs"
+Documentation = "https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc/blob/dev/docs/GUIA_OPERADOR.md"
 
 [project.scripts]
 ma-dvc = "licitacion_2025_02.cli:app"
@@ -62,7 +62,6 @@ ma-dvc = "licitacion_2025_02.cli:app"
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["licitacion_2025_02*"]
-exclude = ["licitacion_2025_02.legacy*"]
 
 [tool.setuptools.exclude-package-data]
 "*" = ["*.pyc", "__pycache__/*"]
@@ -101,11 +100,10 @@ branch = true
 relative_files = true
 source = ["licitacion_2025_02"]
 omit = [
-  # Deuda técnica controlada de v0.3.1. Se incorporará progresivamente
-  # a cobertura desde las fases de refactorización del plan0.4.
+  # Steps y pipelines voluminosos se cubren mediante integración y regresión;
+  # el dominio y los servicios estrictos mantienen las puertas de cobertura.
   "src/licitacion_2025_02/pipelines/*",
   "src/licitacion_2025_02/steps/*",
-  "src/licitacion_2025_02/legacy/*",
   "src/licitacion_2025_02/__main__.py",
 ]
 
@@ -136,11 +134,10 @@ line-length = 100
 src = ["src", "tests"]
 force-exclude = true
 extend-exclude = [
-  # Deuda técnica controlada de v0.3.1. La Fase 2 aplica calidad estricta
-  # al núcleo nuevo sin generar un diff masivo sobre el motor estable.
+  # Steps y pipelines conservan estilo operativo controlado; el núcleo,
+  # la aplicación, infraestructura y herramientas nuevas permanecen bajo Ruff.
   "src/licitacion_2025_02/pipelines",
   "src/licitacion_2025_02/steps",
-  "src/licitacion_2025_02/legacy",
   "tools/baseline",
 ]
 
@@ -198,10 +195,10 @@ files = [
   "tools/validation",
   "tools/schemas",
   "tools/ci",
+  "tools/docs",
 ]
 exclude = [
   "^src/licitacion_2025_02/pipelines/",
   "^src/licitacion_2025_02/steps/",
-  "^src/licitacion_2025_02/legacy/",
   "^tools/baseline/",
 ]
