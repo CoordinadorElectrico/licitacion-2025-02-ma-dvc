@@ -116,12 +116,7 @@ def main(
         ),
     ] = False,
 ) -> None:
-    """Punto de entrada del CLI.
-
-    Los comandos operativos se incorporarán progresivamente en las fases
-    posteriores de ``plan0.4``. Esta fase establece una interfaz instalable,
-    versionada y verificable.
-    """
+    """Punto de entrada del CLI instalable, versionado y verificable."""
 
     del version_option
 
@@ -523,7 +518,7 @@ def run_command(
         bool,
         typer.Option(
             "--in-place",
-            help="Modo transitorio de Fase 8 que escribe en data/ y reports/. No es publicable.",
+            help="Modo transitorio que escribe en data/ y reports/. No es publicable.",
         ),
     ] = False,
     log_level: Annotated[

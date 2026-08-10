@@ -1,0 +1,199 @@
+# Publicación de resultados
+
+## 1. Propósito
+
+Este documento define cómo una corrida validada se convierte en publicación vigente y en un paquete oficial verificable. Publicar no significa copiar manualmente archivos desde `reports/`: el proceso se origina siempre en una corrida inmutable.
+
+## 2. Estados y artefactos
+
+```text
+corrida en ejecución
+  → corrida sellada VALIDATED
+  → publicación inmutable
+  → current.json
+  → paquete oficial ZIP + SHA-256
+```
+
+| Elemento | Ubicación |
+|---|---|
+| corrida | `runs/<contract>/<YYYYMM>/<run_id>/` |
+| publicación | `runs/_published/<contract>/<YYYYMM>/<run_id>/` |
+| puntero vigente | `runs/_published/<contract>/<YYYYMM>/current.json` |
+| paquete | `packages/official/<contract>/<YYYYMM>/` |
+
+## 3. Criterios de publicación
+
+Una corrida es elegible cuando:
+
+- terminó completa;
+- `status = VALIDATED`;
+- `publishable = true` en el manifest sellado;
+- validación formal sin FAIL;
+- verificación post-sellado PASS;
+- Git de cálculo limpio;
+- inputs inmovilizados;
+- presupuesto de rendimiento aprobado;
+- contrato, tender y período coherentes.
+
+La decisión pre-sellado del `validation_report` y la publicabilidad final son ámbitos distintos. El manifest sellado y `validate run` determinan el gate final.
+
+## 4. Verificación previa
+
+```bat
+ma-dvc verify "runs\<contract>\<YYYYMM>\<run_id>"
+ma-dvc validate run <periodo> --contract <contract> --run <run_id>
+```
+
+No publique si cualquiera devuelve FAIL.
+
+## 5. Publicar
+
+```bat
+ma-dvc publish <periodo> --contract <contract> --run <run_id>
+```
+
+Efectos:
+
+1. verifica nuevamente la corrida;
+2. crea una copia inmutable bajo `_published`;
+3. genera `publication_manifest.json`;
+4. registra la corrida sustituida, si existe;
+5. actualiza `current.json`;
+6. no modifica ni elimina publicaciones anteriores.
+
+## 6. Reemplazo de una publicación
+
+Para reliquidar o corregir un período:
+
+1. registrar el `run_id` vigente;
+2. ejecutar una corrida nueva con inputs/configuración aprobados;
+3. comparar resultados canónicos y explicar diferencias;
+4. validar y verificar;
+5. publicar la nueva corrida;
+6. conservar ambas publicaciones;
+7. verificar `supersedes_run_id` y `current.json`.
+
+No se sobrescribe un ZIP anterior ni se renombra como “definitivo” sin identidad nueva.
+
+## 7. Paquete oficial único
+
+```bat
+ma-dvc package <periodo> --contract <contract> --run <run_id>
+```
+
+No existe `--audience`. El mismo artefacto técnico se entrega a los destinatarios autorizados. La gestión de acceso ocurre fuera del ZIP.
+
+El empaquetador exige:
+
+- publicación vigente;
+- policy y schemas capturados por la corrida;
+- Git del empaquetador limpio;
+- manifest de cálculo y publicación válidos;
+- ausencia de rutas locales y archivos prohibidos.
+
+## 8. Informe oficial
+
+El Excel se construye desde resultados existentes. Hojas:
+
+```text
+Portada
+Resumen
+Metodologia
+Parametros
+Asignacion_Energia
+Asignacion_DX
+Factores_FR
+Factores_Perdidas
+Modulacion
+MA_Horario
+DVC_Horario
+DVC_15min
+Energia_Equivalente
+Controles
+Fuentes
+Manifiesto
+```
+
+Características:
+
+- values-only;
+- sin fórmulas productivas;
+- parámetros y fuentes visibles;
+- resultados por zona y total;
+- controles y hashes;
+- gráficos de presentación;
+- identidad de corrida/publicación/paquete.
+
+## 9. Seguridad del paquete
+
+Se rechaza:
+
+- `..`, rutas absolutas o Windows drives;
+- symlinks y miembros duplicados;
+- archivos inesperados;
+- `.git`, `.venv`, legacy, backups o caches;
+- inputs raw;
+- rutas personales dentro de textos;
+- tamaños o ratios de compresión fuera de política;
+- hash distinto del manifest.
+
+Los resúmenes internos se sanitizan para distribución externa. Los datos económicos permanecen ligados a la publicación mediante hashes de fuente.
+
+## 10. Verificación del paquete
+
+```bat
+ma-dvc verify "<paquete>.zip"
+```
+
+También debe comprobarse el sidecar:
+
+```powershell
+$expected = (Get-Content '<paquete>.zip.sha256' -Raw).Split()[0]
+$actual = (Get-FileHash '<paquete>.zip' -Algorithm SHA256).Hash
+if ($expected.ToLower() -ne $actual.ToLower()) { throw 'SHA-256 incorrecto' }
+```
+
+## 11. Reproducibilidad
+
+Dos construcciones del mismo paquete, desde la misma publicación y commit del empaquetador, deben producir el mismo SHA-256.
+
+```bat
+ma-dvc package <periodo> --contract <contract> --run <run_id>
+ma-dvc package <periodo> --contract <contract> --run <run_id> --output-dir <otro_destino>
+```
+
+Compare `archive_sha256` de ambos resultados.
+
+## 12. Entrega
+
+El handoff mínimo incluye:
+
+- ZIP oficial;
+- sidecar `.sha256`;
+- `run_id` y `publication_id`;
+- commit/tag del cálculo;
+- SHA-256 del paquete;
+- estado de validación;
+- nota de alcance y confidencialidad;
+- canal autorizado para obtener inputs restringidos, si aplica.
+
+No se envían archivos sueltos fuera del ZIP como sustituto del entregable.
+
+## 13. Retención
+
+Conservar fuera de Git:
+
+- paquete y sidecar;
+- JSON de publicación/empaquetado;
+- evidencia de validación;
+- comparación con publicación anterior;
+- aprobación institucional;
+- registro de destinatarios cuando la política lo requiera.
+
+Conservar dentro de `runs/_published` las publicaciones históricas y el puntero vigente.
+
+## 14. Carácter del resultado
+
+El software y el paquete aportan trazabilidad y reproducibilidad. No constituyen por sí mismos un pronunciamiento regulatorio ni reemplazan la aprobación que corresponda a CNE, Coordinador u otra autoridad.
+
+La distribución se rige por [NOTICE.md](../NOTICE.md). La replicación se documenta en [REPLICABILIDAD_EXTERNA.md](REPLICABILIDAD_EXTERNA.md).

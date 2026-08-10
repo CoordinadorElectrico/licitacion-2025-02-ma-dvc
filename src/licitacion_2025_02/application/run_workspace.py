@@ -189,6 +189,12 @@ class RunWorkspaceBuilder:
                 key=lambda item: item.as_posix(),
             )
         )
+        documentation_files = tuple(
+            sorted(
+                (self.project.repo_root / "docs").rglob("*.md"),
+                key=lambda item: item.as_posix(),
+            )
+        )
         supporting_files = tuple(
             path
             for path in (
@@ -197,6 +203,15 @@ class RunWorkspaceBuilder:
                 self.project.repo_root / "requirements.txt",
                 self.project.repo_root / "MANIFEST.in",
                 self.project.repo_root / ".python-version",
+                self.project.repo_root / "README.md",
+                self.project.repo_root / "AUTHORS.md",
+                self.project.repo_root / "CHANGELOG.md",
+                self.project.repo_root / "CONTRIBUTING.md",
+                self.project.repo_root / "SECURITY.md",
+                self.project.repo_root / "NOTICE.md",
+                self.project.repo_root / ".github" / "CODEOWNERS",
+                self.project.repo_root / ".github" / "PULL_REQUEST_TEMPLATE.md",
+                *documentation_files,
             )
             if path.is_file()
         )
