@@ -1,0 +1,23 @@
+schema_version = "1.0.0"
+calendar_id = "sen_operational_calendar_2026"
+timezone = "America/Santiago"
+granularity_minutes = 15
+standard_hours_per_day = 24
+coverage_start = 2026-01-01
+coverage_end = 2026-12-31
+
+[[exceptions]]
+event_id = "CL_2026_DST_FALL_BACK"
+operational_date = 2026-04-04
+kind = "extra_hour"
+extra_hours = [25]
+source_reference = "Calendario operacional SEN 2026"
+notes = "El día operacional conserva una hora 25 distinta de la hora 1 del día siguiente."
+
+[[exceptions]]
+event_id = "CL_2026_DST_SPRING_FORWARD"
+operational_date = 2026-09-06
+kind = "missing_hour"
+missing_hours = [1]
+source_reference = "Calendario operacional SEN 2026"
+notes = "El día operacional comienza en la hora 2 y no se genera una hora sintética."

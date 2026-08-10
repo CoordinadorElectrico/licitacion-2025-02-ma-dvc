@@ -1,18 +1,59 @@
-# Texto
+# Política general:
+# - Todo archivo detectado como texto se versiona con LF.
+# - Git no debe alterar formatos binarios.
+* text=auto eol=lf
+
+# Scripts ejecutados directamente por CMD de Windows
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Archivos de texto relevantes del repositorio
 *.py text eol=lf
+*.pyi text eol=lf
 *.json text eol=lf
 *.md text eol=lf
 *.txt text eol=lf
 *.csv text eol=lf
+*.toml text eol=lf
+*.lock text eol=lf
+*.in text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+*.ini text eol=lf
+*.cfg text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=lf
+*.sql text eol=lf
 
-# Binarios
+# Archivos de configuración sin extensión convencional
+.gitattributes text eol=lf
+.gitignore text eol=lf
+.python-version text eol=lf
+Dockerfile text eol=lf
+Makefile text eol=lf
+
+# Documentos y planillas binarias
 *.xlsx binary
 *.xlsm binary
 *.xls binary
-*.zip binary
+*.xlsb binary
+*.docx binary
+*.pptx binary
+*.pdf binary
+
+# Imágenes binarias
 *.png binary
 *.jpg binary
 *.jpeg binary
-*.pdf binary
+*.gif binary
+*.webp binary
+*.ico binary
+
+# Archivos comprimidos y artefactos de datos binarios
+*.zip binary
+*.gz binary
+*.7z binary
+*.parquet binary
+*.feather binary
+*.pyc binary
+*.pkl binary

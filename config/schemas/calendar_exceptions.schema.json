@@ -1,0 +1,131 @@
+{
+  "$defs": {
+    "CalendarException": {
+      "additionalProperties": false,
+      "description": "Excepción diaria respecto del perfil estándar de 24 horas.",
+      "properties": {
+        "event_id": {
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "extra_hours": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "title": "Extra Hours",
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/CalendarExceptionKind"
+        },
+        "missing_hours": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "title": "Missing Hours",
+          "type": "array"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        },
+        "operational_date": {
+          "format": "date",
+          "title": "Operational Date",
+          "type": "string"
+        },
+        "source_reference": {
+          "minLength": 1,
+          "title": "Source Reference",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "operational_date",
+        "kind",
+        "source_reference"
+      ],
+      "title": "CalendarException",
+      "type": "object"
+    },
+    "CalendarExceptionKind": {
+      "description": "Tipos soportados de excepción operacional.",
+      "enum": [
+        "extra_hour",
+        "missing_hour"
+      ],
+      "title": "CalendarExceptionKind",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Calendario operacional y cobertura validada por el proyecto.",
+  "properties": {
+    "calendar_id": {
+      "minLength": 1,
+      "title": "Calendar Id",
+      "type": "string"
+    },
+    "coverage_end": {
+      "format": "date",
+      "title": "Coverage End",
+      "type": "string"
+    },
+    "coverage_start": {
+      "format": "date",
+      "title": "Coverage Start",
+      "type": "string"
+    },
+    "exceptions": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CalendarException"
+      },
+      "title": "Exceptions",
+      "type": "array"
+    },
+    "granularity_minutes": {
+      "exclusiveMinimum": 0,
+      "title": "Granularity Minutes",
+      "type": "integer"
+    },
+    "schema_version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "standard_hours_per_day": {
+      "default": 24,
+      "exclusiveMinimum": 0,
+      "title": "Standard Hours Per Day",
+      "type": "integer"
+    },
+    "timezone": {
+      "minLength": 1,
+      "title": "Timezone",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "calendar_id",
+    "timezone",
+    "granularity_minutes",
+    "coverage_start",
+    "coverage_end"
+  ],
+  "title": "OperationalCalendarConfig",
+  "type": "object"
+}

@@ -2,6 +2,7 @@
 # Python
 # ============================================================
 .venv/
+.venv-*/
 venv/
 ENV/
 __pycache__/
@@ -10,8 +11,20 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.uv-cache/
 .coverage
+.coverage.*
 htmlcov/
+coverage.xml
+junit.xml
+
+# ============================================================
+# Empaquetado y distribución Python
+# ============================================================
+build/
+dist/
+*.egg-info/
+*.dist-info/
 
 # ============================================================
 # IDE / sistema operativo
@@ -79,3 +92,27 @@ _runs/
 # Se almacenan fuera del repositorio.
 # ============================================================
 _entrega_cne/
+
+# ============================================================
+# Exportaciones explícitas de compatibilidad
+# Se regeneran desde artefactos canónicos; no se versionan.
+# ============================================================
+exports/
+
+# Estado local del orquestador, caché de hashes y reportes de ejecución.
+.ma-dvc/
+
+# Corridas inmutables, almacén de contenido y publicaciones locales.
+/runs/
+
+# ============================================================
+# Evidencia local de CI y benchmarks sintéticos
+# Se regenera mediante tools/ci; no se versiona.
+# ============================================================
+_ci/
+
+# Evidencia local y sensible de benchmarks formales
+_benchmarks/
+
+# Paquetes oficiales reproducibles generados desde runs/_published.
+/packages/

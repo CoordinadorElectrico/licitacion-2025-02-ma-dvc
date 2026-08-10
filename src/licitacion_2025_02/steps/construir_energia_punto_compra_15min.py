@@ -11,16 +11,37 @@ import math
 import re
 import unicodedata
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
 from pathlib import Path
+from time import perf_counter
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Set, Tuple
+
+from licitacion_2025_02.application.purchase_point_routing import (
+    CompiledPurchaseRoute,
+    compile_purchase_route,
+)
+from licitacion_2025_02.application.project_configuration import (
+    load_project_configuration,
+)
+from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.artifacts import EnergiaPuntoCompraIntervalV2
+from licitacion_2025_02.domain.contract import DvcConfig
+from licitacion_2025_02.domain.errors import DataContractError
+from licitacion_2025_02.domain.calendar import (
+    calendar_metrics_from_interval_metas,
+    expected_profile_for_period,
+    raise_if_critical,
+)
+from licitacion_2025_02.domain.period import period_ids_full as period_ids
+from licitacion_2025_02.domain.period import semester_id_from_year_month
+from licitacion_2025_02.infrastructure.config import load_calendar_config, load_json
+from licitacion_2025_02.infrastructure.csv_io import csv_encoding, normalize_header, parse_float
+from licitacion_2025_02.infrastructure.artifact_io import write_artifact_rows_atomic
+from licitacion_2025_02.infrastructure.logging import configure_logging
+from licitacion_2025_02.infrastructure.paths import find_project_root, resolve_path
 
 
 LOGGER = logging.getLogger("dvc_pto_compra_15min")
 
-PERIOD_RE = re.compile(r"^(?P<y>\d{4})[-_/]?(?P<m>\d{2})$")
-YYYYMM_RE = re.compile(r"^(?P<y>\d{4})(?P<m>\d{2})$")
-YYMM_RE = re.compile(r"^(?P<yy>\d{2})(?P<mm>\d{2})$")
 
 EPS = 1e-9
 
@@ -35,25 +56,7 @@ SIGN_CONVENTION = {
     "conversion_to_mwh_for_dvc": "energia_mwh = energia_pto_compra_kwh / -1000",
 }
 
-FINAL_OUTPUT_FIELDS = [
-    "fecha",
-    "hora",
-    "cuarto_hora",
-    "timestamp_intervalo",
-    "fecha_operacional",
-    "hora_operacional",
-    "hora_mes_operacional",
-    "intervalo_operacional",
-    "timestamp_referencia",
-    "timestamp_referencia_ambigua",
-    "zona",
-    "barra_pto_compra",
-    "Barra_Pto_Compra",
-    "energia_pto_compra_kwh",
-    "medida_3",
-    "source_rows_count",
-    "sign_convention",
-]
+FINAL_OUTPUT_FIELDS = list(EnergiaPuntoCompraIntervalV2.csv_fields())
 
 AUDIT_FIELDS = [
     "fecha",
@@ -89,6 +92,26 @@ AUDIT_FIELDS = [
     "ajuste_cge_aplicado",
     "motivo_ajuste",
     "sign_convention",
+]
+
+COMPACT_AUDIT_FIELDS = [
+    "zona",
+    "nombre_barra_retiro",
+    "tension_retiro",
+    "metodo_asignacion",
+    "barra_fr",
+    "sistema_fr",
+    "barra_pto_compra",
+    "fr_original",
+    "fr_ajustado",
+    "factor_perdidas",
+    "multiplicador_total",
+    "ajuste_cge_aplicado",
+    "filas_fuente",
+    "claves_distintas",
+    "propietarios_distintos",
+    "energia_retiro_kwh",
+    "energia_pto_compra_kwh",
 ]
 
 FR_ADJUST_FIELDS = [
@@ -141,93 +164,6 @@ MISSING_BASE_FIELDS = [
 ]
 
 
-def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def find_project_root(start: Path) -> Path:
-    start = start.resolve()
-
-    for path in [start] + list(start.parents):
-        if (path / "src").is_dir():
-            return path
-
-    return start.parent
-
-
-def load_json(path: Path) -> Dict[str, Any]:
-    if not path.exists():
-        raise FileNotFoundError(f"No existe archivo JSON: {path}")
-
-    text = path.read_text(encoding="utf-8").strip()
-    if not text:
-        raise ValueError(f"El archivo JSON está vacío: {path}")
-
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"JSON inválido en {path}: {exc}") from exc
-
-    if not isinstance(data, dict):
-        raise ValueError(f"El JSON debe tener un objeto raíz: {path}")
-
-    return data
-
-
-def resolve_path(root: Path, maybe_rel: str) -> Path:
-    path = Path(maybe_rel)
-    return (root / path).resolve() if not path.is_absolute() else path.resolve()
-
-
-def period_ids(period: str) -> tuple[str, str, int, int]:
-    value = period.strip()
-
-    match = PERIOD_RE.match(value)
-    if match:
-        year = int(match.group("y"))
-        month = int(match.group("m"))
-        if not (1 <= month <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{year}{month:02d}", f"{str(year)[2:]}{month:02d}", year, month
-
-    match = YYYYMM_RE.match(value)
-    if match:
-        year = int(match.group("y"))
-        month = int(match.group("m"))
-        if not (1 <= month <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{year}{month:02d}", f"{str(year)[2:]}{month:02d}", year, month
-
-    match = YYMM_RE.match(value)
-    if match:
-        year = 2000 + int(match.group("yy"))
-        month = int(match.group("mm"))
-        if not (1 <= month <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{year}{month:02d}", f"{str(year)[2:]}{month:02d}", year, month
-
-    raise ValueError(
-        f"Formato de periodo no reconocido: '{period}'. Usa 'YYYY-MM', 'YYYYMM' o 'YYMM'."
-    )
-
-
-def semester_id_from_year_month(year: int, month: int) -> str:
-    if not (1 <= month <= 12):
-        raise ValueError(f"Mes inválido para semestre: {month}")
-
-    return f"{year}S1" if month <= 6 else f"{year}S2"
-
-
-def normalize_header(value: Any) -> str:
-    text = str(value).replace("\ufeff", "").strip()
-    text = unicodedata.normalize("NFKD", text)
-    text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    text = text.lower()
-    text = re.sub(r"[^a-z0-9]+", "_", text)
-    text = re.sub(r"_+", "_", text).strip("_")
-    return text
-
-
 def normalize_code(value: Any) -> str:
     text = str(value).strip()
     text = unicodedata.normalize("NFKD", text)
@@ -255,32 +191,6 @@ def normalize_tension(value: Any) -> str:
         return str(int(float(text)))
     except ValueError:
         return str(value).strip()
-
-
-def csv_encoding(encoding: str) -> str:
-    normalized = encoding.lower().replace("_", "-")
-    return "utf-8-sig" if normalized == "utf-8" else encoding
-
-
-def parse_float(value: Any) -> float:
-    if value is None:
-        return 0.0
-
-    text = str(value).strip()
-    if text == "":
-        return 0.0
-
-    text = text.replace(" ", "")
-
-    if "," in text and "." in text:
-        if text.rfind(",") > text.rfind("."):
-            text = text.replace(".", "").replace(",", ".")
-        else:
-            text = text.replace(",", "")
-    elif "," in text:
-        text = text.replace(",", ".")
-
-    return float(text)
 
 
 def parse_optional_int(value: Any) -> Optional[int]:
@@ -380,27 +290,6 @@ def load_csv_as_dicts_normalized(
     return rows
 
 
-def write_csv(
-    path: Path,
-    fieldnames: List[str],
-    rows: Iterable[Dict[str, Any]],
-    delimiter: str = ";",
-) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-
-    with path.open("w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(
-            file,
-            fieldnames=fieldnames,
-            delimiter=delimiter,
-            extrasaction="ignore",
-        )
-        writer.writeheader()
-
-        for row in rows:
-            writer.writerow(row)
-
-
 def tmp_path_for(path: Path) -> Path:
     return path.with_name(path.name + ".tmp")
 
@@ -420,6 +309,33 @@ def cleanup_tmp(paths: Iterable[Optional[Path]]) -> None:
 def replace_tmp(tmp_path: Path, final_path: Path) -> None:
     final_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path.replace(final_path)
+
+
+def _expected_zone_rows_from_manifest(input_path: Path, zone_code: str) -> Optional[int]:
+    """Obtiene el número esperado de filas desde el manifest de retiros asignados."""
+
+    match = re.search(r"__(?:z2|z3)__(?P<period>\d{6})$", input_path.stem, re.IGNORECASE)
+    if match is None:
+        return None
+    period = match.group("period")
+    manifest_path = input_path.with_name(
+        f"retiros_asignados_15min__{period}__manifest.json"
+    )
+    if not manifest_path.is_file():
+        return None
+    try:
+        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    metrics = payload.get("metrics")
+    if not isinstance(metrics, Mapping):
+        return None
+    value = metrics.get(f"total_rows_output_{zone_code.lower()}")
+    if isinstance(value, int) and value >= 0:
+        return value
+    if isinstance(value, str) and value.isdigit():
+        return int(value)
+    return None
 
 
 def load_master_owners(
@@ -638,33 +554,6 @@ def load_factor_perdidas(
     return out
 
 
-def load_calendar_config(repo_root: Path) -> Tuple[Optional[Path], Dict[str, Any]]:
-    path = (repo_root / "config" / "calendario_operacional.json").resolve()
-
-    if not path.exists():
-        LOGGER.warning("No existe config calendario operacional: %s", path)
-        return None, {}
-
-    return path, load_json(path)
-
-
-def expected_profile_for_period(
-    calendar_cfg: Mapping[str, Any],
-    yyyymm: str,
-) -> Optional[Dict[str, Any]]:
-    profiles = calendar_cfg.get("expected_month_profiles", {})
-
-    if not isinstance(profiles, Mapping):
-        return None
-
-    profile = profiles.get(yyyymm)
-
-    if not isinstance(profile, Mapping):
-        return None
-
-    return dict(profile)
-
-
 def cge_restriction_applies(metodo_asignacion: str) -> bool:
     return normalize_code(metodo_asignacion) == "DIRECTO"
 
@@ -762,180 +651,12 @@ def missing_row(
     }
 
 
-def calendar_metrics_from_interval_metas(
-    interval_metas: Iterable[Mapping[str, Any]],
-    *,
-    scope_name: str,
-    expected_profile: Optional[Mapping[str, Any]],
-) -> Dict[str, Any]:
-    interval_by_key: Dict[str, Mapping[str, Any]] = {}
-
-    for meta in interval_metas:
-        key = str(meta.get("intervalo_operacional", "")).strip()
-        if key:
-            interval_by_key[key] = meta
-
-    hours_by_day: Dict[str, Set[int]] = defaultdict(set)
-    quarters_by_hour: Dict[Tuple[str, int], Set[int]] = defaultdict(set)
-
-    for meta in interval_by_key.values():
-        day = str(meta["fecha_operacional"])
-        hour = int(meta["hora_operacional"])
-        quarter = int(meta["cuarto_hora"])
-
-        hours_by_day[day].add(hour)
-        quarters_by_hour[(day, hour)].add(quarter)
-
-    day_profiles: List[Dict[str, Any]] = []
-    day_profile_counts: Counter[str] = Counter()
-    day_hour_distribution: Counter[str] = Counter()
-    missing_quarter_count = 0
-
-    for day in sorted(hours_by_day):
-        hours = sorted(hours_by_day[day])
-        hour_count = len(hours)
-
-        if hour_count == 23:
-            profile = "23h_day"
-        elif hour_count == 24:
-            profile = "24h_day"
-        elif hour_count == 25:
-            profile = "25h_day"
-        else:
-            profile = "non_standard_day"
-
-        day_profile_counts[profile] += 1
-        day_hour_distribution[str(hour_count)] += 1
-
-        day_missing = 0
-        interval_count = 0
-
-        for hour in hours:
-            quarters = quarters_by_hour[(day, hour)]
-            interval_count += len(quarters)
-            day_missing += len({1, 2, 3, 4} - quarters)
-
-        missing_quarter_count += day_missing
-
-        day_profiles.append(
-            {
-                "fecha_operacional": day,
-                "operational_hours": hours,
-                "operational_hour_count": hour_count,
-                "interval_count": interval_count,
-                "missing_quarter_count": day_missing,
-                "profile": profile,
-            }
-        )
-
-    unique_hours = sum(len(hours) for hours in hours_by_day.values())
-
-    metrics = {
-        "scope_name": scope_name,
-        "calendar_model": "operational_calendar",
-        "primary_interval_key": "intervalo_operacional",
-        "timestamp_policy": "auxiliary_only",
-        "unique_operational_hours": unique_hours,
-        "unique_operational_15min_intervals": len(interval_by_key),
-        "day_count": len(hours_by_day),
-        "day_profile_counts": dict(sorted(day_profile_counts.items())),
-        "day_hour_distribution": dict(sorted(day_hour_distribution.items())),
-        "missing_quarter_count": missing_quarter_count,
-        "has_23h_day": day_profile_counts.get("23h_day", 0) > 0,
-        "has_25h_day": day_profile_counts.get("25h_day", 0) > 0,
-        "day_profiles": day_profiles,
-    }
-
-    if expected_profile:
-        metrics["expected_month_profile"] = dict(expected_profile)
-
-        expected_hours = expected_profile.get("expected_operational_hours")
-        expected_intervals = (
-            expected_profile.get("expected_15min_intervals_per_zone")
-            or expected_profile.get("expected_15min_intervals")
-        )
-
-        metrics["expected_operational_hours_match"] = (
-            expected_hours is None or unique_hours == int(expected_hours)
-        )
-        metrics["expected_15min_intervals_match"] = (
-            expected_intervals is None or len(interval_by_key) == int(expected_intervals)
-        )
-
-    issues = calendar_issues(metrics)
-    metrics["validation_issues"] = issues
-
-    return metrics
-
-
-def calendar_issues(metrics: Mapping[str, Any]) -> List[Dict[str, Any]]:
-    issues: List[Dict[str, Any]] = []
-    expected = metrics.get("expected_month_profile")
-
-    if isinstance(expected, Mapping):
-        expected_hours = expected.get("expected_operational_hours")
-        expected_intervals = (
-            expected.get("expected_15min_intervals_per_zone")
-            or expected.get("expected_15min_intervals")
-        )
-
-        if expected_hours is not None and int(metrics["unique_operational_hours"]) != int(expected_hours):
-            issues.append(
-                {
-                    "severity": "ERROR",
-                    "code": "EXPECTED_OPERATIONAL_HOUR_COUNT_MISMATCH",
-                    "message": (
-                        f"Horas operacionales observadas={metrics['unique_operational_hours']} "
-                        f"esperadas={expected_hours}."
-                    ),
-                }
-            )
-
-        if (
-            expected_intervals is not None
-            and int(metrics["unique_operational_15min_intervals"]) != int(expected_intervals)
-        ):
-            issues.append(
-                {
-                    "severity": "ERROR",
-                    "code": "EXPECTED_15MIN_INTERVAL_COUNT_MISMATCH",
-                    "message": (
-                        f"Intervalos 15min observados={metrics['unique_operational_15min_intervals']} "
-                        f"esperados={expected_intervals}."
-                    ),
-                }
-            )
-
-    if int(metrics.get("missing_quarter_count", 0)) > 0:
-        issues.append(
-            {
-                "severity": "ERROR",
-                "code": "MISSING_QUARTERS",
-                "message": f"Faltan cuartos de hora: {metrics['missing_quarter_count']}.",
-            }
-        )
-
-    return issues
-
-
-def raise_if_critical(issues: Iterable[Mapping[str, Any]]) -> None:
-    critical = [
-        issue
-        for issue in issues
-        if str(issue.get("severity", "")).upper() in {"ERROR", "CRITICAL"}
-    ]
-
-    if critical:
-        details = "; ".join(str(issue.get("message", issue)) for issue in critical)
-        raise ValueError(f"Validación de calendario operacional fallida: {details}")
-
-
 def process_zone_streaming(
     input_zone_path: Path,
     zone_code: str,
     *,
-    audit_writer: csv.DictWriter,
-    adjustments_writer: csv.DictWriter,
+    audit_writer: Optional[csv.DictWriter],
+    adjustments_writer: Optional[csv.DictWriter],
     missing_writer: csv.DictWriter,
     owners_map: Dict[str, Dict[str, str]],
     factors_dx: Dict[str, float],
@@ -944,10 +665,12 @@ def process_zone_streaming(
     puntos_compra_validos: Set[str],
     restricciones_cge: Dict[str, Set[str]],
     factor_perdidas_map: Dict[str, float],
+    dvc_config: DvcConfig,
     expected_profile: Optional[Dict[str, Any]],
     delimiter: str = ";",
     encoding: str = "utf-8",
-    log_every: int = 1_000_000,
+    log_every: int = 250_000,
+    expected_rows: Optional[int] = None,
 ) -> Dict[str, Any]:
     required = {
         "nombre_barra",
@@ -981,6 +704,12 @@ def process_zone_streaming(
 
     bars_with_energy: Set[Tuple[str, str]] = set()
     purchase_points_with_energy: Set[str] = set()
+    route_cache: Dict[Tuple[str, str, str], CompiledPurchaseRoute] = {}
+    factor_checked_owners: Set[str] = set()
+    adjustment_routes_written: Set[Tuple[str, str, str]] = set()
+    route_usage: Dict[Tuple[str, str, str, str], Dict[str, Any]] = {}
+    audit_rows_written = 0
+    started = perf_counter()
 
     LOGGER.info("Procesando %s: %s", zone_code, input_zone_path)
 
@@ -991,6 +720,18 @@ def process_zone_streaming(
             raise ValueError(f"No se pudo leer encabezado: {input_zone_path}")
 
         norm_map = {normalize_header(header): header for header in reader.fieldnames}
+        compatibility_aliases = {
+            "nombre_barra": "nombre_barra_retiro",
+            "tension": "tension_retiro_kv",
+            "medida_3": "energia_asignada_kwh",
+            "factor_licitacion_2025_02": "factor_asignacion",
+            "medida_3_original": "energia_retiro_original_kwh",
+            "fecha_medicion": "fecha_medicion_origen",
+        }
+        for historical_name, canonical_name in compatibility_aliases.items():
+            if historical_name not in norm_map and canonical_name in norm_map:
+                norm_map[historical_name] = norm_map[canonical_name]
+
         available = set(norm_map.keys())
         require_columns(available, required, source_name=input_zone_path.name)
 
@@ -998,7 +739,30 @@ def process_zone_streaming(
             rows_input += 1
 
             if log_every > 0 and rows_input % log_every == 0:
-                LOGGER.info("Procesadas %s filas %s...", f"{rows_input:,}", zone_code)
+                elapsed = max(perf_counter() - started, 1e-9)
+                rate = rows_input / elapsed
+                if expected_rows and expected_rows > rows_input:
+                    progress = rows_input / expected_rows * 100
+                    eta_seconds = (expected_rows - rows_input) / rate
+                    LOGGER.info(
+                        "Progreso %s | filas=%s/%s | %.1f%% | "
+                        "velocidad=%.0f filas/s | ETA=%.1f min",
+                        zone_code,
+                        f"{rows_input:,}",
+                        f"{expected_rows:,}",
+                        progress,
+                        rate,
+                        eta_seconds / 60,
+                    )
+                else:
+                    LOGGER.info(
+                        "Progreso %s | filas=%s | velocidad=%.0f filas/s | "
+                        "transcurrido=%.1f min",
+                        zone_code,
+                        f"{rows_input:,}",
+                        rate,
+                        elapsed / 60,
+                    )
 
             row = normalized_row_from_raw(raw_row, norm_map)
 
@@ -1078,15 +842,24 @@ def process_zone_streaming(
                 )
                 continue
 
-            factor_asignacion_file = parse_float(row.get("factor_licitacion_2025_02", factor_dx))
-
-            if not math.isclose(factor_asignacion_file, factor_dx, rel_tol=0.0, abs_tol=1e-9):
-                LOGGER.warning(
-                    "Factor DX difiere entre archivo asignado y factores oficiales | %s | archivo=%s | oficial=%s",
-                    nombre_corto,
+            if nombre_corto_norm not in factor_checked_owners:
+                factor_asignacion_file = parse_float(
+                    row.get("factor_licitacion_2025_02", factor_dx)
+                )
+                if not math.isclose(
                     factor_asignacion_file,
                     factor_dx,
-                )
+                    rel_tol=0.0,
+                    abs_tol=1e-9,
+                ):
+                    LOGGER.warning(
+                        "Factor DX difiere entre archivo asignado y factores "
+                        "oficiales | %s | archivo=%s | oficial=%s",
+                        nombre_corto,
+                        factor_asignacion_file,
+                        factor_dx,
+                    )
+                factor_checked_owners.add(nombre_corto_norm)
 
             dict_key = (normalize_barra(nombre_barra), tension)
             barra_fr = barra_dict.get(dict_key)
@@ -1120,129 +893,120 @@ def process_zone_streaming(
 
             sistema = str(fr_map[barra_fr]["sistema"]).strip()
             factor_perdidas = factor_perdidas_map.get(sistema)
-
             if factor_perdidas is None:
-                raise ValueError(f"No existe factor de pérdidas para sistema {sistema}")
-
-            valid_entries: List[Tuple[str, float]] = []
-
-            for barra_pc, fr in fr_map[barra_fr]["entries"]:
-                if barra_pc not in puntos_compra_validos:
-                    rows_missing += 1
-                    missing_counter["BARRA_PTO_COMPRA_FUERA_CATALOGO"] += 1
-                    missing_writer.writerow(
-                        missing_row(
-                            motivo="BARRA_PTO_COMPRA_FUERA_CATALOGO",
-                            row=row,
-                            zone_code=zone_code,
-                            metadata=meta_interval,
-                            barra_fr=barra_fr,
-                            sistema=sistema,
-                            barra_pc=barra_pc,
-                        )
-                    )
-                    continue
-
-                valid_entries.append((barra_pc, float(fr)))
-
-            if not valid_entries:
-                rows_missing += 1
-                missing_counter["SIN_ENTRADAS_FR_VALIDAS"] += 1
-                missing_writer.writerow(
-                    missing_row(
-                        motivo="SIN_ENTRADAS_FR_VALIDAS",
-                        row=row,
-                        zone_code=zone_code,
-                        metadata=meta_interval,
-                        barra_fr=barra_fr,
-                        sistema=sistema,
-                    )
+                raise ValueError(
+                    f"No existe factor de pérdidas para sistema {sistema}"
                 )
-                continue
-
-            ajuste_cge_aplicado = False
-            motivo_ajuste = ""
 
             metodo_asignacion = normalize_code(
                 row.get("metodo_asignacion", meta_owner["metodo_asignacion"])
             )
+            route_key = (barra_fr, metodo_asignacion, zone_code)
+            route = route_cache.get(route_key)
+            if route is None:
+                valid_entries: List[Tuple[str, float]] = []
+                for barra_pc, fr in fr_map[barra_fr]["entries"]:
+                    if barra_pc not in puntos_compra_validos:
+                        rows_missing += 1
+                        missing_counter[
+                            "BARRA_PTO_COMPRA_FUERA_CATALOGO"
+                        ] += 1
+                        missing_writer.writerow(
+                            missing_row(
+                                motivo="BARRA_PTO_COMPRA_FUERA_CATALOGO",
+                                row=row,
+                                zone_code=zone_code,
+                                metadata=meta_interval,
+                                barra_fr=barra_fr,
+                                sistema=sistema,
+                                barra_pc=barra_pc,
+                            )
+                        )
+                        continue
+                    valid_entries.append((barra_pc, float(fr)))
 
-            if cge_restriction_applies(metodo_asignacion):
-                permitidas = restricciones_cge.get(zone_code, set())
-
-                if not permitidas:
-                    raise ValueError(f"No hay restricciones CGE cargadas para zona {zone_code}")
-
-                fr_habilitado_sum = sum(
-                    fr for barra_pc, fr in valid_entries if barra_pc in permitidas
-                )
-
-                if fr_habilitado_sum <= EPS:
+                if not valid_entries:
                     rows_missing += 1
-                    missing_counter["FR_CGE_SIN_BARRAS_PERMITIDAS"] += 1
+                    missing_counter["SIN_ENTRADAS_FR_VALIDAS"] += 1
                     missing_writer.writerow(
                         missing_row(
-                            motivo="FR_CGE_SIN_BARRAS_PERMITIDAS",
+                            motivo="SIN_ENTRADAS_FR_VALIDAS",
                             row=row,
                             zone_code=zone_code,
                             metadata=meta_interval,
                             barra_fr=barra_fr,
                             sistema=sistema,
-                            detalle=f"permitidas={sorted(permitidas)}",
                         )
                     )
                     continue
 
-                adjusted_entries = []
-
-                for barra_pc, fr in valid_entries:
-                    if barra_pc in permitidas:
-                        fr_adj = fr / fr_habilitado_sum
-                    else:
-                        fr_adj = 0.0
-                    adjusted_entries.append((barra_pc, fr, fr_adj))
-
-                ajuste_cge_aplicado = True
-                motivo_ajuste = "RESTRICCION_CGE_Y_REESCALADO"
-                cge_adjusted_rows += 1
-                rows_adjustments += 1
-
-                adjustments_writer.writerow(
-                    {
-                        **meta_interval,
-                        "zona": zone_code,
-                        "nombre_barra_retiro": nombre_barra,
-                        "tension_retiro": tension,
-                        "clave": clave,
-                        "fecha_medicion_original": str(row.get("fecha_medicion", "")).strip(),
-                        "Nombre_Corto": nombre_corto,
-                        "barra_fr": barra_fr,
-                        "sistema": sistema,
-                        "suma_fr_original": f"{sum(fr for _, fr in valid_entries):.12f}",
-                        "suma_fr_habilitada": f"{fr_habilitado_sum:.12f}",
-                        "suma_fr_ajustada": f"{sum(fr_adj for _, _, fr_adj in adjusted_entries):.12f}",
-                    }
-                )
-            else:
-                adjusted_entries = [(barra_pc, fr, fr) for barra_pc, fr in valid_entries]
-
-            suma_fr_final = sum(fr_adj for _, _, fr_adj in adjusted_entries)
-
-            if not math.isclose(suma_fr_final, 1.0, rel_tol=0.0, abs_tol=1e-6):
-                rows_missing += 1
-                missing_counter["SUMA_FR_FINAL_DISTINTA_DE_1"] += 1
-                missing_writer.writerow(
-                    missing_row(
-                        motivo="SUMA_FR_FINAL_DISTINTA_DE_1",
-                        row=row,
-                        zone_code=zone_code,
-                        metadata=meta_interval,
-                        barra_fr=barra_fr,
-                        sistema=sistema,
-                        detalle=f"suma_fr_final={suma_fr_final:.12f}",
+                allowed_purchase_points: Set[str] | None = None
+                if cge_restriction_applies(metodo_asignacion):
+                    allowed_purchase_points = restricciones_cge.get(
+                        zone_code,
+                        set(),
                     )
-                )
-                continue
+                    if not allowed_purchase_points:
+                        raise ValueError(
+                            "No hay restricciones CGE cargadas para zona "
+                            f"{zone_code}"
+                        )
+
+                try:
+                    route = compile_purchase_route(
+                        reference_factors=valid_entries,
+                        loss_factor=str(factor_perdidas),
+                        allowed_purchase_points=allowed_purchase_points,
+                        dvc_config=dvc_config,
+                    )
+                except DataContractError as exc:
+                    rows_missing += 1
+                    missing_counter["SUMA_FR_FINAL_DISTINTA_DE_1"] += 1
+                    missing_writer.writerow(
+                        missing_row(
+                            motivo="SUMA_FR_FINAL_DISTINTA_DE_1",
+                            row=row,
+                            zone_code=zone_code,
+                            metadata=meta_interval,
+                            barra_fr=barra_fr,
+                            sistema=sistema,
+                            detalle=str(exc),
+                        )
+                    )
+                    continue
+                route_cache[route_key] = route
+
+                if (
+                    route.restriction_applied
+                    and adjustments_writer is not None
+                    and route_key not in adjustment_routes_written
+                ):
+                    adjustments_writer.writerow(
+                        {
+                            **meta_interval,
+                            "zona": zone_code,
+                            "nombre_barra_retiro": nombre_barra,
+                            "tension_retiro": tension,
+                            "clave": clave,
+                            "fecha_medicion_original": str(
+                                row.get("fecha_medicion", "")
+                            ).strip(),
+                            "Nombre_Corto": nombre_corto,
+                            "barra_fr": barra_fr,
+                            "sistema": sistema,
+                            "suma_fr_original": (
+                                f"{route.original_sum:.12f}"
+                            ),
+                            "suma_fr_habilitada": (
+                                f"{route.enabled_sum:.12f}"
+                            ),
+                            "suma_fr_ajustada": (
+                                f"{route.adjusted_sum:.12f}"
+                            ),
+                        }
+                    )
+                    rows_adjustments += 1
+                    adjustment_routes_written.add(route_key)
 
             try:
                 energia_retiro_kwh = parse_float(row["medida_3"])
@@ -1265,51 +1029,116 @@ def process_zone_streaming(
                 )
                 continue
 
+            if route.restriction_applied:
+                cge_adjusted_rows += 1
+            motivo_ajuste = (
+                "RESTRICCION_CGE_Y_REESCALADO"
+                if route.restriction_applied
+                else ""
+            )
+
             energy_retiro_kwh_total += energia_retiro_kwh
             bars_with_energy.add((nombre_barra, tension))
 
-            for barra_pc, fr_original, fr_ajustado in adjusted_entries:
-                if fr_ajustado <= EPS:
-                    continue
-
-                energia_pto_compra_kwh = energia_retiro_kwh * fr_ajustado * factor_perdidas
-                key = (barra_pc, str(meta_interval["intervalo_operacional"]))
-
+            for point in route.points:
+                energia_pto_compra_kwh = (
+                    energia_retiro_kwh * point.total_multiplier_float
+                )
+                key = (
+                    point.purchase_point,
+                    str(meta_interval["intervalo_operacional"]),
+                )
                 energy_acc[key] += energia_pto_compra_kwh
                 count_acc[key] += 1
-
                 rows_audit += 1
                 energy_pto_compra_kwh_total += energia_pto_compra_kwh
-                purchase_points_with_energy.add(barra_pc)
+                purchase_points_with_energy.add(point.purchase_point)
 
-                audit_writer.writerow(
-                    {
-                        **meta_interval,
+                usage_key = (
+                    normalize_barra(nombre_barra),
+                    tension,
+                    metodo_asignacion,
+                    point.purchase_point,
+                )
+                usage = route_usage.get(usage_key)
+                if usage is None:
+                    usage = {
                         "zona": zone_code,
                         "nombre_barra_retiro": nombre_barra,
                         "tension_retiro": tension,
-                        "clave": clave,
-                        "fecha_medicion_original": str(row.get("fecha_medicion", "")).strip(),
-                        "descripcion": descripcion,
-                        "Nombre_Corto": nombre_corto,
                         "metodo_asignacion": metodo_asignacion,
                         "barra_fr": barra_fr,
                         "sistema_fr": sistema,
-                        "barra_pto_compra": barra_pc,
-                        "Barra_Pto_Compra": barra_pc,
-                        "energia_retiro_kwh": f"{energia_retiro_kwh:.12f}",
-                        "energia_retiro_original_kwh": f"{energia_retiro_original_kwh:.12f}",
-                        "factor_asignacion": f"{factor_dx:.12f}",
-                        "fr": f"{fr_ajustado:.12f}",
-                        "fr_original": f"{fr_original:.12f}",
-                        "fr_ajustado": f"{fr_ajustado:.12f}",
-                        "factor_perdidas": f"{factor_perdidas:.12f}",
-                        "energia_pto_compra_kwh": f"{energia_pto_compra_kwh:.12f}",
-                        "ajuste_cge_aplicado": "SI" if ajuste_cge_aplicado else "NO",
-                        "motivo_ajuste": motivo_ajuste,
-                        "sign_convention": "mantiene_signo_balance_kwh",
+                        "barra_pto_compra": point.purchase_point,
+                        "fr_original": f"{point.original_reference_factor:.12f}",
+                        "fr_ajustado": f"{point.adjusted_reference_factor:.12f}",
+                        "factor_perdidas": f"{point.loss_factor:.12f}",
+                        "multiplicador_total": f"{point.total_multiplier:.12f}",
+                        "ajuste_cge_aplicado": (
+                            "SI" if route.restriction_applied else "NO"
+                        ),
+                        "filas_fuente": 0,
+                        "claves": set(),
+                        "propietarios": set(),
+                        "energia_retiro_kwh": 0.0,
+                        "energia_pto_compra_kwh": 0.0,
                     }
-                )
+                    route_usage[usage_key] = usage
+                usage["filas_fuente"] += 1
+                usage["claves"].add(clave)
+                usage["propietarios"].add(nombre_corto)
+                usage["energia_retiro_kwh"] += energia_retiro_kwh
+                usage["energia_pto_compra_kwh"] += energia_pto_compra_kwh
+
+                if audit_writer is not None:
+                    audit_writer.writerow(
+                        {
+                            **meta_interval,
+                            "zona": zone_code,
+                            "nombre_barra_retiro": nombre_barra,
+                            "tension_retiro": tension,
+                            "clave": clave,
+                            "fecha_medicion_original": str(
+                                row.get("fecha_medicion", "")
+                            ).strip(),
+                            "descripcion": descripcion,
+                            "Nombre_Corto": nombre_corto,
+                            "metodo_asignacion": metodo_asignacion,
+                            "barra_fr": barra_fr,
+                            "sistema_fr": sistema,
+                            "barra_pto_compra": point.purchase_point,
+                            "Barra_Pto_Compra": point.purchase_point,
+                            "energia_retiro_kwh": (
+                                f"{energia_retiro_kwh:.12f}"
+                            ),
+                            "energia_retiro_original_kwh": (
+                                f"{energia_retiro_original_kwh:.12f}"
+                            ),
+                            "factor_asignacion": f"{factor_dx:.12f}",
+                            "fr": f"{point.adjusted_reference_factor:.12f}",
+                            "fr_original": (
+                                f"{point.original_reference_factor:.12f}"
+                            ),
+                            "fr_ajustado": (
+                                f"{point.adjusted_reference_factor:.12f}"
+                            ),
+                            "factor_perdidas": f"{point.loss_factor:.12f}",
+                            "energia_pto_compra_kwh": (
+                                f"{energia_pto_compra_kwh:.12f}"
+                            ),
+                            "ajuste_cge_aplicado": (
+                                "SI" if route.restriction_applied else "NO"
+                            ),
+                            "motivo_ajuste": motivo_ajuste,
+                            "sign_convention": (
+                                "mantiene_signo_balance_kwh"
+                            ),
+                        }
+                    )
+                    audit_rows_written += 1
+
+    elapsed_seconds = max(perf_counter() - started, 1e-9)
+    rows_per_second = rows_input / elapsed_seconds
 
     calendar_metrics_input = calendar_metrics_from_interval_metas(
         observed_intervals.values(),
@@ -1319,9 +1148,11 @@ def process_zone_streaming(
     raise_if_critical(calendar_metrics_input["validation_issues"])
 
     LOGGER.info(
-        "%s OK | filas=%s | audit=%s | missing=%s | intervalos=%s | horas=%s",
+        "%s OK | filas=%s | velocidad=%.0f filas/s | audit_lógico=%s | "
+        "missing=%s | intervalos=%s | horas=%s",
         zone_code,
         f"{rows_input:,}",
+        rows_per_second,
         f"{rows_audit:,}",
         f"{rows_missing:,}",
         calendar_metrics_input["unique_operational_15min_intervals"],
@@ -1333,11 +1164,17 @@ def process_zone_streaming(
         "energy_acc": dict(energy_acc),
         "count_acc": dict(count_acc),
         "observed_intervals": dict(observed_intervals),
+        "route_usage": route_usage,
         "metrics_processing": {
             "rows_input": rows_input,
             "rows_valid_operational_interval": rows_valid_operational_interval,
             "rows_invalid_operational_interval": rows_invalid_operational_interval,
             "rows_audit": rows_audit,
+            "audit_rows_written": audit_rows_written,
+            "compiled_routes": len(route_cache),
+            "elapsed_seconds": elapsed_seconds,
+            "rows_per_second": rows_per_second,
+            "expected_rows": expected_rows,
             "rows_missing": rows_missing,
             "rows_adjustments": rows_adjustments,
             "energy_retiro_kwh": energy_retiro_kwh_total,
@@ -1359,65 +1196,75 @@ def write_final_zone_output(
     zone_code: str,
     observed_intervals: Dict[str, Dict[str, Any]],
     expected_profile: Optional[Dict[str, Any]],
+    period: str,
     delimiter: str = ";",
 ) -> Dict[str, Any]:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    """Escribe atómicamente la energía canónica por zona y punto de compra."""
 
-    purchase_points = {
-        barra_pc
-        for (barra_pc, _intervalo_operacional), energy in energy_acc.items()
-        if abs(energy) > EPS
-    }
-
+    purchase_points = sorted(
+        {
+            barra_pc
+            for (barra_pc, _intervalo_operacional), energy in energy_acc.items()
+            if abs(energy) > EPS
+        }
+    )
     sorted_intervals = sorted(observed_intervals.values(), key=interval_sort_key)
-
-    rows_output = 0
     energy_total = 0.0
     energy_min: Optional[float] = None
     energy_max: Optional[float] = None
 
-    seen_keys: Set[Tuple[str, str, str]] = set()
-
-    with path.open("w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(
-            file,
-            fieldnames=FINAL_OUTPUT_FIELDS,
-            delimiter=delimiter,
-            extrasaction="ignore",
-        )
-        writer.writeheader()
-
-        for barra_pc in sorted(purchase_points):
+    def serialized_rows() -> Iterable[Tuple[Any, ...]]:
+        nonlocal energy_total, energy_min, energy_max
+        for barra_pc in purchase_points:
             for meta_interval in sorted_intervals:
-                intervalo_operacional = str(meta_interval["intervalo_operacional"])
+                intervalo_operacional = str(
+                    meta_interval["intervalo_operacional"]
+                )
                 key = (barra_pc, intervalo_operacional)
-                duplicate_key = (zone_code, barra_pc, intervalo_operacional)
-
-                if duplicate_key in seen_keys:
-                    raise ValueError(
-                        "Duplicado en salida final por zona/barra_pto_compra/"
-                        f"intervalo_operacional: {duplicate_key}"
-                    )
-                seen_keys.add(duplicate_key)
-
                 energy = energy_acc.get(key, 0.0)
                 energy_total += energy
-                energy_min = energy if energy_min is None else min(energy_min, energy)
-                energy_max = energy if energy_max is None else max(energy_max, energy)
-                rows_output += 1
-
-                writer.writerow(
-                    {
-                        **meta_interval,
-                        "zona": zone_code,
-                        "barra_pto_compra": barra_pc,
-                        "Barra_Pto_Compra": barra_pc,
-                        "energia_pto_compra_kwh": f"{energy:.12f}",
-                        "medida_3": f"{energy:.12f}",
-                        "source_rows_count": count_acc.get(key, 0),
-                        "sign_convention": "mantiene_signo_balance_kwh",
-                    }
+                energy_min = (
+                    energy if energy_min is None else min(energy_min, energy)
                 )
+                energy_max = (
+                    energy if energy_max is None else max(energy_max, energy)
+                )
+                ambiguous_raw = meta_interval.get(
+                    "timestamp_referencia_ambigua",
+                    False,
+                )
+                ambiguous = str(ambiguous_raw).strip().lower() in {
+                    "1",
+                    "true",
+                    "si",
+                    "sí",
+                    "yes",
+                }
+                yield (
+                    "2.0.0",
+                    "purchase_point_energy_interval",
+                    period,
+                    str(meta_interval["fecha_operacional"]),
+                    int(meta_interval["hora_operacional"]),
+                    int(meta_interval["cuarto_hora"]),
+                    int(meta_interval["hora_mes_operacional"]),
+                    intervalo_operacional,
+                    str(meta_interval.get("timestamp_referencia", "") or ""),
+                    "true" if ambiguous else "false",
+                    zone_code,
+                    barra_pc,
+                    f"{energy:.12f}",
+                    count_acc.get(key, 0),
+                )
+
+    write_metrics = write_artifact_rows_atomic(
+        path,
+        EnergiaPuntoCompraIntervalV2,
+        serialized_rows(),
+        delimiter=delimiter,
+        validate_first_rows=32,
+        validate_every_rows=10_000,
+    )
 
     calendar_metrics_output = calendar_metrics_from_interval_metas(
         observed_intervals.values(),
@@ -1428,11 +1275,14 @@ def write_final_zone_output(
 
     return {
         "zona": zone_code,
-        "filas_output": rows_output,
+        "filas_output": write_metrics.rows,
         "barras_pto_compra": len(purchase_points),
         "energia_pto_compra_kwh_total": energy_total,
         "energia_pto_compra_kwh_min": energy_min,
         "energia_pto_compra_kwh_max": energy_max,
+        "escritura_segundos": write_metrics.elapsed_seconds,
+        "escritura_filas_por_segundo": write_metrics.rows_per_second,
+        "filas_validadas_muestra": write_metrics.validated_rows,
         "operational_calendar_output": calendar_metrics_output,
     }
 
@@ -1455,6 +1305,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Ruta config JSON. Default: <repo>/config/dvc_pto_compra.json",
     )
+    parser.add_argument(
+        "--contract-config",
+        type=str,
+        default=None,
+        help=(
+            "Contrato TOML alternativo. Permite reutilizar el motor para una "
+            "licitación compatible sin modificar el código."
+        ),
+    )
     parser.add_argument("--log-level", type=str, default="INFO", help="DEBUG, INFO, WARNING, ERROR.")
 
     return parser
@@ -1463,16 +1322,22 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_arg_parser().parse_args()
 
-    logging.basicConfig(
-        level=getattr(logging, args.log_level.upper(), logging.INFO),
-        format="%(asctime)s | %(levelname)s | %(message)s",
-    )
+    configure_logging(args.log_level)
 
     periodo_input = args.yymm.strip() if args.yymm else args.periodo.strip()
     yyyymm, _yymm, year, month = period_ids(periodo_input)
     semester_id = semester_id_from_year_month(year, month)
 
     repo_root = find_project_root(Path(__file__).resolve().parent)
+    contract_path = (
+        Path(args.contract_config).resolve()
+        if args.contract_config
+        else None
+    )
+    project_config = load_project_configuration(
+        repo_root,
+        contract_path=contract_path,
+    )
 
     cfg_path = (
         Path(args.config).resolve()
@@ -1530,6 +1395,23 @@ def main() -> None:
 
     delimiter = str(input_cfg.get("delimiter", ";"))
     encoding = str(input_cfg.get("encoding", "utf-8"))
+
+    validation_cfg = cfg.get("validation") or {}
+    performance_cfg = cfg.get("performance") or {}
+    audit_mode = str(performance_cfg.get("audit_mode", "compact")).strip().lower()
+    if audit_mode not in {"compact", "full", "none"}:
+        raise ValueError(
+            "performance.audit_mode debe ser compact, full o none: "
+            f"{audit_mode!r}"
+        )
+    record_adjustments = bool(
+        validation_cfg.get("record_cge_fr_adjustments", True)
+    )
+    progress_every_rows = int(
+        performance_cfg.get("progress_every_rows", 250_000)
+    )
+    if progress_every_rows < 0:
+        raise ValueError("performance.progress_every_rows no puede ser negativo.")
 
     output_cfg = cfg.get("output") or {}
     reference_stage_subdir = str(output_cfg.get("reference_stage_subdir", "reference")).strip()
@@ -1655,9 +1537,12 @@ def main() -> None:
             fr_adjust_tmp_path.open("w", encoding="utf-8", newline="") as fr_adjust_file, \
             missing_tmp_path.open("w", encoding="utf-8", newline="") as missing_file:
 
+            audit_fields = (
+                AUDIT_FIELDS if audit_mode == "full" else COMPACT_AUDIT_FIELDS
+            )
             audit_writer = csv.DictWriter(
                 audit_file,
-                fieldnames=AUDIT_FIELDS,
+                fieldnames=audit_fields,
                 delimiter=delimiter,
                 extrasaction="ignore",
             )
@@ -1681,8 +1566,10 @@ def main() -> None:
             result_z2 = process_zone_streaming(
                 retiros_z2_path,
                 "Z2",
-                audit_writer=audit_writer,
-                adjustments_writer=adjustments_writer,
+                audit_writer=(audit_writer if audit_mode == "full" else None),
+                adjustments_writer=(
+                    adjustments_writer if record_adjustments else None
+                ),
                 missing_writer=missing_writer,
                 owners_map=owners_map,
                 factors_dx=factors_dx,
@@ -1691,16 +1578,24 @@ def main() -> None:
                 puntos_compra_validos=puntos_compra_validos,
                 restricciones_cge=restricciones_cge,
                 factor_perdidas_map=factor_perdidas_map,
+                dvc_config=project_config.contract.dvc,
                 expected_profile=expected_profile,
                 delimiter=delimiter,
                 encoding=encoding,
+                log_every=progress_every_rows,
+                expected_rows=_expected_zone_rows_from_manifest(
+                    retiros_z2_path,
+                    "Z2",
+                ),
             )
 
             result_z3 = process_zone_streaming(
                 retiros_z3_path,
                 "Z3",
-                audit_writer=audit_writer,
-                adjustments_writer=adjustments_writer,
+                audit_writer=(audit_writer if audit_mode == "full" else None),
+                adjustments_writer=(
+                    adjustments_writer if record_adjustments else None
+                ),
                 missing_writer=missing_writer,
                 owners_map=owners_map,
                 factors_dx=factors_dx,
@@ -1709,10 +1604,36 @@ def main() -> None:
                 puntos_compra_validos=puntos_compra_validos,
                 restricciones_cge=restricciones_cge,
                 factor_perdidas_map=factor_perdidas_map,
+                dvc_config=project_config.contract.dvc,
                 expected_profile=expected_profile,
                 delimiter=delimiter,
                 encoding=encoding,
+                log_every=progress_every_rows,
+                expected_rows=_expected_zone_rows_from_manifest(
+                    retiros_z3_path,
+                    "Z3",
+                ),
             )
+
+            if audit_mode == "compact":
+                for result in (result_z2, result_z3):
+                    for usage_key in sorted(result["route_usage"]):
+                        usage = result["route_usage"][usage_key]
+                        audit_writer.writerow(
+                            {
+                                **usage,
+                                "claves_distintas": len(usage["claves"]),
+                                "propietarios_distintos": len(
+                                    usage["propietarios"]
+                                ),
+                                "energia_retiro_kwh": (
+                                    f"{usage['energia_retiro_kwh']:.12f}"
+                                ),
+                                "energia_pto_compra_kwh": (
+                                    f"{usage['energia_pto_compra_kwh']:.12f}"
+                                ),
+                            }
+                        )
 
         summary_z2 = write_final_zone_output(
             z2_tmp_path,
@@ -1721,6 +1642,7 @@ def main() -> None:
             zone_code="Z2",
             observed_intervals=result_z2["observed_intervals"],
             expected_profile=expected_profile,
+            period=yyyymm,
             delimiter=delimiter,
         )
         summary_z3 = write_final_zone_output(
@@ -1730,6 +1652,7 @@ def main() -> None:
             zone_code="Z3",
             observed_intervals=result_z3["observed_intervals"],
             expected_profile=expected_profile,
+            period=yyyymm,
             delimiter=delimiter,
         )
 
@@ -1755,16 +1678,32 @@ def main() -> None:
             result_z2["metrics_processing"]["rows_missing"]
             + result_z3["metrics_processing"]["rows_missing"]
         )
+        audit_rows_written = (
+            result_z2["metrics_processing"]["audit_rows_written"]
+            + result_z3["metrics_processing"]["audit_rows_written"]
+            if audit_mode == "full"
+            else (
+                len(result_z2["route_usage"])
+                + len(result_z3["route_usage"])
+                if audit_mode == "compact"
+                else 0
+            )
+        )
+        compiled_routes = (
+            result_z2["metrics_processing"]["compiled_routes"]
+            + result_z3["metrics_processing"]["compiled_routes"]
+        )
 
         summary = {
-            "created_at_utc": _utc_now_iso(),
+            "created_at_utc": utc_now_iso(),
             "yyyymm": yyyymm,
             "semester_id": semester_id,
+            "contract_id": project_config.contract.contract_id,
             "methodology": {
                 "status": "productive",
                 "script_role": "energia_punto_compra_quinceminutal",
                 "methodology_id": "ma_dvc_15min_valoriza_luego_agrega",
-                "methodology_extension_id": "calendario_operacional_v0_3_0",
+                "methodology_extension_id": "calendario_operacional_v1",
                 "source_granularity": "15min",
                 "output_granularity": "15min",
                 "calendar_model": "operational_calendar",
@@ -1777,13 +1716,21 @@ def main() -> None:
                     "solo_agregacion_entre_retiros_hacia_mismo_punto_compra_"
                     "e_intervalo_operacional"
                 ),
-                "productive_for_v0_3_0": True,
+                "routing_engine": "compiled_linear_routes_v1",
+                "audit_mode": audit_mode,
                 "timestamp_policy": {
                     "timestamp_intervalo": "auxiliary_only",
                     "timestamp_is_primary_key": False,
                     "rule": "No se usa timestamp calendario como clave primaria de cruce o agregacion.",
                 },
-                "sign_convention": SIGN_CONVENTION,
+                "sign_convention": {
+                    **SIGN_CONVENTION,
+                    "kwh_per_mwh": str(project_config.contract.dvc.kwh_per_mwh),
+                    "withdrawal_sign_multiplier": str(
+                        project_config.contract.dvc.withdrawal_sign_multiplier
+                    ),
+                    "source": project_config.contract_path.as_posix(),
+                },
                 "note": (
                     "Este paso mantiene granularidad quinceminutal operacional. Aplica FR, "
                     "restricciones CGE y factor de pérdidas mensual sobre retiros ya asignados "
@@ -1794,7 +1741,22 @@ def main() -> None:
             "metrics": {
                 "filas_output_z2": summary_z2["filas_output"],
                 "filas_output_z3": summary_z3["filas_output"],
-                "filas_auditoria": filas_auditoria,
+                "filas_auditoria_logicas": filas_auditoria,
+                "filas_auditoria_escritas": audit_rows_written,
+                "modo_auditoria": audit_mode,
+                "ruteos_compilados": compiled_routes,
+                "segundos_procesamiento_z2": result_z2["metrics_processing"][
+                    "elapsed_seconds"
+                ],
+                "segundos_procesamiento_z3": result_z3["metrics_processing"][
+                    "elapsed_seconds"
+                ],
+                "filas_por_segundo_z2": result_z2["metrics_processing"][
+                    "rows_per_second"
+                ],
+                "filas_por_segundo_z3": result_z3["metrics_processing"][
+                    "rows_per_second"
+                ],
                 "ajustes_cge": ajustes_cge,
                 "incidencias": incidencias,
                 "barras_pto_compra_z2": summary_z2["barras_pto_compra"],
@@ -1824,12 +1786,13 @@ def main() -> None:
         )
 
         manifest = {
-            "created_at_utc": _utc_now_iso(),
+            "created_at_utc": utc_now_iso(),
             "yyyymm": yyyymm,
             "semester_id": semester_id,
             "methodology": summary["methodology"],
             "inputs": {
                 "config": str(cfg_path),
+                "contract_config": str(project_config.contract_path),
                 "calendar_config": str(calendar_cfg_path) if calendar_cfg_path else None,
                 "retiros_asignados_15min_z2": str(retiros_z2_path),
                 "retiros_asignados_15min_z3": str(retiros_z3_path),
@@ -1851,6 +1814,11 @@ def main() -> None:
                 "manifest": str(manifest_out_path),
             },
             "schema": {
+                "schema_id": EnergiaPuntoCompraIntervalV2.schema_id,
+                "schema_version": "2.0.0",
+                "artifact_type": (
+                    EnergiaPuntoCompraIntervalV2.artifact_type_value.value
+                ),
                 "final_output_fields": FINAL_OUTPUT_FIELDS,
                 "audit_fields": AUDIT_FIELDS,
                 "fr_adjustment_fields": FR_ADJUST_FIELDS,

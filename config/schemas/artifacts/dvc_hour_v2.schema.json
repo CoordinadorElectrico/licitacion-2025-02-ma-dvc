@@ -1,0 +1,217 @@
+{
+  "additionalProperties": false,
+  "description": "Consolidación horaria posterior a la valorización quinceminutal.",
+  "properties": {
+    "schema_version": {
+      "const": "2.0.0",
+      "default": "2.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "artifact_type": {
+      "const": "dvc_hour",
+      "default": "dvc_hour",
+      "title": "Artifact Type",
+      "type": "string"
+    },
+    "periodo": {
+      "pattern": "^\\d{6}$",
+      "title": "Periodo",
+      "type": "string"
+    },
+    "fecha_operacional": {
+      "format": "date",
+      "title": "Fecha Operacional",
+      "type": "string"
+    },
+    "hora_operacional": {
+      "maximum": 25,
+      "minimum": 1,
+      "title": "Hora Operacional",
+      "type": "integer"
+    },
+    "hora_mes_operacional": {
+      "minimum": 1,
+      "title": "Hora Mes Operacional",
+      "type": "integer"
+    },
+    "timestamp_referencia_hora": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Timestamp Referencia Hora"
+    },
+    "timestamp_referencia_ambigua": {
+      "default": false,
+      "title": "Timestamp Referencia Ambigua",
+      "type": "boolean"
+    },
+    "intervalos_z2": {
+      "minimum": 0,
+      "title": "Intervalos Z2",
+      "type": "integer"
+    },
+    "intervalos_z3": {
+      "minimum": 0,
+      "title": "Intervalos Z3",
+      "type": "integer"
+    },
+    "energia_equivalente_z2_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Energia Equivalente Z2 Mwh"
+    },
+    "energia_equivalente_z3_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Energia Equivalente Z3 Mwh"
+    },
+    "energia_equivalente_total_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Energia Equivalente Total Mwh"
+    },
+    "dvc_z2_usd": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Dvc Z2 Usd"
+    },
+    "dvc_z3_usd": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Dvc Z3 Usd"
+    },
+    "dvc_total_usd": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Dvc Total Usd"
+    },
+    "mai_equivalente_z2_usd_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Mai Equivalente Z2 Usd Mwh"
+    },
+    "mai_equivalente_z3_usd_mwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Mai Equivalente Z3 Usd Mwh"
+    },
+    "metodologia_calculo": {
+      "minLength": 1,
+      "title": "Metodologia Calculo",
+      "type": "string"
+    }
+  },
+  "required": [
+    "periodo",
+    "fecha_operacional",
+    "hora_operacional",
+    "hora_mes_operacional",
+    "intervalos_z2",
+    "intervalos_z3",
+    "energia_equivalente_z2_mwh",
+    "energia_equivalente_z3_mwh",
+    "energia_equivalente_total_mwh",
+    "dvc_z2_usd",
+    "dvc_z3_usd",
+    "dvc_total_usd",
+    "metodologia_calculo"
+  ],
+  "title": "dvc_hour@2.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:dvc_hour@2.0.0",
+  "x-artifact-type": "dvc_hour",
+  "x-schema-version": "2.0.0",
+  "x-csv-column-order": [
+    "schema_version",
+    "artifact_type",
+    "periodo",
+    "fecha_operacional",
+    "hora_operacional",
+    "hora_mes_operacional",
+    "timestamp_referencia_hora",
+    "timestamp_referencia_ambigua",
+    "intervalos_z2",
+    "intervalos_z3",
+    "energia_equivalente_z2_mwh",
+    "energia_equivalente_z3_mwh",
+    "energia_equivalente_total_mwh",
+    "dvc_z2_usd",
+    "dvc_z3_usd",
+    "dvc_total_usd",
+    "mai_equivalente_z2_usd_mwh",
+    "mai_equivalente_z3_usd_mwh",
+    "metodologia_calculo"
+  ]
+}

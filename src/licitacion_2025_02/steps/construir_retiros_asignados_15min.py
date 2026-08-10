@@ -9,16 +9,50 @@ import json
 import logging
 import re
 from collections import Counter, defaultdict
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
+
+from licitacion_2025_02.application.assigned_withdrawal_stream import (
+    DEFAULT_BATCH_ROWS,
+    DEFAULT_IO_BUFFER_BYTES,
+    DEFAULT_PROGRESS_ROWS,
+    DEFAULT_VALIDATE_EVERY_ROWS,
+    DEFAULT_VALIDATE_FIRST_ROWS,
+    compile_interval_index,
+    compile_owner_plans,
+    stream_assigned_withdrawals,
+)
+from licitacion_2025_02.application.artifact_adapters import (
+    assigned_withdrawal_from_mapping,
+)
+from licitacion_2025_02.application.project_configuration import (
+    load_project_configuration,
+)
+from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.allocation import calculate_assignment
+from licitacion_2025_02.domain.artifacts import RetiroAsignadoIntervalV2
+from licitacion_2025_02.domain.calendar import (
+    calendar_issues,
+    calendar_metrics_from_qh,
+    expected_profile_for_period,
+    raise_if_critical,
+)
+from licitacion_2025_02.domain.errors import DataContractError
+from licitacion_2025_02.domain.period import period_ids, year_month as period_year_month
+from licitacion_2025_02.domain.units import DecimalLike
+from licitacion_2025_02.infrastructure.config import (
+    load_calendar_config,
+    load_json,
+    write_json_atomic,
+)
+from licitacion_2025_02.infrastructure.csv_io import csv_encoding, parse_float
+from licitacion_2025_02.infrastructure.logging import configure_logging
+from licitacion_2025_02.infrastructure.paths import find_project_root, resolve_path
 
 
 LOGGER = logging.getLogger("dvc_build_15min")
 
-PERIOD_RE = re.compile(r"^(?P<y>\d{4})[-_/]?(?P<m>\d{2})$")
-YYYYMM_RE = re.compile(r"^(?P<y>\d{4})(?P<m>\d{2})$")
-YYMM_RE = re.compile(r"^(?P<yy>\d{2})(?P<mm>\d{2})$")
 
 DATE_TIME_RE = re.compile(
     r"^\s*"
@@ -27,31 +61,7 @@ DATE_TIME_RE = re.compile(
     r"\s*$"
 )
 
-OUTPUT_FIELDS = [
-    "nombre_barra",
-    "tension",
-    "clave",
-    "Cuarto de Hora",
-    "Fecha_Medicion",
-    "fecha",
-    "hora",
-    "cuarto_hora",
-    "timestamp_intervalo",
-    "fecha_operacional",
-    "hora_operacional",
-    "hora_mes_operacional",
-    "intervalo_operacional",
-    "timestamp_referencia",
-    "timestamp_referencia_ambigua",
-    "descripcion",
-    "medida_3",
-    "medida_3_original",
-    "factor_licitacion_2025_02",
-    "zona_licitacion",
-    "metodo_asignacion",
-    "Zona",
-    "Nombre_Corto",
-]
+OUTPUT_FIELDS = list(RetiroAsignadoIntervalV2.csv_fields())
 
 DIAGNOSTIC_FIELDS = [
     "motivo",
@@ -78,92 +88,8 @@ DIAGNOSTIC_FIELDS = [
 ]
 
 
-def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def find_project_root(start: Path) -> Path:
-    start = start.resolve()
-
-    for path in [start] + list(start.parents):
-        if (path / "src").is_dir():
-            return path
-
-    return start.parent
-
-
-def load_json(path: Path) -> Dict[str, Any]:
-    if not path.exists():
-        raise FileNotFoundError(f"No existe archivo JSON: {path}")
-
-    text = path.read_text(encoding="utf-8").strip()
-    if not text:
-        raise ValueError(f"El archivo JSON está vacío: {path}")
-
-    data = json.loads(text)
-
-    if not isinstance(data, dict):
-        raise ValueError(f"El JSON debe tener un objeto raíz: {path}")
-
-    return data
-
-
-def resolve_path(root: Path, maybe_rel: str) -> Path:
-    path = Path(maybe_rel)
-    return (root / path).resolve() if not path.is_absolute() else path.resolve()
-
-
-def csv_encoding(encoding: str) -> str:
-    normalized = encoding.lower().replace("_", "-")
-    return "utf-8-sig" if normalized == "utf-8" else encoding
-
-
-def period_ids(period: str) -> tuple[str, str]:
-    value = period.strip()
-
-    match = PERIOD_RE.match(value)
-    if match:
-        yyyy = match.group("y")
-        mm = match.group("m")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{yyyy}{mm}", f"{yyyy[2:]}{mm}"
-
-    match = YYYYMM_RE.match(value)
-    if match:
-        yyyy = match.group("y")
-        mm = match.group("m")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{yyyy}{mm}", f"{yyyy[2:]}{mm}"
-
-    match = YYMM_RE.match(value)
-    if match:
-        yy = match.group("yy")
-        mm = match.group("mm")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"20{yy}{mm}", f"{yy}{mm}"
-
-    raise ValueError(
-        f"Formato de periodo no reconocido: '{period}'. Usa 'YYYY-MM', 'YYYYMM' o 'YYMM'."
-    )
-
-
-def period_year_month(period: str) -> Tuple[int, int]:
-    yyyymm, _ = period_ids(period)
-    return int(yyyymm[:4]), int(yyyymm[4:6])
-
-
 def normalize(value: Any) -> str:
     return str(value).strip().upper()
-
-
-def parse_float(value: Any) -> float:
-    text = str(value).strip().replace(",", ".")
-    if text == "":
-        return 0.0
-    return float(text)
 
 
 def parse_optional_int(value: Any) -> Optional[int]:
@@ -294,34 +220,6 @@ def month_dates(year: int, month: int) -> List[date]:
         current += timedelta(days=1)
 
     return out
-
-
-def load_calendar_config(repo_root: Path) -> Tuple[Optional[Path], Dict[str, Any]]:
-    path = (repo_root / "config" / "calendario_operacional.json").resolve()
-
-    if not path.exists():
-        LOGGER.warning("No existe configuración de calendario operacional: %s", path)
-        return None, {}
-
-    return path, load_json(path)
-
-
-def expected_profile_for_period(
-    calendar_config: Mapping[str, Any],
-    period: str,
-) -> Optional[Dict[str, Any]]:
-    yyyymm, _ = period_ids(period)
-    profiles = calendar_config.get("expected_month_profiles", {})
-
-    if not isinstance(profiles, Mapping):
-        return None
-
-    profile = profiles.get(yyyymm)
-
-    if not isinstance(profile, Mapping):
-        return None
-
-    return dict(profile)
 
 
 def operational_hours_for_date(
@@ -621,26 +519,43 @@ def build_output_row(
     zona_licitacion: str,
     metodo_asignacion: str,
     interval_meta: Mapping[str, Any],
+    period: str,
+    factor_tolerance: DecimalLike = "1e-9",
 ) -> Dict[str, Any]:
-    energia_original = parse_float(source_row.get("medida_3", ""))
-    energia_asignada = energia_original * factor
+    assignment = calculate_assignment(
+        source_row.get("medida_3", ""),
+        str(factor),
+        tolerance=factor_tolerance,
+    )
 
-    return {
-        "nombre_barra": str(source_row.get("nombre_barra", "")).strip(),
-        "tension": str(source_row.get("tension", "")).strip(),
-        "clave": str(source_row.get("clave", "")).strip(),
-        "Cuarto de Hora": str(source_row.get("Cuarto de Hora", "")).strip(),
-        "Fecha_Medicion": str(source_row.get("Fecha_Medicion", "")).strip(),
-        **dict(interval_meta),
-        "descripcion": str(source_row.get("descripcion", "")).strip(),
-        "medida_3": f"{energia_asignada:.12f}",
-        "medida_3_original": f"{energia_original:.12f}",
-        "factor_licitacion_2025_02": f"{factor:.12f}",
-        "zona_licitacion": zona_licitacion,
-        "metodo_asignacion": metodo_asignacion,
-        "Zona": str(source_row.get("Zona", "")).strip(),
-        "Nombre_Corto": str(source_row.get("Nombre_Corto", "")).strip(),
-    }
+    record = assigned_withdrawal_from_mapping(
+        {
+            **dict(interval_meta),
+            "periodo": period,
+            "zona": zona_licitacion,
+            "nombre_barra_retiro": str(
+                source_row.get("nombre_barra", "")
+            ).strip(),
+            "tension_retiro_kv": str(source_row.get("tension", "")).strip(),
+            "clave": str(source_row.get("clave", "")).strip(),
+            "nombre_corto": str(source_row.get("Nombre_Corto", "")).strip(),
+            "descripcion": str(source_row.get("descripcion", "")).strip(),
+            "metodo_asignacion": metodo_asignacion,
+            "factor_asignacion": assignment.assignment_factor,
+            "energia_retiro_original_kwh": assignment.source_energy_kwh,
+            "energia_asignada_kwh": assignment.assigned_energy_kwh,
+            "fecha_medicion_origen": str(
+                source_row.get("Fecha_Medicion", "")
+            ).strip(),
+            "Cuarto de Hora": str(
+                source_row.get("Cuarto de Hora", "")
+            ).strip(),
+            "zona_balance_origen": str(source_row.get("Zona", "")).strip(),
+        },
+        period=period,
+    )
+    return record.to_csv_row()
+
 
 
 def diagnostic_row(
@@ -695,164 +610,31 @@ def replace_tmp(tmp_path: Path, final_path: Path) -> None:
     tmp_path.replace(final_path)
 
 
-def calendar_metrics_from_qh(
-    observed_qh: Set[int],
-    *,
-    month_index: Dict[int, Dict[str, Any]],
-    scope_name: str,
-    expected_profile: Optional[Mapping[str, Any]],
-) -> Dict[str, Any]:
-    valid_qh = {qh for qh in observed_qh if qh in month_index}
-    hour_keys = {
-        (
-            str(month_index[qh]["fecha_operacional"]),
-            int(month_index[qh]["hora_operacional"]),
-        )
-        for qh in valid_qh
-    }
+def _expected_rows_from_manifest(input_path: Path) -> Optional[int]:
+    """Obtiene el total esperado desde el manifest de la extracción, si existe."""
 
-    hours_by_day: Dict[str, Set[int]] = defaultdict(set)
-    quarters_by_hour: Dict[Tuple[str, int], Set[int]] = defaultdict(set)
-
-    for qh in valid_qh:
-        meta = month_index[qh]
-        day = str(meta["fecha_operacional"])
-        hour = int(meta["hora_operacional"])
-        quarter = int(meta["cuarto_hora"])
-
-        hours_by_day[day].add(hour)
-        quarters_by_hour[(day, hour)].add(quarter)
-
-    day_profiles: List[Dict[str, Any]] = []
-    day_profile_counts: Counter[str] = Counter()
-    day_hour_distribution: Counter[str] = Counter()
-    missing_quarter_count = 0
-
-    for day in sorted(hours_by_day):
-        hours = sorted(hours_by_day[day])
-        hour_count = len(hours)
-
-        if hour_count == 23:
-            profile = "23h_day"
-        elif hour_count == 24:
-            profile = "24h_day"
-        elif hour_count == 25:
-            profile = "25h_day"
-        else:
-            profile = "non_standard_day"
-
-        day_profile_counts[profile] += 1
-        day_hour_distribution[str(hour_count)] += 1
-
-        day_missing = 0
-        for hour in hours:
-            missing = {1, 2, 3, 4} - quarters_by_hour[(day, hour)]
-            day_missing += len(missing)
-
-        missing_quarter_count += day_missing
-
-        day_profiles.append(
-            {
-                "fecha_operacional": day,
-                "operational_hours": hours,
-                "operational_hour_count": hour_count,
-                "interval_count": sum(
-                    len(quarters_by_hour[(day, hour)])
-                    for hour in hours
-                ),
-                "missing_quarter_count": day_missing,
-                "profile": profile,
-            }
-        )
-
-    metrics = {
-        "scope_name": scope_name,
-        "calendar_model": "operational_calendar",
-        "primary_interval_key": "intervalo_operacional",
-        "timestamp_policy": "auxiliary_only",
-        "unique_operational_hours": len(hour_keys),
-        "unique_operational_15min_intervals": len(valid_qh),
-        "day_count": len(hours_by_day),
-        "day_profile_counts": dict(sorted(day_profile_counts.items())),
-        "day_hour_distribution": dict(sorted(day_hour_distribution.items())),
-        "missing_quarter_count": missing_quarter_count,
-        "has_23h_day": day_profile_counts.get("23h_day", 0) > 0,
-        "has_25h_day": day_profile_counts.get("25h_day", 0) > 0,
-        "day_profiles": day_profiles,
-    }
-
-    if expected_profile:
-        expected_hours = expected_profile.get("expected_operational_hours")
-        expected_intervals = expected_profile.get("expected_15min_intervals_per_zone")
-
-        metrics["expected_month_profile"] = dict(expected_profile)
-        metrics["expected_operational_hours_match"] = (
-            expected_hours is None or len(hour_keys) == int(expected_hours)
-        )
-        metrics["expected_15min_intervals_match"] = (
-            expected_intervals is None or len(valid_qh) == int(expected_intervals)
-        )
-
-    return metrics
-
-
-def calendar_issues(metrics: Mapping[str, Any]) -> List[Dict[str, Any]]:
-    issues: List[Dict[str, Any]] = []
-    expected = metrics.get("expected_month_profile")
-
-    if isinstance(expected, Mapping):
-        expected_hours = expected.get("expected_operational_hours")
-        expected_intervals = expected.get("expected_15min_intervals_per_zone")
-
-        if expected_hours is not None and int(metrics["unique_operational_hours"]) != int(expected_hours):
-            issues.append(
-                {
-                    "severity": "ERROR",
-                    "code": "EXPECTED_OPERATIONAL_HOUR_COUNT_MISMATCH",
-                    "message": (
-                        f"Horas operacionales observadas={metrics['unique_operational_hours']} "
-                        f"esperadas={expected_hours}."
-                    ),
-                }
-            )
-
-        if (
-            expected_intervals is not None
-            and int(metrics["unique_operational_15min_intervals"]) != int(expected_intervals)
-        ):
-            issues.append(
-                {
-                    "severity": "ERROR",
-                    "code": "EXPECTED_15MIN_INTERVAL_COUNT_MISMATCH",
-                    "message": (
-                        f"Intervalos 15min observados={metrics['unique_operational_15min_intervals']} "
-                        f"esperados={expected_intervals}."
-                    ),
-                }
-            )
-
-    if int(metrics.get("missing_quarter_count", 0)) > 0:
-        issues.append(
-            {
-                "severity": "ERROR",
-                "code": "MISSING_QUARTERS",
-                "message": f"Faltan cuartos de hora: {metrics['missing_quarter_count']}.",
-            }
-        )
-
-    return issues
-
-
-def raise_if_critical(issues: List[Mapping[str, Any]]) -> None:
-    critical = [
-        issue
-        for issue in issues
-        if str(issue.get("severity", "")).upper() in {"ERROR", "CRITICAL"}
-    ]
-
-    if critical:
-        details = "; ".join(str(issue.get("message", issue)) for issue in critical)
-        raise ValueError(f"Validación de calendario operacional fallida: {details}")
+    manifest_path = input_path.with_name(f"{input_path.stem}__manifest.json")
+    if not manifest_path.is_file():
+        return None
+    try:
+        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    metrics = payload.get("metrics")
+    if not isinstance(metrics, Mapping):
+        return None
+    for key in (
+        "total_rows_extracted",
+        "total_rows_output",
+        "rows_output",
+        "total_rows",
+    ):
+        value = metrics.get(key)
+        if isinstance(value, int) and value >= 0:
+            return value
+        if isinstance(value, str) and value.isdigit():
+            return int(value)
+    return None
 
 
 def construir_retiros_asignados_15min(
@@ -873,294 +655,99 @@ def construir_retiros_asignados_15min(
     master_path: Optional[Path] = None,
     factors_path: Optional[Path] = None,
     period: Optional[str] = None,
-    log_every: int = 1_000_000,
+    factor_tolerance: DecimalLike = "1e-9",
+    contract_id: Optional[str] = None,
+    contract_config_path: Optional[Path] = None,
+    log_every: int = DEFAULT_PROGRESS_ROWS,
+    io_buffer_bytes: int = DEFAULT_IO_BUFFER_BYTES,
+    batch_rows: int = DEFAULT_BATCH_ROWS,
+    validate_first_rows: int = DEFAULT_VALIDATE_FIRST_ROWS,
+    validate_every_rows: int = DEFAULT_VALIDATE_EVERY_ROWS,
 ) -> Dict[str, Any]:
-    if not retiros_15min_path.exists():
-        raise FileNotFoundError(f"No existe archivo de retiros 15min: {retiros_15min_path}")
+    """Construye retiros asignados con un motor streaming de alto rendimiento.
 
+    El artefacto canónico v2 se conserva. La diferencia es operacional: las
+    reglas estáticas se validan una sola vez y la ruta intensiva escribe filas
+    posicionales, evitando Pydantic y diccionarios completos por cada registro.
+    """
+
+    if not retiros_15min_path.is_file():
+        raise FileNotFoundError(
+            f"No existe archivo de retiros 15min: {retiros_15min_path}"
+        )
     if not period:
-        raise ValueError("Se requiere period para construir calendario operacional mensual.")
-
-    required_cols = {
-        "nombre_barra",
-        "tension",
-        "clave",
-        "Cuarto de Hora",
-        "Fecha_Medicion",
-        "descripcion",
-        "medida_3",
-        "Zona",
-        "Nombre_Corto",
-    }
+        raise ValueError(
+            "Se requiere period para construir calendario operacional mensual."
+        )
 
     calendar_config = calendar_config or {}
     expected_profile = expected_profile_for_period(calendar_config, period)
-
-    quarter_hour_mode, qh_detection = detect_quarter_hour_mode_from_file(
-        retiros_15min_path,
-        delimiter=delimiter,
-        encoding=encoding,
-    )
-    LOGGER.info("Modo detectado para Cuarto de Hora: %s", quarter_hour_mode)
-    LOGGER.info("Diagnóstico Cuarto de Hora: %s", qh_detection)
-
-    if quarter_hour_mode != "monthly_index":
-        LOGGER.warning(
-            "Modo %s detectado. El flujo v0.3.0 espera preferentemente monthly_index.",
-            quarter_hour_mode,
-        )
-
     month_index = build_month_operational_index(
         period=period,
         calendar_config=calendar_config,
     )
+    serialized_index = compile_interval_index(month_index, period=period)
+    owner_plans = compile_owner_plans(
+        master_map,
+        factors_map,
+        factor_tolerance=factor_tolerance,
+    )
 
     z2_tmp_path = tmp_path_for(output_z2_path)
     z3_tmp_path = tmp_path_for(output_z3_path)
-    diagnostic_tmp_path = tmp_path_for(diagnostic_path) if diagnostic_path else None
-    tmp_paths = [z2_tmp_path, z3_tmp_path] + ([diagnostic_tmp_path] if diagnostic_tmp_path else [])
-
-    total_rows_read = 0
-    total_rows_output_z2 = 0
-    total_rows_output_z3 = 0
-    diagnostic_rows_count = 0
-
-    total_energy_original = 0.0
-    total_energy_assigned_z2 = 0.0
-    total_energy_assigned_z3 = 0.0
-
-    invalid_interval_counter: Counter[str] = Counter()
-    quarter_counter: Counter[str] = Counter()
-    factor_counter: Counter[str] = Counter()
-
-    observed_qh_input: Set[int] = set()
-    observed_qh_z2: Set[int] = set()
-    observed_qh_z3: Set[int] = set()
-
-    owner_stats: Dict[str, Dict[str, Any]] = defaultdict(
-        lambda: {
-            "rows": 0,
-            "keys": set(),
-            "energy_original": 0.0,
-            "energy_assigned": 0.0,
-        }
+    diagnostic_tmp_path = (
+        tmp_path_for(diagnostic_path) if diagnostic_path else None
     )
-    zone_stats: Dict[str, Dict[str, Any]] = defaultdict(
-        lambda: {
-            "rows": 0,
-            "keys": set(),
-            "energy_original": 0.0,
-            "energy_assigned": 0.0,
-        }
+    tmp_paths = [z2_tmp_path, z3_tmp_path]
+    if diagnostic_tmp_path is not None:
+        tmp_paths.append(diagnostic_tmp_path)
+
+    expected_rows = _expected_rows_from_manifest(retiros_15min_path)
+    LOGGER.info(
+        "Motor retiros asignados: streaming_positional_v2 | "
+        "batch=%s | buffer=%s MiB | validación_muestra=%s+cada_%s",
+        f"{batch_rows:,}",
+        f"{io_buffer_bytes / 1024 / 1024:.1f}",
+        validate_first_rows,
+        f"{validate_every_rows:,}",
     )
 
     try:
-        reader = open_csv_reader(retiros_15min_path, delimiter=delimiter, encoding=encoding)
+        result = stream_assigned_withdrawals(
+            input_path=retiros_15min_path,
+            output_z2_tmp=z2_tmp_path,
+            output_z3_tmp=z3_tmp_path,
+            diagnostic_tmp=diagnostic_tmp_path,
+            output_fields=OUTPUT_FIELDS,
+            diagnostic_fields=DIAGNOSTIC_FIELDS,
+            owner_plans=owner_plans,
+            interval_index=serialized_index,
+            delimiter=delimiter,
+            encoding=encoding,
+            expected_rows=expected_rows,
+            io_buffer_bytes=io_buffer_bytes,
+            batch_rows=batch_rows,
+            progress_every_rows=log_every,
+            validate_first_rows=validate_first_rows,
+            validate_every_rows=validate_every_rows,
+        )
 
-        try:
-            if reader.fieldnames is None:
-                raise ValueError(f"No se pudo leer encabezado de retiros 15min: {retiros_15min_path}")
+        if expected_rows is not None and result.rows_read != expected_rows:
+            raise DataContractError(
+                "La cantidad de filas procesadas no coincide con el manifest de "
+                f"entrada: procesadas={result.rows_read}, esperadas={expected_rows}."
+            )
 
-            require_columns(list(reader.fieldnames), required_cols, source_name=retiros_15min_path.name)
+        classified_rows = result.rows_z2 + result.rows_z3 + result.diagnostic_rows
+        if classified_rows != result.rows_read:
+            raise DataContractError(
+                "La clasificación de filas no conserva el total de entrada: "
+                f"entrada={result.rows_read}, clasificadas={classified_rows}."
+            )
 
-            output_z2_path.parent.mkdir(parents=True, exist_ok=True)
-            output_z3_path.parent.mkdir(parents=True, exist_ok=True)
-            if diagnostic_tmp_path:
-                diagnostic_tmp_path.parent.mkdir(parents=True, exist_ok=True)
-
-            with z2_tmp_path.open("w", encoding="utf-8", newline="") as z2_file, \
-                z3_tmp_path.open("w", encoding="utf-8", newline="") as z3_file:
-
-                z2_writer = csv.DictWriter(
-                    z2_file,
-                    fieldnames=OUTPUT_FIELDS,
-                    delimiter=delimiter,
-                    extrasaction="ignore",
-                )
-                z3_writer = csv.DictWriter(
-                    z3_file,
-                    fieldnames=OUTPUT_FIELDS,
-                    delimiter=delimiter,
-                    extrasaction="ignore",
-                )
-
-                z2_writer.writeheader()
-                z3_writer.writeheader()
-
-                diagnostic_file = None
-                diagnostic_writer = None
-
-                try:
-                    if diagnostic_tmp_path:
-                        diagnostic_file = diagnostic_tmp_path.open("w", encoding="utf-8", newline="")
-                        diagnostic_writer = csv.DictWriter(
-                            diagnostic_file,
-                            fieldnames=DIAGNOSTIC_FIELDS,
-                            delimiter=delimiter,
-                            extrasaction="ignore",
-                        )
-                        diagnostic_writer.writeheader()
-
-                    for row in reader:
-                        total_rows_read += 1
-
-                        if log_every > 0 and total_rows_read % log_every == 0:
-                            LOGGER.info("Procesadas %s filas de retiros 15min...", f"{total_rows_read:,}")
-
-                        qh = parse_optional_int(row.get("Cuarto de Hora", ""))
-                        if qh is None:
-                            invalid_interval_counter["cuarto_hora_invalido"] += 1
-                            diagnostic_rows_count += 1
-                            if diagnostic_writer:
-                                diagnostic_writer.writerow(
-                                    diagnostic_row(
-                                        row,
-                                        "cuarto_hora_invalido",
-                                        detalle=f"Cuarto de Hora={row.get('Cuarto de Hora')!r}",
-                                    )
-                                )
-                            continue
-
-                        quarter_counter[str(qh)] += 1
-
-                        try:
-                            interval_meta = interval_metadata_from_row(
-                                row,
-                                quarter_hour_mode=quarter_hour_mode,
-                                month_index=month_index,
-                                period=period,
-                                calendar_config=calendar_config,
-                            )
-                        except Exception as exc:
-                            invalid_interval_counter["intervalo_operacional_invalido"] += 1
-                            diagnostic_rows_count += 1
-                            if diagnostic_writer:
-                                diagnostic_writer.writerow(
-                                    diagnostic_row(
-                                        row,
-                                        "intervalo_operacional_invalido",
-                                        detalle=str(exc),
-                                    )
-                                )
-                            continue
-
-                        observed_qh_input.add(qh)
-
-                        nombre_corto_original = str(row.get("Nombre_Corto", "")).strip()
-                        nombre_corto_norm = normalize(nombre_corto_original)
-                        clave = str(row.get("clave", "")).strip()
-
-                        if not nombre_corto_norm:
-                            diagnostic_rows_count += 1
-                            if diagnostic_writer:
-                                diagnostic_writer.writerow(
-                                    diagnostic_row(
-                                        row,
-                                        "nombre_corto_vacio",
-                                        interval_meta=interval_meta,
-                                    )
-                                )
-                            continue
-
-                        if nombre_corto_norm not in master_map:
-                            diagnostic_rows_count += 1
-                            if diagnostic_writer:
-                                diagnostic_writer.writerow(
-                                    diagnostic_row(
-                                        row,
-                                        "nombre_corto_no_existe_en_maestro",
-                                        interval_meta=interval_meta,
-                                    )
-                                )
-                            continue
-
-                        if nombre_corto_norm not in factors_map:
-                            diagnostic_rows_count += 1
-                            if diagnostic_writer:
-                                diagnostic_writer.writerow(
-                                    diagnostic_row(
-                                        row,
-                                        "nombre_corto_no_existe_en_factores_dx",
-                                        interval_meta=interval_meta,
-                                    )
-                                )
-                            continue
-
-                        meta = master_map[nombre_corto_norm]
-                        zona_licitacion = str(meta["zona_licitacion"]).strip().upper()
-                        metodo_asignacion = str(meta["metodo_asignacion"]).strip()
-                        factor = float(factors_map[nombre_corto_norm])
-
-                        if zona_licitacion not in {"Z2", "Z3"}:
-                            diagnostic_rows_count += 1
-                            if diagnostic_writer:
-                                diagnostic_writer.writerow(
-                                    diagnostic_row(
-                                        row,
-                                        f"zona_licitacion_no_reconocida_{zona_licitacion}",
-                                        interval_meta=interval_meta,
-                                    )
-                                )
-                            continue
-
-                        try:
-                            energia_original = parse_float(row.get("medida_3", ""))
-                        except ValueError:
-                            diagnostic_rows_count += 1
-                            if diagnostic_writer:
-                                diagnostic_writer.writerow(
-                                    diagnostic_row(
-                                        row,
-                                        "medida_3_no_numerica",
-                                        interval_meta=interval_meta,
-                                    )
-                                )
-                            continue
-
-                        energia_asignada = energia_original * factor
-
-                        out_row = build_output_row(
-                            source_row=row,
-                            factor=factor,
-                            zona_licitacion=zona_licitacion,
-                            metodo_asignacion=metodo_asignacion,
-                            interval_meta=interval_meta,
-                        )
-
-                        factor_counter[f"{factor:.12f}"] += 1
-
-                        owner_stats[nombre_corto_original]["rows"] += 1
-                        owner_stats[nombre_corto_original]["energy_original"] += energia_original
-                        owner_stats[nombre_corto_original]["energy_assigned"] += energia_asignada
-                        if clave:
-                            owner_stats[nombre_corto_original]["keys"].add(clave)
-
-                        zone_stats[zona_licitacion]["rows"] += 1
-                        zone_stats[zona_licitacion]["energy_original"] += energia_original
-                        zone_stats[zona_licitacion]["energy_assigned"] += energia_asignada
-                        if clave:
-                            zone_stats[zona_licitacion]["keys"].add(clave)
-
-                        total_energy_original += energia_original
-
-                        if zona_licitacion == "Z2":
-                            z2_writer.writerow(out_row)
-                            observed_qh_z2.add(qh)
-                            total_rows_output_z2 += 1
-                            total_energy_assigned_z2 += energia_asignada
-                        elif zona_licitacion == "Z3":
-                            z3_writer.writerow(out_row)
-                            observed_qh_z3.add(qh)
-                            total_rows_output_z3 += 1
-                            total_energy_assigned_z3 += energia_asignada
-
-                finally:
-                    if diagnostic_file is not None:
-                        diagnostic_file.close()
-
-        finally:
-            close_csv_reader(reader)
-
+        observed_qh_input = set(result.observed_quarters_input)
+        observed_qh_z2 = set(result.observed_quarters_z2)
+        observed_qh_z3 = set(result.observed_quarters_z3)
         calendar_metrics_input = calendar_metrics_from_qh(
             observed_qh_input,
             month_index=month_index,
@@ -1179,112 +766,184 @@ def construir_retiros_asignados_15min(
             scope_name="output_retiros_asignados_15min_Z3",
             expected_profile=expected_profile,
         )
-
-        calendar_metrics_input["validation_issues"] = calendar_issues(calendar_metrics_input)
-        calendar_metrics_z2["validation_issues"] = calendar_issues(calendar_metrics_z2)
-        calendar_metrics_z3["validation_issues"] = calendar_issues(calendar_metrics_z3)
-
-        validation_issues = []
-        validation_issues.extend(calendar_metrics_input["validation_issues"])
-        validation_issues.extend(calendar_metrics_z2["validation_issues"])
-        validation_issues.extend(calendar_metrics_z3["validation_issues"])
-
-        if invalid_interval_counter:
+        calendar_metrics_input["validation_issues"] = calendar_issues(
+            calendar_metrics_input
+        )
+        calendar_metrics_z2["validation_issues"] = calendar_issues(
+            calendar_metrics_z2
+        )
+        calendar_metrics_z3["validation_issues"] = calendar_issues(
+            calendar_metrics_z3
+        )
+        validation_issues: List[Mapping[str, Any]] = [
+            *calendar_metrics_input["validation_issues"],
+            *calendar_metrics_z2["validation_issues"],
+            *calendar_metrics_z3["validation_issues"],
+        ]
+        invalid_interval_rows = sum(
+            count
+            for reason, count in result.invalid_by_reason.items()
+            if reason in {
+                "cuarto_hora_invalido",
+                "intervalo_operacional_invalido",
+            }
+        )
+        if invalid_interval_rows:
             validation_issues.append(
                 {
                     "severity": "ERROR",
                     "code": "INVALID_OPERATIONAL_INTERVAL_ROWS",
                     "message": (
                         "Filas con intervalo operacional inválido: "
-                        f"{sum(invalid_interval_counter.values())}."
+                        f"{invalid_interval_rows}."
                     ),
                 }
             )
-
         raise_if_critical(validation_issues)
 
         replace_tmp(z2_tmp_path, output_z2_path)
         replace_tmp(z3_tmp_path, output_z3_path)
-        if diagnostic_tmp_path and diagnostic_path:
+        if diagnostic_tmp_path is not None and diagnostic_path is not None:
             replace_tmp(diagnostic_tmp_path, diagnostic_path)
+
+        nonzero_quarters = [
+            index
+            for index, count in enumerate(result.quarter_counts)
+            if index > 0 and count > 0
+        ]
+        quarter_frequencies = [
+            result.quarter_counts[index] for index in nonzero_quarters
+        ]
+        qh_detection = {
+            "mode": "monthly_index",
+            "row_count": result.rows_read,
+            "qh_min": min(nonzero_quarters) if nonzero_quarters else None,
+            "qh_max": max(nonzero_quarters) if nonzero_quarters else None,
+            "qh_distinct": len(nonzero_quarters),
+            "frequency_min": min(quarter_frequencies)
+            if quarter_frequencies
+            else None,
+            "frequency_max": max(quarter_frequencies)
+            if quarter_frequencies
+            else None,
+        }
 
         summary_owner = {
             owner: {
-                "rows": stats["rows"],
-                "retiros_unicos": len(stats["keys"]),
-                "energy_original": stats["energy_original"],
-                "energy_assigned": stats["energy_assigned"],
+                "rows": stats.rows,
+                "retiros_unicos": len(stats.keys or ()),
+                "energy_original": float(stats.original_energy_kwh),
+                "energy_assigned": float(stats.assigned_energy_kwh),
             }
-            for owner, stats in sorted(owner_stats.items())
+            for owner, stats in sorted(result.owner_stats.items())
         }
-
         summary_zone = {
             zone: {
-                "rows": stats["rows"],
-                "retiros_unicos": len(stats["keys"]),
-                "energy_original": stats["energy_original"],
-                "energy_assigned": stats["energy_assigned"],
+                "rows": stats.rows,
+                "retiros_unicos": len(stats.keys or ()),
+                "energy_original": float(stats.original_energy_kwh),
+                "energy_assigned": float(stats.assigned_energy_kwh),
             }
-            for zone, stats in sorted(zone_stats.items())
+            for zone, stats in sorted(result.zone_stats.items())
         }
-
         summary = {
-            "created_at_utc": _utc_now_iso(),
+            "created_at_utc": utc_now_iso(),
+            "contract_id": contract_id,
             "methodology": {
                 "status": "productive",
                 "script_role": "retiros_asignados_quinceminutales",
                 "methodology_id": "ma_dvc_15min_valoriza_luego_agrega",
-                "methodology_extension_id": "calendario_operacional_v0_3_0",
+                "engine_component": "allocation",
+                "execution_engine": "streaming_positional_v2",
                 "source_granularity": "15min",
                 "output_granularity": "15min",
                 "calendar_model": "operational_calendar",
                 "primary_interval_key": "intervalo_operacional",
-                "quarter_hour_mode": quarter_hour_mode,
+                "quarter_hour_mode": "monthly_index",
                 "aggregation": "none",
-                "productive_for_v0_3_0": True,
                 "assignment_rule": (
-                    "medida_3_asignada_15min = medida_3_original_15min "
-                    "* factor_licitacion_2025_02"
+                    "energia_asignada_kwh = "
+                    "energia_retiro_original_kwh * factor_asignacion"
                 ),
                 "timestamp_policy": {
-                    "timestamp_intervalo": "auxiliary_only",
+                    "timestamp_referencia": "auxiliary_only",
                     "timestamp_is_primary_key": False,
                 },
+                "validation_policy": {
+                    "static_contracts": "full",
+                    "calendar": "full",
+                    "row_schema": "systematic_sample",
+                    "sample_rows_validated": result.validated_sample_rows,
+                },
+            },
+            "performance": {
+                "elapsed_seconds": result.elapsed_seconds,
+                "rows_per_second": result.rows_per_second,
+                "io_buffer_bytes": io_buffer_bytes,
+                "batch_rows": batch_rows,
+                "progress_every_rows": log_every,
+                "expected_rows": expected_rows,
             },
             "metrics": {
-                "total_rows_read_15min": total_rows_read,
-                "total_rows_valid_operational_interval": len(observed_qh_input),
-                "total_rows_invalid_operational_interval": sum(invalid_interval_counter.values()),
-                "total_rows_output_z2": total_rows_output_z2,
-                "total_rows_output_z3": total_rows_output_z3,
-                "total_rows_output_total": total_rows_output_z2 + total_rows_output_z3,
-                "diagnostic_rows": diagnostic_rows_count,
-                "total_energy_original": total_energy_original,
-                "total_energy_assigned_z2": total_energy_assigned_z2,
-                "total_energy_assigned_z3": total_energy_assigned_z3,
-                "total_energy_assigned": total_energy_assigned_z2 + total_energy_assigned_z3,
-                "quarter_hour_mode": quarter_hour_mode,
+                "total_rows_read_15min": result.rows_read,
+                "total_rows_valid_operational_interval": len(
+                    observed_qh_input
+                ),
+                "total_rows_invalid_operational_interval": (
+                    invalid_interval_rows
+                ),
+                "total_rows_output_z2": result.rows_z2,
+                "total_rows_output_z3": result.rows_z3,
+                "total_rows_output_total": result.rows_z2 + result.rows_z3,
+                "diagnostic_rows": result.diagnostic_rows,
+                "diagnostic_by_reason": result.invalid_by_reason,
+                "total_energy_original": float(result.original_energy_kwh),
+                "total_energy_assigned_z2": float(
+                    result.assigned_energy_z2_kwh
+                ),
+                "total_energy_assigned_z3": float(
+                    result.assigned_energy_z3_kwh
+                ),
+                "total_energy_assigned": float(
+                    result.assigned_energy_z2_kwh
+                    + result.assigned_energy_z3_kwh
+                ),
+                "quarter_hour_mode": "monthly_index",
                 "quarter_hour_detection": qh_detection,
                 "quarter_hour_distinct_input": len(observed_qh_input),
-                "factor_distribution": dict(sorted(factor_counter.items())),
-                "operational_hours_input": calendar_metrics_input["unique_operational_hours"],
+                "factor_distribution": result.factor_distribution,
+                "operational_hours_input": calendar_metrics_input[
+                    "unique_operational_hours"
+                ],
                 "operational_intervals_input": calendar_metrics_input[
                     "unique_operational_15min_intervals"
                 ],
-                "operational_hours_z2": calendar_metrics_z2["unique_operational_hours"],
+                "operational_hours_z2": calendar_metrics_z2[
+                    "unique_operational_hours"
+                ],
                 "operational_intervals_z2": calendar_metrics_z2[
                     "unique_operational_15min_intervals"
                 ],
-                "operational_hours_z3": calendar_metrics_z3["unique_operational_hours"],
+                "operational_hours_z3": calendar_metrics_z3[
+                    "unique_operational_hours"
+                ],
                 "operational_intervals_z3": calendar_metrics_z3[
                     "unique_operational_15min_intervals"
                 ],
-                "day_hour_distribution_input": calendar_metrics_input["day_hour_distribution"],
-                "day_hour_distribution_z2": calendar_metrics_z2["day_hour_distribution"],
-                "day_hour_distribution_z3": calendar_metrics_z3["day_hour_distribution"],
+                "day_hour_distribution_input": calendar_metrics_input[
+                    "day_hour_distribution"
+                ],
+                "day_hour_distribution_z2": calendar_metrics_z2[
+                    "day_hour_distribution"
+                ],
+                "day_hour_distribution_z3": calendar_metrics_z3[
+                    "day_hour_distribution"
+                ],
             },
             "operational_calendar": {
-                "calendar_config": str(calendar_config_path) if calendar_config_path else None,
+                "calendar_config": str(calendar_config_path)
+                if calendar_config_path
+                else None,
                 "expected_month_profile": expected_profile,
                 "input": calendar_metrics_input,
                 "Z2": calendar_metrics_z2,
@@ -1293,53 +952,62 @@ def construir_retiros_asignados_15min(
             "by_zone": summary_zone,
             "by_owner": summary_owner,
         }
-
         if summary_path is not None:
-            summary_path.write_text(
-                json.dumps(summary, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
+            write_json_atomic(summary_path, summary)
 
         manifest = {
-            "created_at_utc": _utc_now_iso(),
+            "created_at_utc": utc_now_iso(),
             "methodology": summary["methodology"],
+            "performance": summary["performance"],
+            "contract": {
+                "contract_id": contract_id,
+                "config": str(contract_config_path)
+                if contract_config_path
+                else None,
+            },
             "inputs": {
                 "retiros_15min": str(retiros_15min_path),
                 "master": str(master_path) if master_path else None,
                 "factores_dx": str(factors_path) if factors_path else None,
                 "config": str(config_path) if config_path else None,
-                "calendar_config": str(calendar_config_path) if calendar_config_path else None,
+                "calendar_config": str(calendar_config_path)
+                if calendar_config_path
+                else None,
             },
             "outputs": {
                 "z2": str(output_z2_path),
                 "z3": str(output_z3_path),
-                "diagnostic": str(diagnostic_path) if diagnostic_path else None,
+                "diagnostic": str(diagnostic_path)
+                if diagnostic_path
+                else None,
                 "summary": str(summary_path) if summary_path else None,
                 "manifest": str(manifest_path) if manifest_path else None,
             },
             "schema": {
+                "schema_id": RetiroAsignadoIntervalV2.schema_id,
+                "schema_version": "2.0.0",
+                "artifact_type": (
+                    RetiroAsignadoIntervalV2.artifact_type_value.value
+                ),
                 "output_fields": OUTPUT_FIELDS,
                 "diagnostic_fields": DIAGNOSTIC_FIELDS,
             },
             "operational_calendar": summary["operational_calendar"],
             "metrics": summary["metrics"],
         }
-
         if manifest_path is not None:
-            manifest_path.write_text(
-                json.dumps(manifest, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
+            write_json_atomic(manifest_path, manifest)
 
-        return {
-            "summary": summary,
-            "manifest": manifest,
-        }
-
+        LOGGER.info(
+            "Retiros asignados completados | filas=%s | %.0f filas/s | %.2f min",
+            f"{result.rows_read:,}",
+            result.rows_per_second,
+            result.elapsed_seconds / 60,
+        )
+        return {"summary": summary, "manifest": manifest}
     except Exception:
         cleanup_tmp(tmp_paths)
         raise
-
 
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -1359,6 +1027,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Ruta config JSON. Default: <repo>/config/dvc_transform_retiros.json",
     )
+    parser.add_argument(
+        "--contract-config",
+        type=str,
+        default=None,
+        help=(
+            "Ruta al perfil contractual TOML. Default: "
+            "config/contracts/licitacion_2025_02.toml"
+        ),
+    )
     parser.add_argument("--log-level", type=str, default="INFO", help="DEBUG, INFO, WARNING, ERROR")
 
     return parser
@@ -1367,15 +1044,21 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_arg_parser().parse_args()
 
-    logging.basicConfig(
-        level=getattr(logging, args.log_level.upper(), logging.INFO),
-        format="%(asctime)s | %(levelname)s | %(message)s",
-    )
+    configure_logging(args.log_level)
 
     periodo_input = args.yymm.strip() if args.yymm else args.periodo.strip()
     yyyymm, _ = period_ids(periodo_input)
 
     repo_root = find_project_root(Path(__file__).resolve().parent)
+    contract_config_path = (
+        Path(args.contract_config).resolve()
+        if args.contract_config
+        else (repo_root / "config" / "contracts" / "licitacion_2025_02.toml").resolve()
+    )
+    project = load_project_configuration(
+        repo_root,
+        contract_path=contract_config_path,
+    )
 
     config_path = (
         Path(args.config).resolve()
@@ -1403,6 +1086,19 @@ def main() -> None:
     ).strip()
     delimiter = str(input_cfg.get("delimiter", ";"))
     encoding = str(input_cfg.get("encoding", "utf-8"))
+
+    performance_cfg = cfg.get("performance") or {}
+    io_buffer_bytes = int(performance_cfg.get("io_buffer_bytes", DEFAULT_IO_BUFFER_BYTES))
+    batch_rows = int(performance_cfg.get("write_batch_rows", DEFAULT_BATCH_ROWS))
+    progress_every_rows = int(
+        performance_cfg.get("progress_every_rows", DEFAULT_PROGRESS_ROWS)
+    )
+    validate_first_rows = int(
+        performance_cfg.get("validate_first_rows", DEFAULT_VALIDATE_FIRST_ROWS)
+    )
+    validate_every_rows = int(
+        performance_cfg.get("validate_every_rows", DEFAULT_VALIDATE_EVERY_ROWS)
+    )
 
     output_cfg = cfg.get("output") or {}
     domain_subdir = str(output_cfg.get("domain_subdir", "dvc")).strip()
@@ -1478,6 +1174,14 @@ def main() -> None:
         master_path=master_path,
         factors_path=factors_path,
         period=yyyymm,
+        factor_tolerance=project.contract.dvc.factor_tolerance,
+        contract_id=project.contract.contract_id,
+        contract_config_path=contract_config_path,
+        log_every=progress_every_rows,
+        io_buffer_bytes=io_buffer_bytes,
+        batch_rows=batch_rows,
+        validate_first_rows=validate_first_rows,
+        validate_every_rows=validate_every_rows,
     )
 
     metrics = result["summary"]["metrics"]

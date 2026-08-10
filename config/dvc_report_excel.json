@@ -11,8 +11,7 @@
   },
   "paths": {
     "processed_dir": "data/processed",
-    "reports_dir": "reports",
-    "inputs_monthly_dir": "inputs/monthly"
+    "reports_dir": "reports"
   },
   "input": {
     "domain_subdir": "dvc",
@@ -28,10 +27,6 @@
     "energia_z3_filename_template": "energia_pto_compra_1h__z3__{yyyymm}.csv",
     "ma_report_subdir": "ma",
     "ma_report_filename_template": "MA_Licitacion2025_02__{yymm}.xlsx",
-    "ma_z2_sheet_template": "cmg{yymm}_1h__A.JAHUEL__220",
-    "ma_z3_sheet_template": "cmg{yymm}_1h__CHARRUA__220",
-    "modulacion_monthly_subdir": "dvc/modulacion",
-    "modulacion_filename_template": "modulacion_puntos_compra__{yyyymm}.csv",
     "delimiter": ";",
     "encoding": "utf-8"
   },
@@ -84,5 +79,16 @@
     "require_energy_15min": true,
     "require_modulation": true,
     "write_manifest": true
+  },
+  "references": {
+    "contract_config_path": "config/contracts/licitacion_2025_02.toml",
+    "modulation_selection": "validity_registry",
+    "modulation_registry_path": "config/references/modulation.toml"
+  },
+  "performance": {
+    "valuation_engine": "compiled_modulation_decimal_v1",
+    "validate_first_rows": 32,
+    "validate_every_rows": 10000,
+    "notes": "Los factores fm/fmPO se compilan una vez. La valorización conserva Decimal y valida una muestra sistemática contra los schemas v2; la consolidación horaria valida todas las horas."
   }
 }

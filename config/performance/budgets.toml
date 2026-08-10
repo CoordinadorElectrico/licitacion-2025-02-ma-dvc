@@ -1,0 +1,55 @@
+schema_version = "1.0.0"
+budget_id = "ma_dvc_v040_phase9_absolute"
+description = "Umbrales conservadores para impedir la publicación de regresiones críticas de rendimiento."
+enforcement = "publish"
+
+[[rules]]
+rule_id = "assigned_withdrawals_throughput"
+metric_path = "performance.assigned_withdrawals.rows_per_second"
+operator = "ge"
+threshold = 10000.0
+required = true
+unit = "rows_per_second"
+
+[[rules]]
+rule_id = "purchase_point_energy_z2_throughput"
+metric_path = "performance.purchase_point_energy.z2_rows_per_second"
+operator = "ge"
+threshold = 20000.0
+required = true
+unit = "rows_per_second"
+
+[[rules]]
+rule_id = "purchase_point_energy_z3_throughput"
+metric_path = "performance.purchase_point_energy.z3_rows_per_second"
+operator = "ge"
+threshold = 20000.0
+required = true
+unit = "rows_per_second"
+
+[[rules]]
+rule_id = "dvc_stage_duration"
+metric_path = "stage_durations_seconds.dvc"
+operator = "le"
+threshold = 300.0
+required = true
+unit = "seconds"
+
+[[rules]]
+rule_id = "full_workflow_duration"
+metric_path = "workflow_duration_seconds"
+operator = "le"
+threshold = 1200.0
+required = true
+unit = "seconds"
+
+[comparative_acceptance]
+formal_phase = 12
+same_machine_required = true
+same_inputs_required = true
+cold_and_warm_runs_required = true
+repetitions_per_mode = 3
+core_workflow_duration_ratio_max = 1.0
+immutable_total_duration_ratio_max = 1.0
+critical_stage_regression_allowed = false
+final_uat_phase = 15

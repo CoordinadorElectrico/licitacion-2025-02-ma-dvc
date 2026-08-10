@@ -1,0 +1,116 @@
+minimum_pre_commit_version: "4.0.0"
+
+default_language_version:
+  python: python3.12
+
+default_install_hook_types:
+  - pre-commit
+  - pre-push
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ["--maxkb=51200"]
+      - id: check-ast
+      - id: check-case-conflict
+      - id: check-illegal-windows-names
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-symlinks
+      - id: check-toml
+      - id: check-yaml
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+      - id: no-commit-to-branch
+        args: ["--branch", "main", "--branch", "dev"]
+      - id: trailing-whitespace
+
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.12.2
+    hooks:
+      - id: uv-lock
+      - id: uv-export
+        args:
+          - --locked
+          - --no-emit-project
+          - --no-hashes
+          - --output-file=requirements.txt
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.1
+    hooks:
+      - id: ruff-check
+        args: ["--fix", "--exit-non-zero-on-fix"]
+      - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: mypy-v040-bootstrap
+        name: mypy · núcleo y fundaciones v0.4.0
+        entry: uv run --locked --extra dev mypy
+        language: system
+        pass_filenames: false
+        files: >-
+          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration|integration|performance)/.*\.py|tools/(config|validation|schemas|ci|docs)/.*\.py)$
+
+      - id: documentation-governance
+        name: documentación · estructura, enlaces y gobernanza
+        entry: uv run --locked --extra dev python -m tools.docs.check_documentation
+        language: system
+        pass_filenames: false
+        files: >-
+          ^(README\.md|CHANGELOG\.md|SECURITY\.md|CONTRIBUTING\.md|NOTICE\.md|AUTHORS\.md|MANIFEST\.in|pyproject\.toml|docs/.*\.md|\.github/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)|tools/docs/.*\.py|tests/(unit/tools/test_documentation|architecture/test_documentation_governance)\.py)$
+
+      - id: pytest-coverage-gates
+        name: pytest · cobertura global 80 % y dominio 90 %
+        entry: uv run --locked --extra dev python -m tools.ci.run_coverage_gate
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+        always_run: true
+        files: >-
+          ^(src/licitacion_2025_02/.*\.py|tests/.*|config/.*|inputs/reference/.*|tools/(config|schemas|ci)/.*\.py)$
+
+      - id: configuration-check
+        name: configuración · contrato y referencias
+        entry: uv run --locked --extra dev python tools/config/validate_configuration.py
+        language: system
+        pass_filenames: false
+        files: >-
+          ^(config/(contracts|calendar|references|tenders|validation)/.*\.toml|config/external_package\.toml|inputs/reference/.*\.csv|src/licitacion_2025_02/(domain|infrastructure|application)/.*\.py)$
+
+      - id: configuration-schemas
+        name: configuración · JSON Schema sincronizados
+        entry: uv run --locked --extra dev python tools/config/generate_schemas.py --check
+        language: system
+        pass_filenames: false
+        files: >-
+          ^(config/schemas/.*\.json|src/licitacion_2025_02/domain/(contract|calendar_config|packages|reference_data|tender|validation)\.py|tools/config/generate_schemas\.py)$
+
+      - id: validation-schemas
+        name: validación formal · JSON Schema sincronizado
+        entry: uv run --locked --extra dev python tools/schemas/generate_validation_schemas.py --check
+        language: system
+        pass_filenames: false
+        files: >-
+          ^(config/schemas/validation/.*\.json|src/licitacion_2025_02/domain/validation\.py|tools/schemas/generate_validation_schemas\.py)$
+
+      - id: artifact-schemas
+        name: artefactos · JSON Schema sincronizados
+        entry: uv run --locked --extra dev python tools/schemas/generate_artifact_schemas.py --check
+        language: system
+        pass_filenames: false
+        files: >-
+          ^(config/schemas/artifacts/.*\.json|src/licitacion_2025_02/domain/artifacts\.py|tools/schemas/generate_artifact_schemas\.py)$
+
+      - id: run-schemas
+        name: corridas · JSON Schema sincronizados
+        entry: uv run --locked --extra dev python tools/schemas/generate_run_schemas.py --check
+        language: system
+        pass_filenames: false
+        files: >-
+          ^(config/schemas/runs/.*\.json|src/licitacion_2025_02/domain/(packages|runs)\.py|tools/schemas/generate_run_schemas\.py)$

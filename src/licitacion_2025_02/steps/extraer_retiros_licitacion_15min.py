@@ -10,16 +10,19 @@ import logging
 import re
 import unicodedata
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
+
+from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.period import period_ids
+from licitacion_2025_02.infrastructure.config import load_json
+from licitacion_2025_02.infrastructure.csv_io import csv_encoding, write_csv
+from licitacion_2025_02.infrastructure.logging import configure_logging
+from licitacion_2025_02.infrastructure.paths import find_project_root, resolve_path
 
 
 LOGGER = logging.getLogger("dvc_extract_retiros")
 
-PERIOD_RE = re.compile(r"^(?P<y>\d{4})[-_/]?(?P<m>\d{2})$")
-YYYYMM_RE = re.compile(r"^(?P<y>\d{4})(?P<m>\d{2})$")
-YYMM_RE = re.compile(r"^(?P<yy>\d{2})(?P<mm>\d{2})$")
 
 OUTPUT_FIELDS = [
     "nombre_barra",
@@ -72,86 +75,6 @@ COLUMN_ALIASES: Dict[str, List[str]] = {
     "Nombre_Corto": ["Nombre_Corto", "nombre_corto", "Nombre Corto", "NOMBRE_CORTO"],
     "tipo": ["tipo", "Tipo", "TIPO"],
 }
-
-
-def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def find_project_root(start: Path) -> Path:
-    start = start.resolve()
-
-    for path in [start] + list(start.parents):
-        if (path / "src").is_dir():
-            return path
-
-    return start.parent
-
-
-def load_json(path: Path) -> Dict[str, Any]:
-    if not path.exists():
-        raise FileNotFoundError(f"No existe archivo JSON: {path}")
-
-    text = path.read_text(encoding="utf-8").strip()
-    if not text:
-        raise ValueError(f"El archivo JSON está vacío: {path}")
-
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"JSON inválido en {path}: {exc}") from exc
-
-    if not isinstance(data, dict):
-        raise ValueError(f"El JSON debe ser un objeto raíz: {path}")
-
-    return data
-
-
-def resolve_path(root: Path, maybe_rel: str) -> Path:
-    path = Path(maybe_rel)
-    return (root / path).resolve() if not path.is_absolute() else path.resolve()
-
-
-def csv_encoding(encoding: str) -> str:
-    normalized = encoding.lower().replace("_", "-")
-    return "utf-8-sig" if normalized == "utf-8" else encoding
-
-
-def period_ids(period: str) -> tuple[str, str]:
-    """
-    Devuelve:
-      - yyyymm para carpetas -> '202601'
-      - yymm para archivos   -> '2601'
-    """
-    value = period.strip()
-
-    match = PERIOD_RE.match(value)
-    if match:
-        yyyy = match.group("y")
-        mm = match.group("m")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{yyyy}{mm}", f"{yyyy[2:]}{mm}"
-
-    match = YYYYMM_RE.match(value)
-    if match:
-        yyyy = match.group("y")
-        mm = match.group("m")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{yyyy}{mm}", f"{yyyy[2:]}{mm}"
-
-    match = YYMM_RE.match(value)
-    if match:
-        yy = match.group("yy")
-        mm = match.group("mm")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"20{yy}{mm}", f"{yy}{mm}"
-
-    raise ValueError(
-        f"Formato de periodo no reconocido: '{period}'. Usa 'YYYY-MM', 'YYYYMM' o 'YYMM'."
-    )
 
 
 def normalize_key(value: Any) -> str:
@@ -252,22 +175,6 @@ def load_target_owners(path: Path, delimiter: str = ";") -> Set[str]:
         raise ValueError(f"El listado maestro de propietarios objetivo está vacío: {path}")
 
     return owners
-
-
-def write_csv(
-    path: Path,
-    fieldnames: List[str],
-    rows: List[Dict[str, Any]],
-    delimiter: str = ";",
-) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-
-    with path.open("w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=fieldnames, delimiter=delimiter)
-        writer.writeheader()
-
-        for row in rows:
-            writer.writerow(row)
 
 
 def extract_retiros_licitacion_15min(
@@ -476,7 +383,7 @@ def extract_retiros_licitacion_15min(
     validation_payload = validation_config or {}
 
     summary = {
-        "created_at_utc": _utc_now_iso(),
+        "created_at_utc": utc_now_iso(),
         "yyyymm": yyyymm,
         "methodology": {
             "source_granularity": methodology_payload.get("source_granularity", "15min"),
@@ -515,7 +422,7 @@ def extract_retiros_licitacion_15min(
         )
 
     manifest = {
-        "created_at_utc": _utc_now_iso(),
+        "created_at_utc": utc_now_iso(),
         "yyyymm": yyyymm,
         "methodology": {
             "source_granularity": methodology_payload.get("source_granularity", "15min"),
@@ -601,10 +508,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_arg_parser().parse_args()
 
-    logging.basicConfig(
-        level=getattr(logging, args.log_level.upper(), logging.INFO),
-        format="%(asctime)s | %(levelname)s | %(message)s",
-    )
+    configure_logging(args.log_level)
 
     periodo_input = args.yymm.strip() if args.yymm else args.periodo.strip()
     yyyymm, _ = period_ids(periodo_input)
@@ -717,7 +621,27 @@ def main() -> None:
     LOGGER.info("Total filas leídas: %s", f"{metrics['total_rows_read']:,}")
     LOGGER.info("Total filas extraídas: %s", f"{metrics['total_rows_extracted']:,}")
     LOGGER.info("Número de retiros únicos: %s", f"{summary['metrics']['numero_retiros']:,}")
-    LOGGER.info("Distribución por cuarto de hora: %s", metrics["quarter_hour_distribution"])
+    quarter_distribution = metrics["quarter_hour_distribution"]
+    numeric_distribution = {
+        int(key): int(value)
+        for key, value in quarter_distribution.items()
+        if str(key).isdigit()
+    }
+    anomalous_distribution = {
+        str(key): int(value)
+        for key, value in quarter_distribution.items()
+        if not str(key).isdigit()
+    }
+    LOGGER.info(
+        "Cuartos de hora | mínimo=%s | máximo=%s | distintos=%s | "
+        "frecuencia_mínima=%s | frecuencia_máxima=%s | anomalías=%s",
+        min(numeric_distribution) if numeric_distribution else None,
+        max(numeric_distribution) if numeric_distribution else None,
+        len(numeric_distribution),
+        min(numeric_distribution.values()) if numeric_distribution else None,
+        max(numeric_distribution.values()) if numeric_distribution else None,
+        anomalous_distribution or "ninguna",
+    )
 
     if summary["owners_not_found"]:
         LOGGER.warning(

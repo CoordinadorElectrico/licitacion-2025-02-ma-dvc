@@ -1,0 +1,125 @@
+{
+  "additionalProperties": false,
+  "description": "Resultado de verificar una corrida o paquete.",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "target": {
+      "title": "Target",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "PASS",
+        "FAIL"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "manifest_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Manifest Sha256"
+    },
+    "checked_files": {
+      "minimum": 0,
+      "title": "Checked Files",
+      "type": "integer"
+    },
+    "checked_bytes": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Checked Bytes",
+      "type": "integer"
+    },
+    "reference_files_checked": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Reference Files Checked",
+      "type": "integer"
+    },
+    "package_uncompressed_bytes": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Package Uncompressed Bytes"
+    },
+    "missing_files": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Missing Files",
+      "type": "array"
+    },
+    "mismatched_files": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Mismatched Files",
+      "type": "array"
+    },
+    "unsafe_paths": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Unsafe Paths",
+      "type": "array"
+    },
+    "unexpected_files": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Unexpected Files",
+      "type": "array"
+    },
+    "warnings": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "errors": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Errors",
+      "type": "array"
+    }
+  },
+  "required": [
+    "target",
+    "status",
+    "checked_files"
+  ],
+  "title": "verification_report@1.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:verification_report@1.0.0",
+  "x-schema-version": "1.0.0"
+}

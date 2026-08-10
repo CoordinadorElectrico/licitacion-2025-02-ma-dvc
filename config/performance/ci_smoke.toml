@@ -1,0 +1,32 @@
+schema_version = "1.0.0"
+budget_id = "ma_dvc_v040_phase11_ci_smoke"
+description = "Umbrales amplios para detectar degradaciones severas en runners compartidos de CI."
+enforcement = "pull_request"
+authoritative = false
+purpose = "order_of_magnitude_regression_detection"
+formal_comparison_phase = 12
+runner_comparability_required = false
+
+[[benchmarks]]
+benchmark_id = "assigned_withdrawals_small"
+script = "tools/benchmarks/benchmark_assigned_withdrawals.py"
+rows = 20000
+metric = "rows_per_second"
+minimum = 5000.0
+extra_arguments = ["--projected-rows", "20000", "--json"]
+
+[[benchmarks]]
+benchmark_id = "purchase_point_routing_small"
+script = "tools/benchmarks/benchmark_purchase_point_routing.py"
+rows = 200000
+metric = "rows_per_second"
+minimum = 50000.0
+extra_arguments = ["--json"]
+
+[[benchmarks]]
+benchmark_id = "dvc_fast_path_small"
+script = "tools/benchmarks/benchmark_dvc_fast_path.py"
+rows = 20000
+metric = "interval_rows_per_second"
+minimum = 5000.0
+extra_arguments = []

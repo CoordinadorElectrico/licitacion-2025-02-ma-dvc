@@ -54,5 +54,14 @@
     "expected_intervals_per_hour": 4,
     "allow_incomplete_hours": false,
     "record_incomplete_groups": true
+  },
+  "performance": {
+    "engine": "streaming_positional_v2",
+    "io_buffer_bytes": 8388608,
+    "write_batch_rows": 8192,
+    "progress_every_rows": 250000,
+    "validate_first_rows": 32,
+    "validate_every_rows": 250000,
+    "notes": "La ruta productiva evita validacion Pydantic por fila. Los contratos estaticos y el calendario se validan completamente; el schema de fila se valida mediante muestra sistematica y controles agregados."
   }
 }

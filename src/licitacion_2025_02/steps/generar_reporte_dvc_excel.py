@@ -8,38 +8,68 @@ import csv
 import json
 import logging
 import re
-import unicodedata
-from collections import Counter, defaultdict
-from datetime import date, datetime, timedelta, timezone
+from collections import defaultdict
+from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.workbook.properties import CalcProperties
 
+from licitacion_2025_02.application.dvc_fast_path import (
+    aggregate_dvc_hour_rows_fast,
+    build_dvc_interval_rows_fast,
+    compile_modulations,
+)
+from licitacion_2025_02.application.project_configuration import load_project_configuration
+from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.artifacts import DVCIntervalV2, DVCHourV2
+from licitacion_2025_02.domain.calendar import (
+    calendar_metrics_from_interval_rows,
+    calendar_validation_row,
+    expected_profile_for_period,
+    raise_if_critical,
+)
+from licitacion_2025_02.domain.contract import DvcConfig, ZoneId
+from licitacion_2025_02.domain.period import period_ids_full as period_ids
+from licitacion_2025_02.domain.reference_data import ModulationFactor
+from licitacion_2025_02.infrastructure.config import (
+    load_calendar_config,
+    load_json,
+    write_json_atomic,
+)
+from licitacion_2025_02.infrastructure.csv_io import (
+    csv_encoding,
+    get_first_normalized,
+    normalize_header,
+    normalize_text,
+    parse_float,
+    write_csv,
+)
+from licitacion_2025_02.infrastructure.workbook_io import save_workbook_atomic
+from licitacion_2025_02.infrastructure.logging import configure_logging
+from licitacion_2025_02.infrastructure.paths import find_project_root, resolve_path
+
 
 LOGGER = logging.getLogger("dvc_excel_15min")
 
-PERIOD_RE = re.compile(r"^(?P<y>\d{4})[-_/]?(?P<m>\d{2})$")
-YYYYMM_RE = re.compile(r"^(?P<y>\d{4})(?P<m>\d{2})$")
-YYMM_RE = re.compile(r"^(?P<yy>\d{2})(?P<mm>\d{2})$")
 
 EPS = 1e-9
 
 METHODOLOGY_ID = "15min_valoriza_luego_agrega"
-METHODOLOGY_EXTENSION_ID = "calendario_operacional_v0_3_0"
+METHODOLOGY_EXTENSION_ID = "calendario_operacional_v1"
 
 SIGN_CONVENTION = {
     "energy_source_unit": "kWh",
     "energy_source_sign": "Se mantiene el signo original proveniente del balance.",
-    "conversion_to_mwh_for_dvc": "energia_eq_mwh = energia_pto_compra_kwh * (fm_k / fm_po_zona) / -1000",
-    "reason": (
-        "La convención histórica del flujo DVC usa retiros valorizables positivos "
-        "mediante división por -1000. Esta conversión queda centralizada en este script "
-        "y no escondida en fórmulas Excel."
+    "conversion_to_mwh_for_dvc": (
+        "energia_equivalente_mwh = energia_punto_compra_kwh "
+        "* (fm_punto_compra / fm_punto_oferta) * sign_multiplier / kwh_per_mwh"
     ),
+    "source": "config/contracts/<contract_id>.toml [dvc]",
 }
 
 OPERATIONAL_FIELDS = [
@@ -55,41 +85,9 @@ OPERATIONAL_FIELDS = [
     "timestamp_referencia_ambigua",
 ]
 
-DVC_15MIN_FIELDS = [
-    *OPERATIONAL_FIELDS,
-    "zona",
-    "barra_pto_compra",
-    "Barra_Pto_Compra",
-    "energia_pto_compra_kwh",
-    "fm",
-    "fm_po",
-    "factor_modulacion",
-    "energia_eq_mwh",
-    "mai_usd_mwh",
-    "dvc_usd",
-    "source_rows_count",
-    "metodologia_calculo",
-    "sign_convention",
-]
+DVC_15MIN_FIELDS = list(DVCIntervalV2.csv_fields())
 
-DVC_HOURLY_FIELDS = [
-    "fecha_hora",
-    "fecha_operacional",
-    "hora_operacional",
-    "hora_mes_operacional",
-    "hora",
-    "timestamp_referencia_hora",
-    "timestamp_referencia_ambigua",
-    "energia_eq_z2_mwh",
-    "energia_eq_z3_mwh",
-    "energia_eq_total_mwh",
-    "dvc_z2_usd",
-    "dvc_z3_usd",
-    "dvc_total_usd",
-    "mai_eq_z2_usd_mwh",
-    "mai_eq_z3_usd_mwh",
-    "metodologia_calculo",
-]
+DVC_HOURLY_FIELDS = list(DVCHourV2.csv_fields())
 
 MAEQ_FIELDS = [
     "fecha_hora",
@@ -122,7 +120,8 @@ MAI_SHEET_FIELDS = [
     "barra_oferta",
     "tension",
     "cmg_usd_mwh",
-    "precio_contrato_usd_mwh",
+    "precio_energia_indexado_usd_mwh",
+    "pci_usd_mwh",
     "mai_usd_mwh",
     "banda_ma",
     "metodologia",
@@ -158,126 +157,8 @@ CALENDAR_VALIDATION_FIELDS = [
 ]
 
 
-def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def find_project_root(start: Path) -> Path:
-    start = start.resolve()
-
-    for path in [start] + list(start.parents):
-        if (path / "src").is_dir():
-            return path
-
-    return start.parent
-
-
-def load_json(path: Path) -> Dict[str, Any]:
-    if not path.exists():
-        raise FileNotFoundError(f"No existe archivo JSON: {path}")
-
-    text = path.read_text(encoding="utf-8").strip()
-    if not text:
-        raise ValueError(f"El archivo JSON está vacío: {path}")
-
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"JSON inválido en {path}: {exc}") from exc
-
-    if not isinstance(data, dict):
-        raise ValueError(f"El JSON debe tener un objeto raíz: {path}")
-
-    return data
-
-
-def resolve_path(root: Path, maybe_rel: str) -> Path:
-    path = Path(maybe_rel)
-    return (root / path).resolve() if not path.is_absolute() else path.resolve()
-
-
-def period_ids(period: str) -> tuple[str, str, int, int]:
-    value = period.strip()
-
-    match = PERIOD_RE.match(value)
-    if match:
-        year = int(match.group("y"))
-        month = int(match.group("m"))
-        if not (1 <= month <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{year}{month:02d}", f"{str(year)[2:]}{month:02d}", year, month
-
-    match = YYYYMM_RE.match(value)
-    if match:
-        year = int(match.group("y"))
-        month = int(match.group("m"))
-        if not (1 <= month <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{year}{month:02d}", f"{str(year)[2:]}{month:02d}", year, month
-
-    match = YYMM_RE.match(value)
-    if match:
-        year = 2000 + int(match.group("yy"))
-        month = int(match.group("mm"))
-        if not (1 <= month <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{year}{month:02d}", f"{str(year)[2:]}{month:02d}", year, month
-
-    raise ValueError(
-        f"Formato de periodo no reconocido: '{period}'. Usa 'YYYY-MM', 'YYYYMM' o 'YYMM'."
-    )
-
-
 def format_template(template: str, *, yyyymm: str, yymm: str) -> str:
     return template.format(yyyymm=yyyymm, yymm=yymm)
-
-
-def normalize_header(value: Any) -> str:
-    text = str(value).replace("\ufeff", "").strip()
-    text = unicodedata.normalize("NFKD", text)
-    text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    text = text.lower()
-    text = re.sub(r"[^a-z0-9]+", "_", text)
-    text = re.sub(r"_+", "_", text).strip("_")
-    return text
-
-
-def normalize_text(value: Any) -> str:
-    text = str(value).strip()
-    text = unicodedata.normalize("NFKD", text)
-    text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    text = text.upper()
-    text = re.sub(r"\s+", " ", text).strip()
-    return text
-
-
-def csv_encoding(encoding: str) -> str:
-    normalized = encoding.lower().replace("_", "-")
-    return "utf-8-sig" if normalized == "utf-8" else encoding
-
-
-def parse_float(value: Any) -> float:
-    if value is None:
-        return 0.0
-
-    if isinstance(value, (int, float)):
-        return float(value)
-
-    text = str(value).strip()
-    if text == "":
-        return 0.0
-
-    text = text.replace(" ", "")
-
-    if "," in text and "." in text:
-        if text.rfind(",") > text.rfind("."):
-            text = text.replace(".", "").replace(",", ".")
-        else:
-            text = text.replace(",", "")
-    elif "," in text:
-        text = text.replace(",", ".")
-
-    return float(text)
 
 
 def parse_optional_int(value: Any) -> Optional[int]:
@@ -340,37 +221,6 @@ def read_csv_normalized(
     return rows
 
 
-def write_csv(
-    path: Path,
-    fieldnames: List[str],
-    rows: Iterable[Dict[str, Any]],
-    delimiter: str = ";",
-) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-
-    with path.open("w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(
-            file,
-            fieldnames=fieldnames,
-            delimiter=delimiter,
-            extrasaction="ignore",
-        )
-        writer.writeheader()
-
-        for row in rows:
-            writer.writerow(row)
-
-
-def get_first(row: Mapping[str, Any], candidates: Sequence[str], default: Any = "") -> Any:
-    for candidate in candidates:
-        key = normalize_header(candidate)
-        if key in row:
-            value = row.get(key)
-            if value not in (None, ""):
-                return value
-    return default
-
-
 def parse_date_value(value: Any) -> date:
     text = str(value).strip()
 
@@ -413,8 +263,8 @@ def infer_interval_from_operational_row(
     default_zona: str,
     treat_hora_as_operational: bool,
 ) -> Dict[str, Any]:
-    fecha_operacional_raw = get_first(row, ["fecha_operacional"], "")
-    fecha_raw = get_first(row, ["fecha"], "")
+    fecha_operacional_raw = get_first_normalized(row, ["fecha_operacional"], "")
+    fecha_raw = get_first_normalized(row, ["fecha"], "")
 
     if fecha_operacional_raw:
         fecha_operacional = parse_date_value(fecha_operacional_raw).isoformat()
@@ -423,11 +273,14 @@ def infer_interval_from_operational_row(
     else:
         raise ValueError(f"Fila sin fecha/fecha_operacional en {source_name}")
 
-    hora_operacional_raw = get_first(row, ["hora_operacional"], "")
+    hora_operacional_raw = get_first_normalized(row, ["hora_operacional"], "")
     if hora_operacional_raw != "":
         hora_operacional = parse_required_int(hora_operacional_raw, field_name="hora_operacional")
     elif treat_hora_as_operational:
-        hora_operacional = parse_required_int(get_first(row, ["hora"], ""), field_name="hora")
+        hora_operacional = parse_required_int(
+            get_first_normalized(row, ["hora"], ""),
+            field_name="hora",
+        )
     else:
         raise ValueError(
             f"Fila sin hora_operacional en {source_name}. "
@@ -435,7 +288,7 @@ def infer_interval_from_operational_row(
         )
 
     cuarto_hora = parse_required_int(
-        get_first(row, ["cuarto_hora", "Cuarto de Hora", "qh"], ""),
+        get_first_normalized(row, ["cuarto_hora", "cuarto_de_hora", "qh"], ""),
         field_name="cuarto_hora",
     )
 
@@ -447,18 +300,22 @@ def infer_interval_from_operational_row(
 
     fecha_compacta = fecha_operacional.replace("-", "")
 
-    intervalo_operacional = str(get_first(row, ["intervalo_operacional"], "")).strip()
+    intervalo_operacional = str(
+        get_first_normalized(row, ["intervalo_operacional"], "")
+    ).strip()
     if not intervalo_operacional:
         intervalo_operacional = f"{fecha_compacta}_{hora_operacional:02d}_{cuarto_hora}"
 
     timestamp_ref = str(
-        get_first(
+        get_first_normalized(
             row,
             ["timestamp_referencia", "timestamp_intervalo", "timestamp", "datetime"],
             "",
         )
     ).strip()
-    timestamp_ambigua = normalize_bool_si(get_first(row, ["timestamp_referencia_ambigua"], ""))
+    timestamp_ambigua = normalize_bool_si(
+        get_first_normalized(row, ["timestamp_referencia_ambigua"], "")
+    )
 
     if not timestamp_ref:
         timestamp_ref, timestamp_ambigua = timestamp_reference(
@@ -467,9 +324,11 @@ def infer_interval_from_operational_row(
             cuarto_hora,
         )
 
-    hora_mes_operacional = parse_optional_int(get_first(row, ["hora_mes_operacional"], ""))
+    hora_mes_operacional = parse_optional_int(
+        get_first_normalized(row, ["hora_mes_operacional"], "")
+    )
 
-    legacy_hora = get_first(row, ["hora"], "")
+    legacy_hora = get_first_normalized(row, ["hora"], "")
     if legacy_hora == "":
         legacy_hora = hora_mes_operacional if hora_mes_operacional is not None else ""
 
@@ -477,14 +336,17 @@ def infer_interval_from_operational_row(
         "fecha": fecha_compacta,
         "hora": legacy_hora,
         "cuarto_hora": cuarto_hora,
-        "timestamp_intervalo": str(get_first(row, ["timestamp_intervalo"], timestamp_ref)).strip(),
+        "timestamp_intervalo": str(
+            get_first_normalized(row, ["timestamp_intervalo"], timestamp_ref)
+        ).strip(),
         "fecha_operacional": fecha_operacional,
         "hora_operacional": hora_operacional,
         "hora_mes_operacional": hora_mes_operacional if hora_mes_operacional is not None else "",
         "intervalo_operacional": intervalo_operacional,
         "timestamp_referencia": timestamp_ref,
         "timestamp_referencia_ambigua": timestamp_ambigua,
-        "zona": str(get_first(row, ["zona"], default_zona)).strip().upper() or default_zona,
+        "zona": str(get_first_normalized(row, ["zona"], default_zona)).strip().upper()
+        or default_zona,
     }
 
 
@@ -517,7 +379,6 @@ def assign_hora_mes_to_rows(rows: List[Dict[str, Any]]) -> Dict[Tuple[str, int],
     for row in rows:
         hm = mapping[(str(row["fecha_operacional"]), int(row["hora_operacional"]))]
         row["hora_mes_operacional"] = hm
-        row["hora"] = hm
 
     return mapping
 
@@ -532,231 +393,6 @@ def assign_hora_mes_to_aux_rows(
             hm = hour_mapping[key]
             row["hora_mes_operacional"] = hm
             row["hora"] = hm
-
-
-def load_calendar_config(repo_root: Path) -> Tuple[Optional[Path], Dict[str, Any]]:
-    path = (repo_root / "config" / "calendario_operacional.json").resolve()
-
-    if not path.exists():
-        LOGGER.warning("No existe config calendario operacional: %s", path)
-        return None, {}
-
-    return path, load_json(path)
-
-
-def expected_profile_for_period(
-    calendar_cfg: Mapping[str, Any],
-    yyyymm: str,
-) -> Optional[Dict[str, Any]]:
-    profiles = calendar_cfg.get("expected_month_profiles", {})
-    if isinstance(profiles, Mapping) and isinstance(profiles.get(yyyymm), Mapping):
-        return dict(profiles[yyyymm])
-
-    calendar_model = calendar_cfg.get("calendar_model", {})
-    if isinstance(calendar_model, Mapping):
-        profiles = calendar_model.get("expected_month_profiles", {})
-        if isinstance(profiles, Mapping) and isinstance(profiles.get(yyyymm), Mapping):
-            return dict(profiles[yyyymm])
-
-    return None
-
-
-def calendar_metrics_from_interval_rows(
-    rows: Iterable[Mapping[str, Any]],
-    *,
-    scope_name: str,
-    expected_profile: Optional[Mapping[str, Any]],
-) -> Dict[str, Any]:
-    interval_by_key: Dict[str, Mapping[str, Any]] = {}
-
-    for row in rows:
-        key = str(row.get("intervalo_operacional", "")).strip()
-        if key:
-            interval_by_key[key] = row
-
-    hours_by_day: Dict[str, Set[int]] = defaultdict(set)
-    quarters_by_hour: Dict[Tuple[str, int], Set[int]] = defaultdict(set)
-
-    for row in interval_by_key.values():
-        day = str(row["fecha_operacional"])
-        hour = int(row["hora_operacional"])
-        quarter = int(row["cuarto_hora"])
-
-        hours_by_day[day].add(hour)
-        quarters_by_hour[(day, hour)].add(quarter)
-
-    day_profiles: List[Dict[str, Any]] = []
-    day_profile_counts: Counter[str] = Counter()
-    day_hour_distribution: Counter[str] = Counter()
-    missing_quarter_count = 0
-
-    for day in sorted(hours_by_day):
-        hours = sorted(hours_by_day[day])
-        hour_count = len(hours)
-
-        if hour_count == 23:
-            profile = "23h_day"
-        elif hour_count == 24:
-            profile = "24h_day"
-        elif hour_count == 25:
-            profile = "25h_day"
-        else:
-            profile = "non_standard_day"
-
-        day_profile_counts[profile] += 1
-        day_hour_distribution[str(hour_count)] += 1
-
-        interval_count = 0
-        day_missing = 0
-
-        for hour in hours:
-            quarters = quarters_by_hour[(day, hour)]
-            interval_count += len(quarters)
-            day_missing += len({1, 2, 3, 4} - quarters)
-
-        missing_quarter_count += day_missing
-
-        day_profiles.append(
-            {
-                "fecha_operacional": day,
-                "operational_hours": hours,
-                "operational_hour_count": hour_count,
-                "interval_count": interval_count,
-                "missing_quarter_count": day_missing,
-                "profile": profile,
-            }
-        )
-
-    unique_hours = sum(len(hours) for hours in hours_by_day.values())
-
-    metrics = {
-        "scope_name": scope_name,
-        "calendar_model": "operational_calendar",
-        "primary_interval_key": "intervalo_operacional",
-        "timestamp_policy": "auxiliary_only",
-        "unique_operational_hours": unique_hours,
-        "unique_operational_15min_intervals": len(interval_by_key),
-        "day_count": len(hours_by_day),
-        "day_profile_counts": dict(sorted(day_profile_counts.items())),
-        "day_hour_distribution": dict(sorted(day_hour_distribution.items())),
-        "missing_quarter_count": missing_quarter_count,
-        "has_23h_day": day_profile_counts.get("23h_day", 0) > 0,
-        "has_25h_day": day_profile_counts.get("25h_day", 0) > 0,
-        "day_profiles": day_profiles,
-    }
-
-    if expected_profile:
-        metrics["expected_month_profile"] = dict(expected_profile)
-        expected_hours = expected_profile.get("expected_operational_hours")
-        expected_intervals = (
-            expected_profile.get("expected_15min_intervals_per_zone")
-            or expected_profile.get("expected_15min_intervals")
-        )
-        metrics["expected_operational_hours"] = expected_hours
-        metrics["expected_15min_intervals"] = expected_intervals
-        metrics["expected_operational_hours_match"] = (
-            expected_hours is None or unique_hours == int(expected_hours)
-        )
-        metrics["expected_15min_intervals_match"] = (
-            expected_intervals is None or len(interval_by_key) == int(expected_intervals)
-        )
-
-    issues = calendar_issues(metrics)
-    metrics["validation_issues"] = issues
-
-    return metrics
-
-
-def calendar_issues(metrics: Mapping[str, Any]) -> List[Dict[str, Any]]:
-    issues: List[Dict[str, Any]] = []
-    expected = metrics.get("expected_month_profile")
-
-    if isinstance(expected, Mapping):
-        expected_hours = expected.get("expected_operational_hours")
-        expected_intervals = (
-            expected.get("expected_15min_intervals_per_zone")
-            or expected.get("expected_15min_intervals")
-        )
-
-        if expected_hours is not None and int(metrics["unique_operational_hours"]) != int(expected_hours):
-            issues.append(
-                {
-                    "severity": "ERROR",
-                    "code": "EXPECTED_OPERATIONAL_HOUR_COUNT_MISMATCH",
-                    "message": (
-                        f"Horas operacionales observadas={metrics['unique_operational_hours']} "
-                        f"esperadas={expected_hours}."
-                    ),
-                }
-            )
-
-        if (
-            expected_intervals is not None
-            and int(metrics["unique_operational_15min_intervals"]) != int(expected_intervals)
-        ):
-            issues.append(
-                {
-                    "severity": "ERROR",
-                    "code": "EXPECTED_15MIN_INTERVAL_COUNT_MISMATCH",
-                    "message": (
-                        f"Intervalos 15min observados={metrics['unique_operational_15min_intervals']} "
-                        f"esperados={expected_intervals}."
-                    ),
-                }
-            )
-
-    if int(metrics.get("missing_quarter_count", 0)) > 0:
-        issues.append(
-            {
-                "severity": "ERROR",
-                "code": "MISSING_QUARTERS",
-                "message": f"Faltan cuartos de hora: {metrics['missing_quarter_count']}.",
-            }
-        )
-
-    return issues
-
-
-def raise_if_critical(issues: Iterable[Mapping[str, Any]]) -> None:
-    critical = [
-        issue
-        for issue in issues
-        if str(issue.get("severity", "")).upper() in {"ERROR", "CRITICAL"}
-    ]
-
-    if critical:
-        details = "; ".join(str(issue.get("message", issue)) for issue in critical)
-        raise ValueError(f"Validación de calendario operacional fallida: {details}")
-
-
-def calendar_validation_row(metrics: Mapping[str, Any]) -> Dict[str, Any]:
-    issues = metrics.get("validation_issues", [])
-    expected = metrics.get("expected_month_profile", {})
-    expected_hours = ""
-    expected_intervals = ""
-
-    if isinstance(expected, Mapping):
-        expected_hours = expected.get("expected_operational_hours", "")
-        expected_intervals = (
-            expected.get("expected_15min_intervals_per_zone")
-            or expected.get("expected_15min_intervals")
-            or ""
-        )
-
-    return {
-        "scope_name": metrics.get("scope_name", ""),
-        "calendar_model": metrics.get("calendar_model", ""),
-        "unique_operational_hours": metrics.get("unique_operational_hours", ""),
-        "unique_operational_15min_intervals": metrics.get("unique_operational_15min_intervals", ""),
-        "day_count": metrics.get("day_count", ""),
-        "day_hour_distribution": json.dumps(metrics.get("day_hour_distribution", {}), ensure_ascii=False),
-        "day_profile_counts": json.dumps(metrics.get("day_profile_counts", {}), ensure_ascii=False),
-        "missing_quarter_count": metrics.get("missing_quarter_count", ""),
-        "expected_operational_hours": expected_hours,
-        "expected_15min_intervals": expected_intervals,
-        "validation_status": "OK" if not issues else "ERROR",
-        "validation_issues": json.dumps(issues, ensure_ascii=False),
-    }
 
 
 def configure_workbook_recalc_on_open(wb: Workbook) -> None:
@@ -780,46 +416,69 @@ def style_title(cell) -> None:
     cell.alignment = Alignment(horizontal="left", vertical="center")
 
 
-def autofit(ws, max_width: int = 42) -> None:
-    for col_idx in range(1, ws.max_column + 1):
-        max_len = 0
-
-        for row_idx in range(1, min(ws.max_row, 1000) + 1):
-            value = ws.cell(row=row_idx, column=col_idx).value
-            if value is None:
-                continue
-            max_len = max(max_len, len(str(value)))
-
-        ws.column_dimensions[get_column_letter(col_idx)].width = min(max(max_len + 2, 10), max_width)
+def _display_width(value: Any) -> int:
+    if value is None:
+        return 0
+    return len(str(value))
 
 
-def write_table(ws, headers: List[str], rows: Iterable[Dict[str, Any]]) -> None:
-    for col_idx, header in enumerate(headers, start=1):
-        cell = ws.cell(row=1, column=col_idx, value=header)
+def _set_streaming_widths(
+    ws,
+    headers: List[str],
+    rows: List[Dict[str, Any]],
+    *,
+    max_width: int = 42,
+    sample_rows: int = 1000,
+) -> None:
+    """Calcula anchos antes de escribir un worksheet ``write_only``."""
+
+    widths = [_display_width(header) for header in headers]
+    for row in rows[:sample_rows]:
+        for index, header in enumerate(headers):
+            widths[index] = max(widths[index], _display_width(row.get(header, "")))
+
+    for index, width in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(index)].width = min(max(width + 2, 10), max_width)
+
+
+def _styled_write_only_cell(ws, value: Any, *, title: bool = False):
+    cell = WriteOnlyCell(ws, value=value)
+    if title:
+        style_title(cell)
+    else:
         style_header(cell)
+    return cell
 
-    for row_idx, row in enumerate(rows, start=2):
-        for col_idx, header in enumerate(headers, start=1):
-            ws.cell(row=row_idx, column=col_idx, value=row.get(header, ""))
 
+def write_table(ws, headers: List[str], rows: List[Dict[str, Any]]) -> None:
+    """Escribe una tabla grande en streaming, sin retener celdas OpenPyXL."""
+
+    _set_streaming_widths(ws, headers, rows)
     ws.freeze_panes = "A2"
-    autofit(ws)
+    ws.append([_styled_write_only_cell(ws, header) for header in headers])
+
+    for row in rows:
+        ws.append([row.get(header, "") for header in headers])
 
 
 def write_key_value_sheet(ws, title: str, rows: List[Tuple[str, Any]]) -> None:
-    ws["A1"] = title
-    style_title(ws["A1"])
+    widths = [
+        max(_display_width(title), _display_width("Campo"), *(_display_width(key) for key, _ in rows)),
+        max(_display_width("Valor"), *(_display_width(value) for _, value in rows)),
+    ]
+    for index, width in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(index)].width = min(max(width + 2, 10), 42)
 
-    ws["A3"] = "Campo"
-    ws["B3"] = "Valor"
-    style_header(ws["A3"])
-    style_header(ws["B3"])
-
-    for row_idx, (key, value) in enumerate(rows, start=4):
-        ws.cell(row=row_idx, column=1, value=key)
-        ws.cell(row=row_idx, column=2, value=value)
-
-    autofit(ws)
+    ws.append([_styled_write_only_cell(ws, title, title=True)])
+    ws.append([])
+    ws.append(
+        [
+            _styled_write_only_cell(ws, "Campo"),
+            _styled_write_only_cell(ws, "Valor"),
+        ]
+    )
+    for key, value in rows:
+        ws.append([key, value])
 
 
 def safe_sheet_name(name: str) -> str:
@@ -876,6 +535,36 @@ def load_modulation_table(
     return table_rows, norm_to_fm, norm_to_display
 
 
+def build_modulation_table_from_factors(
+    factors: Iterable[ModulationFactor],
+) -> Tuple[List[Dict[str, Any]], Dict[str, float], Dict[str, str]]:
+    """Adapta factores tipados al formato requerido por el reporte DVC."""
+
+    table_rows: List[Dict[str, Any]] = []
+    norm_to_fm: Dict[str, float] = {}
+    norm_to_display: Dict[str, str] = {}
+
+    for factor in factors:
+        display_bar = f"{factor.bar_name} {factor.tension_kv}"
+        normalized = normalize_text(display_bar)
+        if normalized in norm_to_fm:
+            raise ValueError(f"Barra duplicada en modulación: {display_bar}")
+        fm = float(factor.factor_energy)
+        norm_to_fm[normalized] = fm
+        norm_to_display[normalized] = display_bar
+        table_rows.append(
+            {
+                "Barra_Pto_Compra": display_bar,
+                "fm": f"{fm:.12f}",
+                "normalizada": normalized,
+                "uso": "",
+            }
+        )
+
+    table_rows.sort(key=lambda item: normalize_text(item["Barra_Pto_Compra"]))
+    return table_rows, norm_to_fm, norm_to_display
+
+
 def load_mai_15min(
     path: Path,
     *,
@@ -902,15 +591,9 @@ def load_mai_15min(
 
         intervalo_operacional = str(interval["intervalo_operacional"])
         mai_value = parse_float(
-            get_first(
+            get_first_normalized(
                 raw,
-                [
-                    "mai_usd_mwh",
-                    "MAi",
-                    "mai",
-                    "MAi_USD_MWh",
-                    "mai_usd/MWh",
-                ],
+                ["mai_usd_mwh", "mai"],
             )
         )
 
@@ -923,20 +606,48 @@ def load_mai_15min(
         mai_by_interval[intervalo_operacional] = mai_value
         interval_meta_by_key[intervalo_operacional] = interval
 
+        pci_raw = get_first_normalized(
+            raw,
+            ("pci_usd_mwh", "precio_contrato_usd_mwh", "pci"),
+            default="",
+        )
+        price_raw = get_first_normalized(
+            raw,
+            (
+                "precio_energia_indexado_usd_mwh",
+                "precio_energia_usd_mwh",
+                "precioenergia",
+            ),
+            default="",
+        )
+
+        if str(price_raw).strip() == "" and str(pci_raw).strip() != "":
+            price_raw = parse_float(pci_raw) - mai_value
+
         rows_out.append(
             {
                 **interval,
                 "zona": zona,
-                "barra_oferta": get_first(raw, ["barra_oferta", "nombre_barra", "barra"]),
-                "tension": get_first(raw, ["tension", "kv"]),
-                "cmg_usd_mwh": get_first(raw, ["cmg_usd_mwh", "CMg", "cmg"]),
-                "precio_contrato_usd_mwh": get_first(
+                "barra_oferta": get_first_normalized(
                     raw,
-                    ["precio_contrato_usd_mwh", "PCi", "pci", "precio_contrato"],
+                    ["barra_oferta", "nombre_barra", "barra"],
                 ),
+                "tension": get_first_normalized(
+                    raw, ["tension_oferta_kv", "tension", "kv"]
+                ),
+                "cmg_usd_mwh": get_first_normalized(
+                    raw,
+                    ["cmg_usd_mwh", "cmg"],
+                ),
+                "precio_energia_indexado_usd_mwh": price_raw,
+                "pci_usd_mwh": pci_raw,
                 "mai_usd_mwh": f"{mai_value:.12f}",
-                "banda_ma": get_first(raw, ["banda_ma", "banda"]),
-                "metodologia": get_first(raw, ["metodologia", "methodology"], METHODOLOGY_ID),
+                "banda_ma": get_first_normalized(raw, ["banda_ma", "banda"]),
+                "metodologia": get_first_normalized(
+                    raw,
+                    ["metodologia_calculo", "metodologia", "methodology"],
+                    METHODOLOGY_ID,
+                ),
             }
         )
 
@@ -972,9 +683,14 @@ def load_energy_15min(
         interval_meta_by_key[intervalo_operacional] = interval
 
         barra = str(
-            get_first(
+            get_first_normalized(
                 raw,
-                ["barra_pto_compra", "Barra_Pto_Compra", "pto_compra", "barra"],
+                [
+                    "barra_punto_compra",
+                    "barra_pto_compra",
+                    "pto_compra",
+                    "barra",
+                ],
             )
         ).strip()
 
@@ -982,12 +698,19 @@ def load_energy_15min(
             raise ValueError(f"Fila de energía sin barra punto de compra en {path}")
 
         energia_kwh = parse_float(
-            get_first(
+            get_first_normalized(
                 raw,
-                ["energia_pto_compra_kwh", "medida_3", "energia_kwh"],
+                [
+                    "energia_punto_compra_kwh",
+                    "energia_pto_compra_kwh",
+                    "medida_3",
+                    "energia_kwh",
+                ],
             )
         )
-        source_count = parse_optional_int(get_first(raw, ["source_rows_count"], 0)) or 0
+        source_count = (
+            parse_optional_int(get_first_normalized(raw, ["source_rows_count"], 0)) or 0
+        )
 
         key = (intervalo_operacional, barra)
 
@@ -998,7 +721,7 @@ def load_energy_15min(
                 "barra_pto_compra": barra,
                 "energia_pto_compra_kwh": 0.0,
                 "source_rows_count": 0,
-                "sign_convention": get_first(
+                "sign_convention": get_first_normalized(
                     raw,
                     ["sign_convention"],
                     "mantiene_signo_balance_kwh",
@@ -1042,59 +765,35 @@ def load_energy_15min(
 
 def build_dvc_15min_rows(
     *,
+    period: str,
     zona: str,
     energy_rows: List[Dict[str, Any]],
     mai_by_interval: Dict[str, float],
     norm_to_fm: Dict[str, float],
     norm_to_display: Dict[str, str],
     fm_po: float,
+    dvc_config: DvcConfig,
+    validate_first_rows: int = 32,
+    validate_every_rows: int = 10_000,
 ) -> List[Dict[str, Any]]:
-    rows: List[Dict[str, Any]] = []
+    """Valoriza DVC intervalar con reglas precompiladas y schema muestreado."""
 
-    for energy_row in energy_rows:
-        intervalo_operacional = str(energy_row["intervalo_operacional"])
-        barra_raw = str(energy_row["barra_pto_compra"]).strip()
-        barra_norm = normalize_text(barra_raw)
-
-        if intervalo_operacional not in mai_by_interval:
-            raise ValueError(
-                f"No existe MAi 15min para zona {zona} intervalo_operacional {intervalo_operacional}"
-            )
-
-        if barra_norm not in norm_to_fm:
-            raise ValueError(f"No existe fm de modulación para barra {barra_raw}")
-
-        barra_display = norm_to_display[barra_norm]
-        fm = norm_to_fm[barra_norm]
-        factor_modulacion = fm / fm_po if abs(fm_po) > EPS else 0.0
-
-        energia_kwh = float(energy_row["energia_pto_compra_kwh"])
-        energia_eq_mwh = (energia_kwh * factor_modulacion) / -1000.0
-        mai = float(mai_by_interval[intervalo_operacional])
-        dvc = energia_eq_mwh * mai
-
-        rows.append(
-            {
-                **{field: energy_row.get(field, "") for field in OPERATIONAL_FIELDS},
-                "zona": zona,
-                "barra_pto_compra": barra_display,
-                "Barra_Pto_Compra": barra_display,
-                "energia_pto_compra_kwh": f"{energia_kwh:.12f}",
-                "fm": f"{fm:.12f}",
-                "fm_po": f"{fm_po:.12f}",
-                "factor_modulacion": f"{factor_modulacion:.12f}",
-                "energia_eq_mwh": f"{energia_eq_mwh:.12f}",
-                "mai_usd_mwh": f"{mai:.12f}",
-                "dvc_usd": f"{dvc:.12f}",
-                "source_rows_count": int(energy_row.get("source_rows_count") or 0),
-                "metodologia_calculo": METHODOLOGY_ID,
-                "sign_convention": "energia_eq_mwh = energia_pto_compra_kwh * (fm/fmPO) / -1000",
-            }
-        )
-
-    rows.sort(key=lambda row: (interval_sort_key(row), str(row["zona"]), str(row["barra_pto_compra"])))
-
-    return rows
+    compiled_modulations = compile_modulations(
+        modulation_by_normalized_bar=norm_to_fm,
+        display_by_normalized_bar=norm_to_display,
+        offer_factor=fm_po,
+        dvc_config=dvc_config,
+    )
+    return build_dvc_interval_rows_fast(
+        period=period,
+        zone=zona,
+        energy_rows=energy_rows,
+        mai_by_interval=mai_by_interval,
+        compiled_modulations=compiled_modulations,
+        methodology=METHODOLOGY_ID,
+        validate_first_rows=validate_first_rows,
+        validate_every_rows=validate_every_rows,
+    )
 
 
 def hourly_timestamp_reference(fecha_operacional: str, hora_operacional: int) -> Tuple[str, str]:
@@ -1109,120 +808,18 @@ def hourly_timestamp_reference(fecha_operacional: str, hora_operacional: int) ->
 
 def build_hourly_rows(
     *,
+    period: str,
     dvc_15min_rows: List[Dict[str, Any]],
+    dvc_config: DvcConfig,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Any]]:
-    acc: Dict[Tuple[str, int], Dict[str, float]] = defaultdict(
-        lambda: {
-            "energia_eq_z2_mwh": 0.0,
-            "energia_eq_z3_mwh": 0.0,
-            "dvc_z2_usd": 0.0,
-            "dvc_z3_usd": 0.0,
-        }
+    """Consolida DVC después de valorizar con acumuladores Decimal livianos."""
+
+    return aggregate_dvc_hour_rows_fast(
+        period=period,
+        dvc_rows=dvc_15min_rows,
+        dvc_config=dvc_config,
+        methodology=METHODOLOGY_ID,
     )
-
-    for row in dvc_15min_rows:
-        key = (str(row["fecha_operacional"]), int(row["hora_operacional"]))
-        zone = str(row["zona"]).upper()
-        energia = parse_float(row["energia_eq_mwh"])
-        dvc = parse_float(row["dvc_usd"])
-
-        if zone == "Z2":
-            acc[key]["energia_eq_z2_mwh"] += energia
-            acc[key]["dvc_z2_usd"] += dvc
-        elif zone == "Z3":
-            acc[key]["energia_eq_z3_mwh"] += energia
-            acc[key]["dvc_z3_usd"] += dvc
-        else:
-            raise ValueError(f"Zona no reconocida en DVC 15min: {zone}")
-
-    hour_keys = sorted(acc.keys(), key=lambda key: (key[0], key[1]))
-    hora_mes_map = {key: idx for idx, key in enumerate(hour_keys, start=1)}
-
-    hourly_rows: List[Dict[str, Any]] = []
-    maeq_rows: List[Dict[str, Any]] = []
-
-    zero_energy_z2 = 0
-    zero_energy_z3 = 0
-
-    for key in hour_keys:
-        fecha_operacional, hora_operacional = key
-        item = acc[key]
-        hora_mes = hora_mes_map[key]
-
-        e_z2 = item["energia_eq_z2_mwh"]
-        e_z3 = item["energia_eq_z3_mwh"]
-        d_z2 = item["dvc_z2_usd"]
-        d_z3 = item["dvc_z3_usd"]
-
-        if abs(e_z2) > EPS:
-            maeq_z2: Any = d_z2 / e_z2
-            zero_z2 = "NO"
-        else:
-            maeq_z2 = ""
-            zero_z2 = "SI"
-            zero_energy_z2 += 1
-
-        if abs(e_z3) > EPS:
-            maeq_z3: Any = d_z3 / e_z3
-            zero_z3 = "NO"
-        else:
-            maeq_z3 = ""
-            zero_z3 = "SI"
-            zero_energy_z3 += 1
-
-        fecha_hora, timestamp_ambigua = hourly_timestamp_reference(fecha_operacional, hora_operacional)
-
-        row = {
-            "fecha_hora": fecha_hora,
-            "fecha_operacional": fecha_operacional,
-            "hora_operacional": hora_operacional,
-            "hora_mes_operacional": hora_mes,
-            "hora": hora_mes,
-            "timestamp_referencia_hora": fecha_hora,
-            "timestamp_referencia_ambigua": timestamp_ambigua,
-            "energia_eq_z2_mwh": f"{e_z2:.12f}",
-            "energia_eq_z3_mwh": f"{e_z3:.12f}",
-            "energia_eq_total_mwh": f"{(e_z2 + e_z3):.12f}",
-            "dvc_z2_usd": f"{d_z2:.12f}",
-            "dvc_z3_usd": f"{d_z3:.12f}",
-            "dvc_total_usd": f"{(d_z2 + d_z3):.12f}",
-            "mai_eq_z2_usd_mwh": f"{maeq_z2:.12f}" if maeq_z2 != "" else "",
-            "mai_eq_z3_usd_mwh": f"{maeq_z3:.12f}" if maeq_z3 != "" else "",
-            "metodologia_calculo": METHODOLOGY_ID,
-        }
-        hourly_rows.append(row)
-
-        maeq_rows.append(
-            {
-                "fecha_hora": fecha_hora,
-                "fecha_operacional": fecha_operacional,
-                "hora_operacional": hora_operacional,
-                "hora_mes_operacional": hora_mes,
-                "hora": hora_mes,
-                "energia_eq_z2_mwh": f"{e_z2:.12f}",
-                "energia_eq_z3_mwh": f"{e_z3:.12f}",
-                "dvc_z2_usd": f"{d_z2:.12f}",
-                "dvc_z3_usd": f"{d_z3:.12f}",
-                "mai_eq_z2_usd_mwh": f"{maeq_z2:.12f}" if maeq_z2 != "" else "",
-                "mai_eq_z3_usd_mwh": f"{maeq_z3:.12f}" if maeq_z3 != "" else "",
-                "zero_energy_z2": zero_z2,
-                "zero_energy_z3": zero_z3,
-            }
-        )
-
-    metrics = {
-        "zero_energy_hours_z2": zero_energy_z2,
-        "zero_energy_hours_z3": zero_energy_z3,
-        "hours": len(hourly_rows),
-        "dvc_z2_usd": sum(parse_float(row["dvc_z2_usd"]) for row in hourly_rows),
-        "dvc_z3_usd": sum(parse_float(row["dvc_z3_usd"]) for row in hourly_rows),
-        "dvc_total_usd": sum(parse_float(row["dvc_total_usd"]) for row in hourly_rows),
-        "energia_eq_z2_mwh": sum(parse_float(row["energia_eq_z2_mwh"]) for row in hourly_rows),
-        "energia_eq_z3_mwh": sum(parse_float(row["energia_eq_z3_mwh"]) for row in hourly_rows),
-        "energia_eq_total_mwh": sum(parse_float(row["energia_eq_total_mwh"]) for row in hourly_rows),
-    }
-
-    return hourly_rows, maeq_rows, metrics
 
 
 def build_validation_rows(
@@ -1347,6 +944,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Ruta config JSON. Default: <repo>/config/dvc_report_excel.json",
     )
+    parser.add_argument(
+        "--contract-config",
+        type=str,
+        default=None,
+        help=(
+            "Contrato TOML alternativo. Permite reutilizar el motor para una "
+            "licitación compatible sin modificar el código."
+        ),
+    )
     parser.add_argument("--log-level", type=str, default="INFO", help="DEBUG, INFO, WARNING, ERROR.")
 
     return parser
@@ -1355,10 +961,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_arg_parser().parse_args()
 
-    logging.basicConfig(
-        level=getattr(logging, args.log_level.upper(), logging.INFO),
-        format="%(asctime)s | %(levelname)s | %(message)s",
-    )
+    configure_logging(args.log_level)
 
     periodo_input = args.yymm.strip() if args.yymm else args.periodo.strip()
     yyyymm, yymm, _year, _month = period_ids(periodo_input)
@@ -1371,7 +974,19 @@ def main() -> None:
         else (repo_root / "config" / "dvc_report_excel.json").resolve()
     )
     cfg = load_json(cfg_path)
+    contract_path = (
+        Path(args.contract_config).resolve()
+        if args.contract_config
+        else None
+    )
+    project_config = load_project_configuration(
+        repo_root,
+        contract_path=contract_path,
+    )
+    modulation_dataset = project_config.modulation_dataset(yyyymm)
+    modulation_factors = project_config.modulation_factors(yyyymm)
     LOGGER.info("Config cargado: %s", cfg_path)
+    LOGGER.info("Config contractual: %s", project_config.contract_path)
 
     calendar_cfg_path, calendar_cfg = load_calendar_config(repo_root)
     expected_profile = expected_profile_for_period(calendar_cfg, yyyymm) if calendar_cfg else None
@@ -1380,10 +995,14 @@ def main() -> None:
     paths_cfg = cfg.get("paths") or {}
     processed_dir = resolve_path(repo_root, str(paths_cfg.get("processed_dir", "data/processed")))
     reports_dir = resolve_path(repo_root, str(paths_cfg.get("reports_dir", "reports")))
-    inputs_monthly_dir = resolve_path(repo_root, str(paths_cfg.get("inputs_monthly_dir", "inputs/monthly")))
 
     input_cfg = cfg.get("input") or {}
     output_cfg = cfg.get("output") or {}
+    performance_cfg = cfg.get("performance") or {}
+    validate_first_rows = int(performance_cfg.get("validate_first_rows", 32))
+    validate_every_rows = int(performance_cfg.get("validate_every_rows", 10_000))
+    if validate_first_rows < 0 or validate_every_rows < 0:
+        raise ValueError("Los parámetros de validación DVC no pueden ser negativos.")
 
     delimiter = str(input_cfg.get("delimiter", ";"))
     encoding = str(input_cfg.get("encoding", "utf-8"))
@@ -1418,13 +1037,6 @@ def main() -> None:
     )
     ma_15min_z3_name = format_template(
         str(input_cfg.get("ma_15min_z3_filename_template", "mai_15min__z3__{yyyymm}.csv")),
-        yyyymm=yyyymm,
-        yymm=yymm,
-    )
-
-    modulacion_subdir = str(input_cfg.get("modulacion_monthly_subdir", "dvc/modulacion")).strip()
-    modulacion_name = format_template(
-        str(input_cfg.get("modulacion_filename_template", "modulacion_puntos_compra__{yyyymm}.csv")),
         yyyymm=yyyymm,
         yymm=yymm,
     )
@@ -1494,10 +1106,6 @@ def main() -> None:
     mai_z3_path = (
         processed_dir / yyyymm / ma_domain_subdir / ma_15min_stage_subdir / ma_15min_z3_name
     ).resolve()
-    modulacion_path = (
-        inputs_monthly_dir / yyyymm / Path(modulacion_subdir) / modulacion_name
-    ).resolve()
-
     out_dir = (reports_dir / reports_domain_subdir / yyyymm).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1511,7 +1119,7 @@ def main() -> None:
     LOGGER.info("MAi 15min Z3: %s", mai_z3_path)
     LOGGER.info("Energía punto compra 15min Z2: %s", energia_z2_path)
     LOGGER.info("Energía punto compra 15min Z3: %s", energia_z3_path)
-    LOGGER.info("Modulación: %s", modulacion_path)
+    LOGGER.info("Modulación: %s (%s)", modulation_dataset.dataset_id, modulation_dataset.path)
 
     mai_z2_map, mai_z2_rows, mai_z2_intervals = load_mai_15min(
         mai_z2_path,
@@ -1539,16 +1147,16 @@ def main() -> None:
         encoding=encoding,
     )
 
-    modulation_rows, norm_to_fm, norm_to_display = load_modulation_table(
-        modulacion_path,
-        delimiter=delimiter,
-        encoding=encoding,
+    modulation_rows, norm_to_fm, norm_to_display = build_modulation_table_from_factors(
+        modulation_factors
     )
 
+    offer_point_z2 = project_config.offer_point(ZoneId.Z2).modulation_bar_name
+    offer_point_z3 = project_config.offer_point(ZoneId.Z3).modulation_bar_name
     bars_needed = {
         row["barra_pto_compra"]
         for row in energy_z2_rows + energy_z3_rows
-    } | {"ALTO JAHUEL 220", "CHARRUA 220"}
+    } | {offer_point_z2, offer_point_z3}
 
     modulation_missing = sorted(
         bar for bar in bars_needed if normalize_text(bar) not in norm_to_fm
@@ -1556,34 +1164,42 @@ def main() -> None:
     if modulation_missing:
         raise ValueError(f"Faltan factores de modulación para barras: {modulation_missing}")
 
-    fm_po_z2 = norm_to_fm[normalize_text("ALTO JAHUEL 220")]
-    fm_po_z3 = norm_to_fm[normalize_text("CHARRUA 220")]
+    fm_po_z2 = norm_to_fm[normalize_text(offer_point_z2)]
+    fm_po_z3 = norm_to_fm[normalize_text(offer_point_z3)]
 
     bars_needed_norm = {normalize_text(bar) for bar in bars_needed}
     for row in modulation_rows:
         normalized = str(row["normalizada"])
-        if normalized == normalize_text("ALTO JAHUEL 220"):
+        if normalized == normalize_text(offer_point_z2):
             row["uso"] = "fmPO_Z2"
-        elif normalized == normalize_text("CHARRUA 220"):
+        elif normalized == normalize_text(offer_point_z3):
             row["uso"] = "fmPO_Z3"
         elif normalized in bars_needed_norm:
             row["uso"] = "punto_compra_utilizado"
 
     dvc_15min_z2_rows = build_dvc_15min_rows(
+        period=yyyymm,
         zona="Z2",
         energy_rows=energy_z2_rows,
         mai_by_interval=mai_z2_map,
         norm_to_fm=norm_to_fm,
         norm_to_display=norm_to_display,
         fm_po=fm_po_z2,
+        dvc_config=project_config.contract.dvc,
+        validate_first_rows=validate_first_rows,
+        validate_every_rows=validate_every_rows,
     )
     dvc_15min_z3_rows = build_dvc_15min_rows(
+        period=yyyymm,
         zona="Z3",
         energy_rows=energy_z3_rows,
         mai_by_interval=mai_z3_map,
         norm_to_fm=norm_to_fm,
         norm_to_display=norm_to_display,
         fm_po=fm_po_z3,
+        dvc_config=project_config.contract.dvc,
+        validate_first_rows=validate_first_rows,
+        validate_every_rows=validate_every_rows,
     )
 
     dvc_15min_all_rows = dvc_15min_z2_rows + dvc_15min_z3_rows
@@ -1591,7 +1207,7 @@ def main() -> None:
         key=lambda row: (
             interval_sort_key(row),
             str(row["zona"]),
-            str(row["barra_pto_compra"]),
+            str(row["barra_punto_compra"]),
         )
     )
 
@@ -1602,7 +1218,9 @@ def main() -> None:
     assign_hora_mes_to_aux_rows(energy_z3_excel_rows, hour_mapping)
 
     hourly_rows, maeq_rows, hourly_metrics = build_hourly_rows(
+        period=yyyymm,
         dvc_15min_rows=dvc_15min_all_rows,
+        dvc_config=project_config.contract.dvc,
     )
 
     calendar_metrics = [
@@ -1658,9 +1276,10 @@ def main() -> None:
     )
 
     summary = {
-        "created_at_utc": _utc_now_iso(),
+        "created_at_utc": utc_now_iso(),
         "yyyymm": yyyymm,
         "yymm": yymm,
+        "contract_id": project_config.contract.contract_id,
         "methodology": {
             "metodologia_calculo": METHODOLOGY_ID,
             "methodology_extension_id": METHODOLOGY_EXTENSION_ID,
@@ -1679,7 +1298,28 @@ def main() -> None:
                 "timestamp_is_primary_key": False,
                 "rule": "No se usa timestamp calendario como clave primaria de cruce o agregación.",
             },
-            "sign_convention": SIGN_CONVENTION,
+            "performance": {
+                "valuation_engine": str(
+                    performance_cfg.get(
+                        "valuation_engine",
+                        "compiled_modulation_decimal_v1",
+                    )
+                ),
+                "validate_first_rows": validate_first_rows,
+                "validate_every_rows": validate_every_rows,
+            },
+            "sign_convention": {
+                **SIGN_CONVENTION,
+                "kwh_per_mwh": str(project_config.contract.dvc.kwh_per_mwh),
+                "withdrawal_sign_multiplier": str(
+                    project_config.contract.dvc.withdrawal_sign_multiplier
+                ),
+                "source": project_config.contract_path.as_posix(),
+            },
+        },
+        "schemas": {
+            "dvc_interval": DVCIntervalV2.schema_id,
+            "dvc_hour": DVCHourV2.schema_id,
         },
         "metrics": {
             "dvc_15min_rows_total": len(dvc_15min_all_rows),
@@ -1707,20 +1347,45 @@ def main() -> None:
             "expected_month_profile": expected_profile,
             "metrics": calendar_metrics,
         },
+        "references": {
+            "contract_config": str(project_config.contract_path),
+            "modulation": {
+                "dataset_id": modulation_dataset.dataset_id,
+                "source_document": modulation_dataset.source_document,
+                "effective_from": modulation_dataset.effective_from.isoformat(),
+                "effective_to": (
+                    modulation_dataset.effective_to.isoformat()
+                    if modulation_dataset.effective_to is not None
+                    else None
+                ),
+                "path": modulation_dataset.path,
+                "sha256": modulation_dataset.sha256,
+            },
+        },
     }
 
-    write_csv(out_dvc_15min_csv, DVC_15MIN_FIELDS, dvc_15min_all_rows, delimiter=delimiter)
-    write_csv(out_dvc_hourly_csv, DVC_HOURLY_FIELDS, hourly_rows, delimiter=delimiter)
-    out_summary_json.write_text(
-        json.dumps(summary, ensure_ascii=False, indent=2),
-        encoding="utf-8",
+    write_csv(
+        out_dvc_15min_csv,
+        DVC_15MIN_FIELDS,
+        dvc_15min_all_rows,
+        delimiter=delimiter,
+        extrasaction="raise",
+        atomic=True,
     )
+    write_csv(
+        out_dvc_hourly_csv,
+        DVC_HOURLY_FIELDS,
+        hourly_rows,
+        delimiter=delimiter,
+        extrasaction="raise",
+        atomic=True,
+    )
+    write_json_atomic(out_summary_json, summary)
 
-    wb = Workbook()
+    wb = Workbook(write_only=True)
     configure_workbook_recalc_on_open(wb)
 
-    ws_summary = wb.active
-    ws_summary.title = safe_sheet_name(sheet_names["summary"])
+    ws_summary = wb.create_sheet(safe_sheet_name(sheet_names["summary"]))
 
     summary_rows = [
         ("Periodo", yyyymm),
@@ -1739,7 +1404,10 @@ def main() -> None:
         ("Energía equivalente total [MWh]", summary["metrics"]["energia_eq_total_mwh"]),
         ("fmPO Z2", fm_po_z2),
         ("fmPO Z3", fm_po_z3),
-        ("Convención signo", SIGN_CONVENTION["conversion_to_mwh_for_dvc"]),
+        (
+            "Convención signo",
+            summary["methodology"]["sign_convention"]["conversion_to_mwh_for_dvc"],
+        ),
     ]
     write_key_value_sheet(ws_summary, "Resumen DVC", summary_rows)
 
@@ -1759,10 +1427,10 @@ def main() -> None:
         calendar_validation_rows,
     )
 
-    wb.save(out_xlsx)
+    save_workbook_atomic(wb, out_xlsx)
 
     manifest = {
-        "created_at_utc": _utc_now_iso(),
+        "created_at_utc": utc_now_iso(),
         "yyyymm": yyyymm,
         "yymm": yymm,
         "methodology": summary["methodology"],
@@ -1773,7 +1441,9 @@ def main() -> None:
             "mai_15min_z3": str(mai_z3_path),
             "energia_pto_compra_15min_z2": str(energia_z2_path),
             "energia_pto_compra_15min_z3": str(energia_z3_path),
-            "modulacion": str(modulacion_path),
+            "contract_config": str(project_config.contract_path),
+            "modulation_registry": str(project_config.modulation_registry_path),
+            "modulation_dataset": modulation_dataset.path,
         },
         "outputs": {
             "workbook": str(out_xlsx),
@@ -1783,6 +1453,18 @@ def main() -> None:
             "manifest": str(out_manifest),
         },
         "schema": {
+            "dvc_interval": {
+                "schema_id": DVCIntervalV2.schema_id,
+                "schema_version": "2.0.0",
+                "artifact_type": DVCIntervalV2.artifact_type_value.value,
+                "fields": DVC_15MIN_FIELDS,
+            },
+            "dvc_hour": {
+                "schema_id": DVCHourV2.schema_id,
+                "schema_version": "2.0.0",
+                "artifact_type": DVCHourV2.artifact_type_value.value,
+                "fields": DVC_HOURLY_FIELDS,
+            },
             "dvc_15min_fields": DVC_15MIN_FIELDS,
             "dvc_hourly_fields": DVC_HOURLY_FIELDS,
             "maeq_fields": MAEQ_FIELDS,
@@ -1790,14 +1472,12 @@ def main() -> None:
         },
         "metrics": summary["metrics"],
         "operational_calendar": summary["operational_calendar"],
+        "references": summary["references"],
         "validations": validation_rows,
         "calendar_validations": calendar_validation_rows,
     }
 
-    out_manifest.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    write_json_atomic(out_manifest, manifest)
 
     LOGGER.info("Reporte DVC 15min operacional OK")
     LOGGER.info("Workbook: %s", out_xlsx)

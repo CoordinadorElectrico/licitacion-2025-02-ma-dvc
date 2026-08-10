@@ -1,0 +1,253 @@
+{
+  "$defs": {
+    "OfficialPackageFile": {
+      "additionalProperties": false,
+      "description": "Huella y semántica de un archivo externo.",
+      "properties": {
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/PackageFileRole"
+        },
+        "media_type": {
+          "minLength": 1,
+          "title": "Media Type",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "schema_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Schema Id"
+        },
+        "rows": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rows"
+        }
+      },
+      "required": [
+        "path",
+        "role",
+        "media_type",
+        "size_bytes",
+        "sha256",
+        "description"
+      ],
+      "title": "OfficialPackageFile",
+      "type": "object"
+    },
+    "PackageFileRole": {
+      "description": "Rol externo de un archivo incluido en el paquete oficial.",
+      "enum": [
+        "documentation",
+        "report",
+        "data",
+        "validation",
+        "metadata",
+        "configuration",
+        "schema",
+        "software"
+      ],
+      "title": "PackageFileRole",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Manifest autocontenido del único paquete oficial mensual.",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "package_type": {
+      "const": "official_monthly_ma_dvc",
+      "default": "official_monthly_ma_dvc",
+      "title": "Package Type",
+      "type": "string"
+    },
+    "status": {
+      "const": "OFFICIAL",
+      "default": "OFFICIAL",
+      "title": "Status",
+      "type": "string"
+    },
+    "package_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Package Id",
+      "type": "string"
+    },
+    "contract_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Contract Id",
+      "type": "string"
+    },
+    "tender_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Tender Id",
+      "type": "string"
+    },
+    "period": {
+      "pattern": "^\\d{6}$",
+      "title": "Period",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "publication_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Publication Id",
+      "type": "string"
+    },
+    "published_at_utc": {
+      "minLength": 1,
+      "title": "Published At Utc",
+      "type": "string"
+    },
+    "application_version": {
+      "minLength": 1,
+      "title": "Application Version",
+      "type": "string"
+    },
+    "git_commit": {
+      "pattern": "^[0-9a-f]{40}$",
+      "title": "Git Commit",
+      "type": "string"
+    },
+    "run_manifest_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Run Manifest Sha256",
+      "type": "string"
+    },
+    "publication_manifest_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Publication Manifest Sha256",
+      "type": "string"
+    },
+    "source_output_set_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Source Output Set Sha256",
+      "type": "string"
+    },
+    "package_content_set_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Package Content Set Sha256",
+      "type": "string"
+    },
+    "methodology": {
+      "additionalProperties": true,
+      "title": "Methodology",
+      "type": "object"
+    },
+    "units": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Units",
+      "type": "object"
+    },
+    "sign_convention": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Sign Convention",
+      "type": "object"
+    },
+    "economic_summary": {
+      "additionalProperties": true,
+      "title": "Economic Summary",
+      "type": "object"
+    },
+    "validation_summary": {
+      "additionalProperties": true,
+      "title": "Validation Summary",
+      "type": "object"
+    },
+    "software": {
+      "additionalProperties": true,
+      "title": "Software",
+      "type": "object"
+    },
+    "source_inputs_manifest": {
+      "title": "Source Inputs Manifest",
+      "type": "string"
+    },
+    "archive_sha256_sidecar": {
+      "title": "Archive Sha256 Sidecar",
+      "type": "string"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/OfficialPackageFile"
+      },
+      "title": "Files",
+      "type": "array"
+    }
+  },
+  "required": [
+    "package_id",
+    "contract_id",
+    "tender_id",
+    "period",
+    "run_id",
+    "publication_id",
+    "published_at_utc",
+    "application_version",
+    "git_commit",
+    "run_manifest_sha256",
+    "publication_manifest_sha256",
+    "source_output_set_sha256",
+    "package_content_set_sha256",
+    "methodology",
+    "units",
+    "sign_convention",
+    "economic_summary",
+    "validation_summary",
+    "software",
+    "source_inputs_manifest",
+    "archive_sha256_sidecar",
+    "files"
+  ],
+  "title": "official_package_manifest@1.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:official_package_manifest@1.0.0",
+  "x-schema-version": "1.0.0"
+}

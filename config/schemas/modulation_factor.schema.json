@@ -1,0 +1,36 @@
+{
+  "additionalProperties": false,
+  "description": "Factor de modulación de energía por barra.",
+  "properties": {
+    "bar_name": {
+      "minLength": 1,
+      "title": "Bar Name",
+      "type": "string"
+    },
+    "factor_energy": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Factor Energy"
+    },
+    "tension_kv": {
+      "exclusiveMinimum": 0,
+      "title": "Tension Kv",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "bar_name",
+    "tension_kv",
+    "factor_energy"
+  ],
+  "title": "ModulationFactor",
+  "type": "object"
+}

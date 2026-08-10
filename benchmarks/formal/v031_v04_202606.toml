@@ -1,0 +1,87 @@
+schema_version = 1
+
+[experiment]
+id = "ma-dvc-v031-v04-202606"
+period = "2026-06"
+contract = "licitacion_2025_02"
+cold_runs = 3
+warm_runs = 3
+warmup_runs = 1
+platform = "Windows corporativo"
+python = "3.12"
+baseline_release = "v0.3.1"
+
+[acceptance]
+core_workflow_ratio_max = 1.0
+immutable_total_ratio_max = 1.0
+critical_stage_ratio_max = 1.0
+dvc_parity_policy = "tests/golden/2026S1/expected_totals.json"
+
+[scenarios.v031_total]
+version = "v0.3.1"
+role = "baseline_total"
+required_states = ["cold", "warm"]
+runs_per_state = 3
+
+[scenarios.v04_core]
+version = "v0.4.0"
+role = "candidate_core"
+required_states = ["cold", "warm"]
+runs_per_state = 3
+
+[scenarios.v04_immutable_total]
+version = "v0.4.0"
+role = "candidate_immutable_total"
+required_states = ["cold", "warm"]
+runs_per_state = 3
+
+[scenarios.v031_assigned_withdrawals]
+version = "v0.3.1"
+role = "critical_baseline"
+required_states = ["cold", "warm"]
+runs_per_state = 3
+
+[scenarios.v04_assigned_withdrawals]
+version = "v0.4.0"
+role = "critical_candidate"
+required_states = ["cold", "warm"]
+runs_per_state = 3
+
+[scenarios.v031_purchase_point_energy]
+version = "v0.3.1"
+role = "critical_baseline"
+required_states = ["cold", "warm"]
+runs_per_state = 3
+
+[scenarios.v04_purchase_point_energy]
+version = "v0.4.0"
+role = "critical_candidate"
+required_states = ["cold", "warm"]
+runs_per_state = 3
+
+[scenarios.v031_dvc]
+version = "v0.3.1"
+role = "critical_baseline"
+required_states = ["cold", "warm"]
+runs_per_state = 3
+
+[scenarios.v04_dvc]
+version = "v0.4.0"
+role = "critical_candidate"
+required_states = ["cold", "warm"]
+runs_per_state = 3
+
+[[critical_stage_comparisons]]
+id = "assigned_withdrawals"
+baseline_scenario = "v031_assigned_withdrawals"
+candidate_scenario = "v04_assigned_withdrawals"
+
+[[critical_stage_comparisons]]
+id = "purchase_point_energy"
+baseline_scenario = "v031_purchase_point_energy"
+candidate_scenario = "v04_purchase_point_energy"
+
+[[critical_stage_comparisons]]
+id = "dvc"
+baseline_scenario = "v031_dvc"
+candidate_scenario = "v04_dvc"

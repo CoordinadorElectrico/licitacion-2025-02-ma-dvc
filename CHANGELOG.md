@@ -1,0 +1,77 @@
+# Registro de cambios
+
+Todos los cambios relevantes del producto se documentan en este archivo. El proyecto utiliza versionado semántico para la aplicación y versionado independiente para sus schemas.
+
+## [Unreleased]
+
+Sin cambios registrados.
+
+## [0.4.0] — 2026-08-09
+
+### Agregado
+
+- CLI instalable `ma-dvc` para configuración, diagnóstico, planificación, ejecución, validación, verificación, publicación, empaquetado y exportación compatible;
+- perfiles tipados de contrato y licitación;
+- motor Python de precio indexado, PCi y MAi a 15 minutos;
+- motor DVC modular a 15 minutos con consolidación horaria posterior;
+- calendario operacional para días de 23, 24 y 25 horas;
+- artefactos canónicos y JSON Schemas versionados;
+- corridas inmutables con content store, manifests, lineage y SHA-256;
+- validación formal y verificación post-sellado;
+- publicación explícita y puntero `current.json`;
+- paquete oficial único, values-only, verificable y reproducible;
+- inventario de inputs, source archive, wheel, lockfile y SBOM;
+- suites Windows/Linux, cobertura y benchmarks;
+- baseline económico 2026S1.
+
+### Cambiado
+
+- Excel deja de ser motor productivo y queda como reporte/control independiente;
+- la granularidad productiva es 15 minutos antes de cualquier consolidación;
+- parámetros críticos se derivan desde configuración tipada;
+- la salida oficial se origina exclusivamente desde `runs/_published`;
+- la compatibilidad `v0.3` se genera como exportación explícita.
+
+### Rendimiento
+
+- eliminación de renormalización repetida en el reporte DVC;
+- escritura Excel streaming y backend `lxml`;
+- fast paths para retiros asignados, energía en punto de compra y DVC;
+- protocolo formal cold/warm frente a `v0.3.1`.
+
+
+### Documentación y gobernanza
+
+- documentación consolidada alrededor de un README breve y una guía operativa única;
+- políticas de publicación, replicabilidad, UAT, release, seguridad y contribución;
+- checker automático de documentos y enlaces;
+- eliminación de documentación intermedia y componentes históricos del árbol distribuible.
+
+### Seguridad e integridad
+
+- snapshots direccionados por contenido;
+- ZIP determinista y extracción segura;
+- límites de miembros, tamaño y compresión;
+- rechazo de rutas personales, symlinks y archivos inesperados;
+- dependencias bloqueadas y SBOM SPDX.
+
+## [0.3.1] — 2026-08-06
+
+### Mantenimiento
+
+- actualización de pérdidas zonales definitivas del primer semestre de 2026;
+- actualización de plantilla MA e índices aplicables;
+- exclusión de entregables externos del repositorio;
+- baseline técnico 2026S1;
+- versión declarada `0.3.1`;
+- cierre operacional de enero a junio de 2026.
+
+### Baseline 2026S1
+
+```text
+horas operacionales         4345
+energía equivalente total   669164.779384948349 MWh
+DVC total                   -15145795.443761174676 US$
+```
+
+La baseline es una referencia técnica interna, no una aprobación regulatoria.

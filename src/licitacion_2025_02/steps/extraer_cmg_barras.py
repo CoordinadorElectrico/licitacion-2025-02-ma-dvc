@@ -10,16 +10,19 @@ import logging
 import re
 from contextlib import ExitStack
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+from licitacion_2025_02.application.project_configuration import load_project_configuration
+from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.domain.period import period_ids
+from licitacion_2025_02.infrastructure.config import load_json_object as load_config_json
+from licitacion_2025_02.infrastructure.logging import configure_logging
+from licitacion_2025_02.infrastructure.paths import find_project_root, resolve_path
 
 
 LOGGER = logging.getLogger("cmg_extract")
 
-PERIOD_RE = re.compile(r"^(?P<y>\d{4})[-_/]?(?P<m>\d{2})$")
-YYYYMM_RE = re.compile(r"^(?P<y>\d{4})(?P<m>\d{2})$")
-YYMM_RE = re.compile(r"^(?P<yy>\d{2})(?P<mm>\d{2})$")
 
 
 @dataclass(frozen=True)
@@ -37,90 +40,6 @@ class WriterState:
     fh: Any
     writer: csv.DictWriter
     rows: int = 0
-
-
-def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def find_project_root(start: Path) -> Path:
-    """
-    Busca hacia arriba un directorio que contenga 'src/'.
-
-    Esto permite ejecutar el script desde cualquier working directory,
-    mientras se mantenga la estructura del repositorio.
-    """
-    start = start.resolve()
-    for p in [start] + list(start.parents):
-        if (p / "src").is_dir():
-            return p
-    return start.parent
-
-
-def load_config_json(config_path: Path) -> Dict[str, Any]:
-    if not config_path.exists():
-        raise FileNotFoundError(f"No existe el archivo de configuración: {config_path}")
-
-    text = config_path.read_text(encoding="utf-8").strip()
-    if not text:
-        raise ValueError(f"El archivo de configuración está vacío: {config_path}")
-
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"JSON inválido en {config_path}: {exc}") from exc
-
-    if not isinstance(data, dict):
-        raise ValueError(f"El config JSON debe ser un objeto raíz: {config_path}")
-
-    return data
-
-
-def resolve_path(root: Path, maybe_rel: str) -> Path:
-    p = Path(maybe_rel)
-    return (root / p).resolve() if not p.is_absolute() else p.resolve()
-
-
-def period_ids(period: str) -> tuple[str, str]:
-    """
-    Devuelve:
-      - yyyymm para carpetas  -> '202601'
-      - yymm   para archivos  -> '2601'
-
-    Acepta:
-      - '2026-01'
-      - '202601'
-      - '2601'
-    """
-    s = period.strip()
-
-    m = PERIOD_RE.match(s)
-    if m:
-        yyyy = m.group("y")
-        mm = m.group("m")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{yyyy}{mm}", f"{yyyy[2:]}{mm}"
-
-    m = YYYYMM_RE.match(s)
-    if m:
-        yyyy = m.group("y")
-        mm = m.group("m")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"{yyyy}{mm}", f"{yyyy[2:]}{mm}"
-
-    m = YYMM_RE.match(s)
-    if m:
-        yy = m.group("yy")
-        mm = m.group("mm")
-        if not (1 <= int(mm) <= 12):
-            raise ValueError(f"Mes inválido en periodo: {period}")
-        return f"20{yy}{mm}", f"{yy}{mm}"
-
-    raise ValueError(
-        f"Formato de periodo no reconocido: '{period}'. Usa 'YYYY-MM', 'YYYYMM' o 'YYMM'."
-    )
 
 
 def normalize_barra(value: Any) -> str:
@@ -402,7 +321,7 @@ def extract_cmg_targets(
     ]
 
     manifest: Dict[str, Any] = {
-        "created_at_utc": _utc_now_iso(),
+        "created_at_utc": utc_now_iso(),
         "period": {
             "yyyymm": yyyymm,
             "yymm": yymm,
@@ -479,6 +398,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Target 'BARRA:TENSION' o 'BARRA:TENSION:ZONA'. Repetible. Si se usa, sobreescribe targets del config.",
     )
 
+    parser.add_argument(
+        "--contract-config",
+        type=str,
+        default=None,
+        help=(
+            "Perfil contractual TOML. Por defecto utiliza el contrato "
+            "productivo configurado en el repositorio."
+        ),
+    )
     parser.add_argument("--raw-dir", type=str, default=None, help="Override del directorio raw.")
     parser.add_argument("--processed-dir", type=str, default=None, help="Override del directorio processed.")
     parser.add_argument("--log-level", type=str, default="INFO", help="DEBUG, INFO, WARNING, ERROR")
@@ -489,10 +417,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_arg_parser().parse_args()
 
-    logging.basicConfig(
-        level=getattr(logging, args.log_level.upper(), logging.INFO),
-        format="%(asctime)s | %(levelname)s | %(message)s",
-    )
+    configure_logging(args.log_level)
 
     script_path = Path(__file__).resolve()
     repo_root = find_project_root(script_path.parent)
@@ -535,15 +460,43 @@ def main() -> None:
 
     output_dir = (processed_dir / yyyymm / domain_subdir / stage_15min).resolve()
 
+    contract_path = (
+        resolve_path(repo_root, args.contract_config)
+        if args.contract_config
+        else None
+    )
+    project_config = load_project_configuration(
+        repo_root,
+        contract_path=contract_path,
+    )
     targets_cli = parse_targets_from_cli(args.target)
     if targets_cli:
         targets = targets_cli
-        LOGGER.info("Targets desde CLI: %s", [(t.barra, t.tension, t.zona) for t in targets])
+        LOGGER.warning(
+            "Se utilizará override CLI de puntos de oferta: %s",
+            [(t.barra, t.tension, t.zona) for t in targets],
+        )
     else:
-        targets = load_targets_from_config(config.get("targets") or [])
-        LOGGER.info("Targets desde config: %s", [(t.barra, t.tension, t.zona) for t in targets])
+        targets = [
+            Target(
+                barra=point.source_bar_name,
+                tension=point.tension_kv,
+                zona=point.zone.value.lower(),
+                role="barra_oferta_contractual",
+            )
+            for point in project_config.contract.offer_points
+        ]
+        LOGGER.info(
+            "Puntos de oferta desde contrato %s: %s",
+            project_config.contract.contract_id,
+            [(t.barra, t.tension, t.zona) for t in targets],
+        )
 
-    methodology_cfg = config.get("methodology") or {}
+    methodology_cfg = {
+        **(config.get("methodology") or {}),
+        "contract_id": project_config.contract.contract_id,
+        "contract_config": str(project_config.contract_path),
+    }
 
     manifest = extract_cmg_targets(
         input_path=input_path,

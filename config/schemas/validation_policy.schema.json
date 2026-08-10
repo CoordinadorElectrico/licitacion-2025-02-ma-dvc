@@ -1,0 +1,266 @@
+{
+  "$defs": {
+    "RuntimeCompatibilityConfig": {
+      "additionalProperties": false,
+      "description": "Capacidades que el runtime productivo actual puede ejecutar.",
+      "properties": {
+        "require_exact_zone_set": {
+          "default": true,
+          "title": "Require Exact Zone Set",
+          "type": "boolean"
+        },
+        "supported_zone_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supported Zone Ids",
+          "type": "array"
+        },
+        "supports_dvc": {
+          "default": true,
+          "title": "Supports Dvc",
+          "type": "boolean"
+        },
+        "supports_ma": {
+          "default": true,
+          "title": "Supports Ma",
+          "type": "boolean"
+        },
+        "supports_power": {
+          "default": false,
+          "title": "Supports Power",
+          "type": "boolean"
+        },
+        "zone_aggregation_model": {
+          "const": "fixed_z2_z3",
+          "default": "fixed_z2_z3",
+          "title": "Zone Aggregation Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "supported_zone_ids"
+      ],
+      "title": "RuntimeCompatibilityConfig",
+      "type": "object"
+    },
+    "ValidationScanConfig": {
+      "additionalProperties": false,
+      "description": "Política de lectura eficiente para artefactos voluminosos.",
+      "properties": {
+        "batch_rows": {
+          "exclusiveMinimum": 0,
+          "title": "Batch Rows",
+          "type": "integer"
+        },
+        "delimiter": {
+          "maxLength": 1,
+          "minLength": 1,
+          "title": "Delimiter",
+          "type": "string"
+        },
+        "encoding": {
+          "minLength": 1,
+          "title": "Encoding",
+          "type": "string"
+        },
+        "io_buffer_bytes": {
+          "exclusiveMinimum": 0,
+          "title": "Io Buffer Bytes",
+          "type": "integer"
+        },
+        "max_examples": {
+          "exclusiveMinimum": 0,
+          "title": "Max Examples",
+          "type": "integer"
+        },
+        "min_rows_per_second": {
+          "exclusiveMinimum": 0,
+          "title": "Min Rows Per Second",
+          "type": "number"
+        },
+        "sample_every_rows": {
+          "exclusiveMinimum": 0,
+          "title": "Sample Every Rows",
+          "type": "integer"
+        },
+        "sample_first_rows": {
+          "minimum": 0,
+          "title": "Sample First Rows",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sample_first_rows",
+        "sample_every_rows",
+        "max_examples",
+        "encoding",
+        "delimiter",
+        "batch_rows",
+        "io_buffer_bytes",
+        "min_rows_per_second"
+      ],
+      "title": "ValidationScanConfig",
+      "type": "object"
+    },
+    "ValidationTolerances": {
+      "additionalProperties": false,
+      "description": "Tolerancias numéricas explícitas y versionables.",
+      "properties": {
+        "decimal_abs": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Decimal Abs"
+        },
+        "dvc_usd_abs": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Dvc Usd Abs"
+        },
+        "energy_kwh_abs": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Energy Kwh Abs"
+        },
+        "energy_mwh_abs": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Energy Mwh Abs"
+        },
+        "factor_sum_abs": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Factor Sum Abs"
+        },
+        "price_usd_mwh_abs": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Price Usd Mwh Abs"
+        }
+      },
+      "required": [
+        "decimal_abs",
+        "price_usd_mwh_abs",
+        "factor_sum_abs",
+        "energy_kwh_abs",
+        "energy_mwh_abs",
+        "dvc_usd_abs"
+      ],
+      "title": "ValidationTolerances",
+      "type": "object"
+    },
+    "WarningPolicy": {
+      "description": "Tratamiento normativo de un resultado global WARNING.",
+      "enum": [
+        "allow",
+        "reject"
+      ],
+      "title": "WarningPolicy",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Perfil de controles aplicable a una licitación.",
+  "properties": {
+    "official_acceptance_requires_pass": {
+      "default": true,
+      "title": "Official Acceptance Requires Pass",
+      "type": "boolean"
+    },
+    "policy_id": {
+      "pattern": "^[a-z0-9][a-z0-9_]*$",
+      "title": "Policy Id",
+      "type": "string"
+    },
+    "require_clean_run": {
+      "default": true,
+      "title": "Require Clean Run",
+      "type": "boolean"
+    },
+    "require_performance_gate": {
+      "default": true,
+      "title": "Require Performance Gate",
+      "type": "boolean"
+    },
+    "require_postseal_verification": {
+      "default": true,
+      "title": "Require Postseal Verification",
+      "type": "boolean"
+    },
+    "runtime": {
+      "$ref": "#/$defs/RuntimeCompatibilityConfig"
+    },
+    "scan": {
+      "$ref": "#/$defs/ValidationScanConfig"
+    },
+    "schema_version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "tolerances": {
+      "$ref": "#/$defs/ValidationTolerances"
+    },
+    "warning_policy": {
+      "$ref": "#/$defs/WarningPolicy",
+      "default": "allow"
+    }
+  },
+  "required": [
+    "schema_version",
+    "policy_id",
+    "tolerances",
+    "scan",
+    "runtime"
+  ],
+  "title": "ValidationPolicy",
+  "type": "object"
+}

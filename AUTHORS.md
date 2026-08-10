@@ -2,24 +2,25 @@
 
 ## Desarrollo técnico principal
 
-**Álvaro Arteaga**  
-Coordinador Eléctrico Nacional  
+**Álvaro Arteaga**
+
+Coordinador Eléctrico Nacional
+
 Correo institucional: `alvaro.arteaga@coordinador.cl`
 
 Responsabilidades principales:
 
-- diseño de la metodología computacional;
+- diseño metodológico computacional;
 - arquitectura y desarrollo del sistema;
-- implementación de los cálculos MA y DVC;
-- construcción del calendario operacional;
-- validación de resultados;
-- documentación técnica y operativa;
-- preparación de publicaciones y entregables institucionales.
+- implementación y validación MA/DVC;
+- calendario operacional, schemas y corridas inmutables;
+- CI, rendimiento, publicación y paquetes oficiales;
+- documentación técnica y operativa.
 
-## Titularidad institucional
+## Titularidad
 
-El reconocimiento de autoría técnica no modifica la titularidad, las condiciones de uso ni los derechos que correspondan al Coordinador Eléctrico Nacional conforme a sus políticas, contratos y normativa aplicable.
+La identificación de autoría no modifica la titularidad ni los derechos que correspondan al Coordinador Eléctrico Nacional. Consulte `NOTICE.md`.
 
-## Contribuciones futuras
+## Contribuciones posteriores
 
-Las contribuciones posteriores deberán quedar identificadas mediante el historial Git, Pull Requests revisados y, cuando corresponda, actualización de este archivo.
+Toda contribución debe quedar trazada mediante Git y Pull Request. Este archivo se actualiza cuando una contribución sostenida justifique reconocimiento explícito; los aportes puntuales permanecen registrados en el historial.
