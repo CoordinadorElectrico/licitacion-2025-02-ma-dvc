@@ -141,6 +141,15 @@ class RunWorkspaceBuilder:
         performance_budget = (
             self.project.repo_root / "config" / "performance" / "budgets.toml"
         ).resolve()
+        external_package_config = (
+            self.project.repo_root / "config" / "external_package.toml"
+        ).resolve()
+        schema_paths = tuple(
+            sorted(
+                (self.project.repo_root / "config" / "schemas").rglob("*.json"),
+                key=lambda item: item.as_posix(),
+            )
+        )
         source_config_paths = tuple(
             dict.fromkeys(
                 (
@@ -152,6 +161,8 @@ class RunWorkspaceBuilder:
                     self.project.validation_path.resolve(),
                     *(path.resolve() for path in source_bundle.paths),
                     *((performance_budget,) if performance_budget.is_file() else ()),
+                    *((external_package_config,) if external_package_config.is_file() else ()),
+                    *(path.resolve() for path in schema_paths),
                 )
             )
         )
@@ -185,6 +196,7 @@ class RunWorkspaceBuilder:
                 self.project.repo_root / "uv.lock",
                 self.project.repo_root / "requirements.txt",
                 self.project.repo_root / "MANIFEST.in",
+                self.project.repo_root / ".python-version",
             )
             if path.is_file()
         )

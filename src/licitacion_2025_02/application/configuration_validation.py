@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import tomllib
 from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
+from pydantic import ValidationError
+
 from ..domain.contract import ZoneId
+from ..domain.packages import ExternalPackageConfig
 from ..domain.period import Period
 from ..domain.reference_data import CpiObservation
 from ..infrastructure.hashing import sha256_file
@@ -280,6 +284,32 @@ def validate_project_configuration(
         )
     )
 
+    package_config_path = project.repo_root / "config" / "external_package.toml"
+    package_error: str | None = None
+    try:
+        if not package_config_path.is_file():
+            raise FileNotFoundError(package_config_path)
+        ExternalPackageConfig.model_validate(
+            tomllib.loads(package_config_path.read_text(encoding="utf-8"))
+        )
+    except (OSError, tomllib.TOMLDecodeError, ValidationError, ValueError) as exc:
+        package_error = str(exc)
+    checks.append(
+        ConfigurationCheck(
+            check_id="package.external_configuration",
+            status="FAIL" if package_error else "PASS",
+            message=(
+                "La configuración del paquete oficial único es válida."
+                if package_error is None
+                else "La configuración del paquete oficial es inválida o está ausente."
+            ),
+            details={
+                "path": package_config_path.relative_to(project.repo_root).as_posix(),
+                "error": package_error,
+            },
+        )
+    )
+
     source_hashes = {
         "contract": sha256_file(project.contract_path),
         "calendar": sha256_file(project.calendar_path),
@@ -287,6 +317,11 @@ def validate_project_configuration(
         "modulation_registry": sha256_file(project.modulation_registry_path),
         "tender_specification": sha256_file(project.tender_path),
         "validation_policy": sha256_file(project.validation_path),
+        **(
+            {"external_package": sha256_file(package_config_path)}
+            if package_config_path.is_file()
+            else {}
+        ),
         "cpi_dataset": project.cpi_dataset.sha256,
         **{f"modulation_dataset:{key}": value for key, value in modulation_hashes.items()},
         **{

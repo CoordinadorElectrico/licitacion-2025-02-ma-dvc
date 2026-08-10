@@ -195,9 +195,9 @@ motor y parámetros de validación de las rutas rápidas.
 `config/performance/budgets.toml` contiene umbrales mínimos de publicación. Una corrida que no los
 aprueba puede conservarse para diagnóstico, pero no queda `VALIDATED` ni puede publicarse.
 
-La comparación formal v0.3/v0.4 se realizará en Fase 12 con la misma máquina, los mismos insumos,
-tres repeticiones frías y tres calientes. Se exige razón de duración `v0.4 / v0.3 <= 1,0` tanto para
-el workflow central como para la duración total con reproducibilidad.
+La comparación formal v0.3/v0.4 utiliza la misma máquina, los mismos insumos, tres repeticiones
+frías y tres calientes. Se exige razón de duración `v0.4 / v0.3 <= 1,0` tanto para el workflow
+central como para la duración total con reproducibilidad.
 
 ## 11. Publicación
 
@@ -232,8 +232,31 @@ runs/_published/licitacion_2025_02/202606/<run_id>/
 `current.json` identifica la publicación vigente y puede apuntar a una nueva publicación posterior;
 los directorios publicados permanecen inmutables.
 
+## 11.1 Paquete oficial mensual
 
-## 11.1 Validación formal de la corrida
+El paquete externo se construye solamente desde la publicación vigente, nunca desde `reports/`
+mutable ni desde una corrida no publicada:
+
+```bat
+ma-dvc package 2026-06 --contract licitacion_2025_02 --run <run_id>
+```
+
+La salida única queda en `packages/official/<contract_id>/<YYYYMM>/` e incluye un ZIP y su sidecar
+SHA-256. El paquete contiene informe, datos canónicos, parámetros, controles, manifests,
+configuración, schemas, software y SBOM; excluye insumos brutos y material local. Verifique antes
+de distribuir:
+
+```bat
+ma-dvc verify "packages\official\licitacion_2025_02\202606\<paquete>.zip"
+certutil -hashfile "packages\official\licitacion_2025_02\202606\<paquete>.zip" SHA256
+```
+
+El comando no sobrescribe un paquete existente y exige Git limpio, publicación `current` y
+verificación integral de la fuente. La política de empaquetado y los JSON Schema se leen del
+snapshot de código/configuración de la misma corrida publicada; por ello, una publicación creada
+antes de incorporar esta capacidad debe regenerarse y publicarse nuevamente antes de empaquetar.
+
+## 11.2 Validación formal de la corrida
 
 Antes de publicar, inspeccione los tres informes generados dentro de la corrida:
 

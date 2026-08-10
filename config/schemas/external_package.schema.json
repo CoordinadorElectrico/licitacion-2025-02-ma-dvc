@@ -1,0 +1,251 @@
+{
+  "$defs": {
+    "ExternalPackageContents": {
+      "additionalProperties": false,
+      "description": "Contenido obligatorio del único paquete oficial.",
+      "properties": {
+        "include_canonical_dvc_15min": {
+          "const": true,
+          "default": true,
+          "title": "Include Canonical Dvc 15Min",
+          "type": "boolean"
+        },
+        "include_canonical_dvc_hourly": {
+          "const": true,
+          "default": true,
+          "title": "Include Canonical Dvc Hourly",
+          "type": "boolean"
+        },
+        "include_canonical_ma_15min": {
+          "const": true,
+          "default": true,
+          "title": "Include Canonical Ma 15Min",
+          "type": "boolean"
+        },
+        "include_input_hash_manifest": {
+          "const": true,
+          "default": true,
+          "title": "Include Input Hash Manifest",
+          "type": "boolean"
+        },
+        "include_json_schemas": {
+          "const": true,
+          "default": true,
+          "title": "Include Json Schemas",
+          "type": "boolean"
+        },
+        "include_lockfile": {
+          "const": true,
+          "default": true,
+          "title": "Include Lockfile",
+          "type": "boolean"
+        },
+        "include_official_report": {
+          "const": true,
+          "default": true,
+          "title": "Include Official Report",
+          "type": "boolean"
+        },
+        "include_reporting_aggregates": {
+          "const": true,
+          "default": true,
+          "title": "Include Reporting Aggregates",
+          "type": "boolean"
+        },
+        "include_requirements": {
+          "const": true,
+          "default": true,
+          "title": "Include Requirements",
+          "type": "boolean"
+        },
+        "include_source_archive": {
+          "const": true,
+          "default": true,
+          "title": "Include Source Archive",
+          "type": "boolean"
+        },
+        "include_source_configuration": {
+          "const": true,
+          "default": true,
+          "title": "Include Source Configuration",
+          "type": "boolean"
+        },
+        "include_spdx_sbom": {
+          "const": true,
+          "default": true,
+          "title": "Include Spdx Sbom",
+          "type": "boolean"
+        },
+        "include_validation_summary": {
+          "const": true,
+          "default": true,
+          "title": "Include Validation Summary",
+          "type": "boolean"
+        },
+        "include_wheel": {
+          "const": true,
+          "default": true,
+          "title": "Include Wheel",
+          "type": "boolean"
+        }
+      },
+      "title": "ExternalPackageContents",
+      "type": "object"
+    },
+    "ExternalPackagePolicy": {
+      "additionalProperties": false,
+      "description": "Política única de publicación externa.",
+      "properties": {
+        "include_git_directory": {
+          "const": false,
+          "default": false,
+          "title": "Include Git Directory",
+          "type": "boolean"
+        },
+        "include_legacy": {
+          "const": false,
+          "default": false,
+          "title": "Include Legacy",
+          "type": "boolean"
+        },
+        "include_personal_paths": {
+          "const": false,
+          "default": false,
+          "title": "Include Personal Paths",
+          "type": "boolean"
+        },
+        "include_raw_inputs": {
+          "const": false,
+          "default": false,
+          "title": "Include Raw Inputs",
+          "type": "boolean"
+        },
+        "include_virtual_environment": {
+          "const": false,
+          "default": false,
+          "title": "Include Virtual Environment",
+          "type": "boolean"
+        },
+        "require_clean_packager_git": {
+          "const": true,
+          "default": true,
+          "title": "Require Clean Packager Git",
+          "type": "boolean"
+        },
+        "require_current_publication": {
+          "const": true,
+          "default": true,
+          "title": "Require Current Publication",
+          "type": "boolean"
+        },
+        "require_validated": {
+          "const": true,
+          "default": true,
+          "title": "Require Validated",
+          "type": "boolean"
+        },
+        "single_package_only": {
+          "const": true,
+          "default": true,
+          "title": "Single Package Only",
+          "type": "boolean"
+        },
+        "source": {
+          "const": "published_immutable_run",
+          "default": "published_immutable_run",
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "title": "ExternalPackagePolicy",
+      "type": "object"
+    },
+    "ExternalPackageSecurity": {
+      "additionalProperties": false,
+      "description": "Límites de seguridad declarativos del paquete.",
+      "properties": {
+        "max_compression_ratio": {
+          "exclusiveMinimum": 0,
+          "title": "Max Compression Ratio",
+          "type": "number"
+        },
+        "max_files": {
+          "exclusiveMinimum": 0,
+          "title": "Max Files",
+          "type": "integer"
+        },
+        "max_member_gib": {
+          "exclusiveMinimum": 0,
+          "title": "Max Member Gib",
+          "type": "integer"
+        },
+        "max_uncompressed_gib": {
+          "exclusiveMinimum": 0,
+          "title": "Max Uncompressed Gib",
+          "type": "integer"
+        },
+        "scan_text_for_personal_paths": {
+          "const": true,
+          "default": true,
+          "title": "Scan Text For Personal Paths",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "max_files",
+        "max_uncompressed_gib",
+        "max_member_gib",
+        "max_compression_ratio"
+      ],
+      "title": "ExternalPackageSecurity",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Configuración tipada del único paquete oficial mensual.",
+  "properties": {
+    "archive_name_template": {
+      "title": "Archive Name Template",
+      "type": "string"
+    },
+    "contents": {
+      "$ref": "#/$defs/ExternalPackageContents"
+    },
+    "output_root": {
+      "title": "Output Root",
+      "type": "string"
+    },
+    "package_type": {
+      "const": "official_monthly_ma_dvc",
+      "default": "official_monthly_ma_dvc",
+      "title": "Package Type",
+      "type": "string"
+    },
+    "policy": {
+      "$ref": "#/$defs/ExternalPackagePolicy"
+    },
+    "report_name_template": {
+      "title": "Report Name Template",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "security": {
+      "$ref": "#/$defs/ExternalPackageSecurity"
+    }
+  },
+  "required": [
+    "output_root",
+    "archive_name_template",
+    "report_name_template",
+    "policy",
+    "contents",
+    "security"
+  ],
+  "title": "ExternalPackageConfig",
+  "type": "object"
+}
