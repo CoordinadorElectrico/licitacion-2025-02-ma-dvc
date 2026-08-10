@@ -53,6 +53,9 @@ jobs:
       - name: Mypy estricto
         run: uv run --locked mypy
 
+      - name: Verificar documentación y gobernanza
+        run: uv run --locked python -m tools.docs.check_documentation
+
       - name: Validar configuración contractual
         run: uv run --locked python tools/config/validate_configuration.py
 

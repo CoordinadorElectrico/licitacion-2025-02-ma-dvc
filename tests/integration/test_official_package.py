@@ -233,6 +233,11 @@ exclude = ["licitacion_2025_02.legacy*"]
 """,
         encoding="utf-8",
     )
+    (source_repo / "README.md").write_text("# Fuente de cálculo\n", encoding="utf-8")
+    (source_repo / "AUTHORS.md").write_text("# Autoría\n", encoding="utf-8")
+    source_docs = source_repo / "docs"
+    source_docs.mkdir()
+    (source_docs / "GUIA_OPERADOR.md").write_text("# Guía\n", encoding="utf-8")
     (source_repo / "MANIFEST.in").write_text("include README.md\n", encoding="utf-8")
     (source_repo / "uv.lock").write_text(
         (
@@ -712,6 +717,9 @@ def test_official_package_is_single_verifiable_and_deterministic(tmp_path: Path)
         with zipfile.ZipFile(archive.open(source_archives[0])) as source_archive:
             assert not any("legacy" in name.casefold() for name in source_archive.namelist())
             assert "src/licitacion_2025_02/__init__.py" in source_archive.namelist()
+            assert "README.md" in source_archive.namelist()
+            assert "AUTHORS.md" in source_archive.namelist()
+            assert "docs/GUIA_OPERADOR.md" in source_archive.namelist()
         assert not any("legacy" in name.casefold() for name in names)
         assert not any(name.startswith("runs/") for name in names)
         workbook_bytes = archive.read(

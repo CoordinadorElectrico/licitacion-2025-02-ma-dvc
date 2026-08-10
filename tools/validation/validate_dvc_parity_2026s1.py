@@ -273,7 +273,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("_runs/fase7_paridad_dvc"),
+        default=Path("_runs/dvc_parity_2026s1"),
     )
     parser.add_argument(
         "--period",

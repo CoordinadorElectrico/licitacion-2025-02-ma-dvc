@@ -1,376 +1,142 @@
 # Licitación de Suministro 2025/02 — MA y DVC
 
-Aplicación Python para calcular mensualmente el **Mecanismo Especial de Ajuste de Precios (MA)** y la **Diferencia de Valorización del Contrato (DVC)** de la Licitación de Suministro 2025/02.
+Motor Python auditable para calcular, validar, publicar y empaquetar mensualmente el **Mecanismo Especial de Ajuste de Precios (MA)** y la **Diferencia de Valorización del Contrato (DVC)** de la Licitación de Suministro 2025/02.
 
-> Repositorio privado de uso institucional del Coordinador Eléctrico Nacional.
+> Repositorio institucional del Coordinador Eléctrico Nacional. El acceso al código no reemplaza las autorizaciones aplicables a datos, resultados o distribución externa.
 
-## Propósito
+## Estado del producto
 
-El sistema implementa un proceso reproducible y auditable para:
+| Elemento | Estado |
+|---|---|
+| Versión en preparación | `0.4.0` |
+| Baseline estable anterior | `0.3.1` |
+| Python | `3.12` |
+| CLI | `ma-dvc` |
+| Núcleo | Windows y Linux |
+| Excel | Presentación y control opcional; no es el motor económico |
+| Resultado oficial | Corrida inmutable publicada + paquete mensual verificable |
 
-```text
-CMg 15min
-→ PrecioEnergía, PCi y MAi
-→ retiros asignados al contrato
-→ factores de referenciación y pérdidas
-→ energía en punto de compra
-→ energía equivalente
-→ DVC 15min
-→ DVC horario operacional
-→ DVC mensual
+La rama `dev` contiene el candidato de release. La publicación definitiva de `v0.4.0` se realiza únicamente después de UAT, aprobación institucional y cierre de los asuntos indicados en [NOTICE.md](NOTICE.md).
+
+## Alcance económico
+
+```mermaid
+flowchart TD
+    A[CMg 15 min] --> B[Precio de energía indexado]
+    B --> C[PCi y MAi por zona e intervalo]
+    D[Retiros regulados] --> E[Asignación contractual]
+    E --> F[Referenciación y pérdidas]
+    F --> G[Modulación y energía equivalente]
+    C --> H[DVC por intervalo de 15 min]
+    G --> H
+    H --> I[Consolidación horaria operacional]
+    I --> J[DVC mensual]
 ```
 
-La regla económica central es:
+La regla central es **valorizar primero cada intervalo operacional de 15 minutos y consolidar después**. El timestamp es auxiliar; la identidad temporal productiva es `fecha_operacional + hora_operacional + cuarto_hora`.
 
-```text
-valorizar cada intervalo de 15 minutos
-→ consolidar después a hora y mes
-```
+## Perfil Licitación 2025/02
 
-## Estado de `v0.4.0`
+| Parámetro | Configuración productiva |
+|---|---|
+| Contrato | `licitacion_2025_02` |
+| Adjudicatario | Enel Generación Chile S.A. |
+| Suministro | 1 de enero a 31 de diciembre de 2026 |
+| Precio base | `98.699 US$/MWh` |
+| Indexación | `a1 = 0`, `a2 = 1`, CPI de EE. UU. |
+| Ventana CPI | 6 meses, con rezago contractual de 3 meses |
+| PMMe | `86.072 US$/MWh` |
+| Zona 2 | Alto Jahuel 220 kV |
+| Zona 3 | Charrúa 220 kV |
+| Granularidad productiva | 15 minutos |
 
-La versión en desarrollo incorpora:
+La fuente ejecutable de estos valores es `config/contracts/licitacion_2025_02.toml`; los valores derivados no deben duplicarse en scripts ni planillas.
 
-- paquete Python instalable y comando `ma-dvc`;
-- configuración contractual tipada;
-- CPI y modulación con trazabilidad y vigencia;
-- calendario operacional para días de 23, 24 y 25 horas;
-- motor de PrecioEnergía, PCi y MAi en Python puro;
-- artefactos productivos con schema versionado;
-- motor DVC modular y testeable;
-- fronteras voluminosas optimizadas con presupuestos de rendimiento;
-- corridas inmutables con `run_id`, snapshots, manifests, verificación y publicación;
-- controles de paridad contra el baseline de enero–junio de 2026.
-
-La versión estable publicada continúa siendo `v0.3.1` hasta completar el proceso de release.
-
-## Metodología
-
-### Precio de energía indexado
-
-El precio mensual se deriva desde el precio base adjudicado y la ventana CPI definida por el contrato:
-
-```text
-PrecioEnergía(m)
-=
-P0 × [a1 × Index_1(m)/Index_1(0) + a2 × Index_2(m)/Index_2(0)]
-```
-
-Para la Licitación 2025/02:
-
-```text
-P0 = 98,699 US$/MWh
-a1 = 0
-a2 = 1
-ventana CPI = 6 meses
-rezago = 3 meses
-```
-
-### Mecanismo de ajuste
-
-Con `PMMe = 86,072 US$/MWh`, los límites se derivan desde la configuración:
-
-```text
-0,3 × PMMe = 25,8216
-0,5 × PMMe = 43,0360
-1,5 × PMMe = 129,1080
-1,7 × PMMe = 146,3224
-```
-
-Para cada intervalo:
-
-```text
-MAi = PCi − PrecioEnergía(m)
-```
-
-### Energía equivalente y DVC
-
-```text
-E_asignada = E_retiro × factor_asignacion
-E_referenciada_k = E_asignada × FR_k
-E_punto_compra_k = E_referenciada_k × factor_perdidas
-factor_modulacion_k = fm_k / fm_PO
-Eeq_k [MWh] = E_punto_compra_k [kWh] × factor_modulacion_k / -1000
-DVC_k [US$] = Eeq_k [MWh] × MAi [US$/MWh]
-```
-
-La DVC horaria es la suma de los intervalos ya valorizados.
-
-## Instalación
-
-Requisitos:
-
-```text
-Windows 11 o Linux para el núcleo Python
-Python 3.12
-uv 0.12.x
-Microsoft Excel solo para controles opcionales y revisión de reportes
-```
+## Inicio rápido
 
 Desde CMD de Windows:
 
 ```bat
-cd /d "C:\Trabajo\licitacion-2025-02-ma-dvc"
-uv sync --extra dev --locked
-call ".venv\Scripts\activate.bat"
+cd /d C:\Trabajo\licitacion-2025-02-ma-dvc
+uv sync --locked --extra dev
+call .venv\Scripts\activate.bat
 ma-dvc version
+ma-dvc config check --contract licitacion_2025_02
 ```
 
-Esperado:
-
-```text
-ma-dvc 0.4.0-dev
-```
-
-## Configuración
-
-La fuente contractual principal es:
-
-```text
-config/contracts/licitacion_2025_02.toml
-```
-
-Referencias:
-
-```text
-config/calendar/exceptions.toml
-config/references/cpi.toml
-config/references/modulation.toml
-inputs/reference/
-```
-
-Validación:
-
-```bat
-ma-dvc config check
-```
-
-Los parámetros críticos se derivan desde el perfil contractual; no deben duplicarse en scripts, gráficos o fórmulas Excel.
-
-## Operación mensual
-
-La ejecución productiva crea una carpeta nueva e inmutable por intento. Antes de calcular:
+Preparar y ejecutar un mes:
 
 ```bat
 ma-dvc doctor 2026-06 --contract licitacion_2025_02
 ma-dvc plan 2026-06 --contract licitacion_2025_02
-```
-
-Corrida completa:
-
-```bat
 ma-dvc run 2026-06 --contract licitacion_2025_02
 ```
 
-La salida queda segregada por contrato, período y `run_id`:
+El comando `run` crea una corrida nueva e inmutable:
 
 ```text
-runs/licitacion_2025_02/202606/<run_id>/
+runs/<contract_id>/<YYYYMM>/<run_id>/
 ```
 
-Cada corrida registra snapshots o referencias de insumos, configuración efectiva, código,
-intermedios, outputs, logs, validaciones, entorno y un `run_manifest.json` sellado con SHA-256.
-Una corrida anterior nunca se reabre ni se sobrescribe.
-
-Inspección, verificación y publicación explícita:
+Validar, verificar, publicar y empaquetar:
 
 ```bat
-ma-dvc runs list 2026-06
-ma-dvc runs show 2026-06 --run <run_id>
+ma-dvc validate run 2026-06 --contract licitacion_2025_02 --run <run_id>
 ma-dvc verify "runs\licitacion_2025_02\202606\<run_id>"
-ma-dvc publish 2026-06 --run <run_id>
-```
-
-`publish` solo acepta una corrida completa, `VALIDATED`, verificada, producida desde Git limpio,
-con insumos inmovilizados y presupuestos mínimos de rendimiento aprobados. La corrida sellada no
-se modifica: la publicación crea un registro inmutable separado y actualiza únicamente un puntero
-`current.json`.
-
-El entregable externo es un único paquete oficial mensual, construido exclusivamente desde la
-publicación vigente bajo `runs/_published`:
-
-```bat
+ma-dvc publish 2026-06 --contract licitacion_2025_02 --run <run_id>
 ma-dvc package 2026-06 --contract licitacion_2025_02 --run <run_id>
 ma-dvc verify "packages\official\licitacion_2025_02\202606\<paquete>.zip"
 ```
 
-El ZIP reúne el informe Excel consolidado, CSV canónicos, parámetros aplicados, controles,
-manifest de insumos por hash, configuración fuente, schemas, código soportado, wheel, lockfile,
-requirements, SBOM SPDX y checksums. No incorpora insumos brutos, rutas personales, `.git`,
-`.venv`, respaldos ni código legacy. El hash del ZIP se entrega en un sidecar externo para evitar
-una dependencia circular.
+`publish` y `package` rechazan corridas incompletas, no validadas, no verificables, producidas con Git dirty o construidas desde insumos no inmovilizados.
 
-El modo anterior que escribe directamente en `data/` y `reports/` queda disponible solo para
-diagnóstico transitorio:
+## Entregables
 
-```bat
-ma-dvc run 2026-06 --in-place
-```
+Una corrida aprobada conserva:
 
-No es publicable.
+- configuración efectiva y código que produjo el cálculo;
+- snapshots o referencias controladas de los insumos;
+- artefactos canónicos MA/DVC;
+- logs, métricas, controles y manifests SHA-256;
+- `run_manifest.json` y su sidecar;
+- publicación inmutable y puntero `current.json`.
 
-Guía operativa: `docs/OPERACION_MENSUAL.md`.
+El paquete mensual oficial es único para todos los destinatarios autorizados. Incluye el informe Excel values-only, datos canónicos permitidos, parámetros, controles, configuración, schemas, wheel, fuente productiva, lockfile, SBOM y checksums. Excluye datos raw, rutas personales, `.git`, `.venv`, respaldos y código legacy.
 
+## Documentación
 
-## Controles formales
+| Necesidad | Documento |
+|---|---|
+| Ejecutar, configurar y resolver incidencias | [Guía del operador](docs/GUIA_OPERADOR.md) |
+| Comprender las fórmulas MA/DVC | [Especificación metodológica](docs/ESPECIFICACION_METODOLOGICA.md) |
+| Consumir artefactos y schemas | [Contrato de datos](docs/CONTRATO_DATOS.md) |
+| Comprender componentes y fronteras | [Arquitectura](docs/ARQUITECTURA.md) |
+| Pruebas, validaciones, cobertura y rendimiento | [Validaciones y controles](docs/VALIDACIONES_Y_CONTROLES.md) |
+| Replicar el cálculo fuera del entorno original | [Replicabilidad externa](docs/REPLICABILIDAD_EXTERNA.md) |
+| Publicar y distribuir resultados | [Publicación de resultados](docs/PUBLICACION_RESULTADOS.md) |
+| Roles, cambios, soporte y decisiones institucionales | [Gobernanza](docs/GOBERNANZA.md) |
+| Alcance pendiente de la release | [Roadmap v0.4.0](docs/ROADMAP_V0.4.0.md) |
+| Decisiones de arquitectura | [ADR](docs/adr/README.md) |
+| Cambios por versión | [CHANGELOG](CHANGELOG.md) |
+| Uso, titularidad y límites | [NOTICE](NOTICE.md) |
+| Reporte privado de vulnerabilidades | [SECURITY](SECURITY.md) |
+| Contribuciones | [CONTRIBUTING](CONTRIBUTING.md) |
 
-Cada corrida completa ejecuta controles independientes de versiones anteriores y genera:
+## Principios no negociables
 
-```text
-validation/validation_report.json
-validation/validation_report.csv
-validation/validation_report.xlsx
-```
+1. La configuración contractual es la única fuente de parámetros críticos.
+2. El cálculo económico se realiza en Python con política numérica explícita.
+3. El DVC se valoriza a 15 minutos antes de agregarse.
+4. Una corrida sellada nunca se reabre ni se sobrescribe.
+5. Los resultados oficiales se construyen solo desde una publicación verificada.
+6. Los insumos mensuales y datos raw no se versionan ni se distribuyen por defecto.
+7. Una regresión económica no se resuelve cambiando el baseline o la tolerancia.
+8. Un cambio metodológico requiere especificación, pruebas, ADR y nueva versión.
 
-Las categorías cubren insumos, coherencia licitación–contrato, precio/MA, energía, calendario,
-DVC, rendimiento e integridad. Los estados son `PASS`, `WARNING` y `FAIL`; la política productiva
-exige `PASS` para publicación oficial. La verificación criptográfica posterior al sellado se
-mantiene separada de la elegibilidad previa al sellado.
+## Calidad
 
-```bat
-ma-dvc validate run 2026-06 --run <run_id>
-```
+La integración continua ejecuta Ruff, formato, Mypy estricto, validación de configuración y schemas, documentación canónica, pruebas Windows/Linux, cobertura global y de dominio, regresión económica, rendimiento sintético, build e instalación limpia. El resultado consolidado obligatorio es `CI · gate`.
 
-## Artefactos productivos
+## Gobernanza
 
-Los schemas canónicos `2.0.0` son:
-
-```text
-ma_interval
-assigned_withdrawal_interval
-purchase_point_energy_interval
-dvc_interval
-dvc_hour
-```
-
-Cada CSV declara `schema_version` y `artifact_type`, usa encabezados exactos y se valida mediante Pydantic.
-
-La exportación a layout anterior se origina desde una corrida inmutable validada:
-
-```bat
-ma-dvc export 2026-06 --schema v0.3 --run <run_id>
-ma-dvc verify "exports\v0.3\licitacion_2025_02\202606\<run_id>"
-```
-
-No recalcula resultados ni habilita una metodología alternativa. La salida contiene ocho
-artefactos, `export_manifest.json`, hashes, cardinalidades y una explicación explícita de los
-aliases legacy. El modo `--in-place` se conserva solo como transición no publicable.
-
-## Calendario operacional
-
-La identidad temporal es:
-
-```text
-fecha_operacional + hora_operacional + cuarto_hora
-```
-
-`timestamp_referencia` es auxiliar. Esta definición permite representar correctamente días con cambio de hora.
-
-## Excel
-
-La plantilla MA continúa siendo útil para:
-
-```text
-formato institucional;
-gráficos y presentación;
-control independiente Python/Excel.
-```
-
-Ya no es necesaria para calcular PrecioEnergía, PCi, MAi o DVC. La fuente de verdad es el motor Python y la configuración contractual.
-
-## Reutilización para futuras licitaciones
-
-El núcleo económico está separado del perfil de la Licitación 2025/02. Para una licitación futura con la misma estructura metodológica se deberá crear un nuevo perfil contractual y sus referencias, sin copiar fórmulas dentro de los scripts.
-
-El selector contractual ya está disponible mediante `ma-dvc contracts`, `--contract` y los comandos `plan`/`run`. Cada perfil declara sus parámetros, referencias y archivos de configuración del workflow. Las corridas quedan separadas físicamente por `contract_id`, período y `run_id`. Los schemas horarios actuales reflejan la estructura Z2/Z3; una topología zonal distinta requerirá una evolución explícita del schema, no un cambio oculto.
-
-## Estructura principal
-
-```text
-config/                    configuración contractual y schemas
-inputs/                    maestros y referencias controladas
-src/licitacion_2025_02/
-├── domain/                reglas económicas puras
-├── application/           servicios de aplicación
-├── infrastructure/        archivos, Excel, hashes y logging
-├── steps/                 etapas operativas
-├── pipelines/             orquestadores
-└── legacy/                referencia histórica fuera del producto
-tests/                     pruebas unitarias, integración y regresión
-tools/                     validadores y generadores controlados
-templates/                 plantillas de presentación
-runs/                      corridas inmutables, content store y publicaciones locales
-```
-
-## Calidad y CI
-
-La integración continua ejecuta calidad estática, schemas, pruebas Linux/Windows con Python 3.12,
-puertas de cobertura, regresión 2026S1, benchmarks sintéticos, build y smoke install. El check
-consolidado de aceptación es `CI · gate`. Mientras el repositorio privado opere bajo un plan
-sin protección de ramas, su exigencia se aplica mediante la política manual de merge documentada
-en `docs/PRUEBAS_CI.md`.
-
-Validación local equivalente:
-
-```bat
-uv sync --locked --extra dev
-uv run --locked ruff check .
-uv run --locked ruff format --check .
-uv run --locked mypy
-uv run --locked python -m tools.ci.run_coverage_gate --global-min 80 --domain-min 90
-uv run --locked pytest -q -m performance
-uv run --locked python -m tools.ci.run_smoke_benchmarks
-uv run --locked python -m build
-```
-
-El baseline económico está en `tests/golden/2026S1/expected_totals.json` y no se modifica para
-hacer pasar una prueba. Los benchmarks de CI son alarmas no autoritativas; la comparación formal
-de rendimiento se ejecuta sobre la misma máquina, los mismos insumos y corridas frías/calientes
-repetidas.
-
-Guía completa: `docs/PRUEBAS_CI.md`.
-
-## Documentación esencial
-
-```text
-docs/ESPECIFICACION_METODOLOGICA.md
-docs/CONTRATO_DATOS.md
-docs/ARQUITECTURA.md
-docs/OPERACION_MENSUAL.md
-docs/ESQUEMAS_ARTEFACTOS.md
-docs/PRUEBAS_CI.md
-```
-
-## Datos y resultados
-
-Se versionan:
-
-```text
-src/
-config/
-docs/
-tests/
-tools/
-templates/
-inputs/master/
-inputs/annual/
-inputs/semester/
-inputs/reference/
-```
-
-No se versionan:
-
-```text
-data/raw/
-data/staging/
-data/processed/
-reports/
-inputs/monthly/
-_runs/
-exports/
-.venv/
-```
-
-## Autoría y mantenimiento
-
-El desarrollo técnico principal está registrado en `AUTHORS.md` y `.github/CODEOWNERS`. La titularidad y condiciones de distribución son las que determine el Coordinador Eléctrico Nacional.
+La autoría técnica se registra en [AUTHORS.md](AUTHORS.md) y la revisión del repositorio en [.github/CODEOWNERS](.github/CODEOWNERS). La licencia, autorización de distribución, canal de soporte y contacto de seguridad para la entrega externa deben quedar aprobados institucionalmente antes de la release; la ausencia de un archivo `LICENSE` no concede derechos de uso o redistribución.

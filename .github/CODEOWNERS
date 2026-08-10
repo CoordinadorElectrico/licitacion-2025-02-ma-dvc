@@ -1,9 +1,26 @@
-# Responsable técnico principal del repositorio
+# Responsable técnico actual
 * @AlvaroArteaga
 
-# Áreas críticas
+# Núcleo económico y configuración contractual
 /src/ @AlvaroArteaga
-/config/ @AlvaroArteaga
-/templates/ @AlvaroArteaga
-/docs/ @AlvaroArteaga
+/config/contracts/ @AlvaroArteaga
+/config/tenders/ @AlvaroArteaga
+/config/references/ @AlvaroArteaga
+/config/calendar/ @AlvaroArteaga
+/config/validation/ @AlvaroArteaga
+/config/schemas/ @AlvaroArteaga
+
+# Pruebas, CI y publicación
 /tests/ @AlvaroArteaga
+/tools/ @AlvaroArteaga
+/.github/workflows/ @AlvaroArteaga
+/templates/ @AlvaroArteaga
+
+# Documentación y gobernanza
+/README.md @AlvaroArteaga
+/CHANGELOG.md @AlvaroArteaga
+/SECURITY.md @AlvaroArteaga
+/CONTRIBUTING.md @AlvaroArteaga
+/NOTICE.md @AlvaroArteaga
+/AUTHORS.md @AlvaroArteaga
+/docs/ @AlvaroArteaga
