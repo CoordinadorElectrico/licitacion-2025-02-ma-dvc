@@ -230,6 +230,26 @@ class OperationalCalendarConfig(StrictModel):
             else:
                 month += 1
 
+        events_by_year: dict[str, list[dict[str, object]]] = {}
+        for exception in self.exceptions:
+            expected_hours = list(exception.expected_operational_hours)
+            event: dict[str, object] = {
+                "event_id": exception.event_id,
+                "operational_date": exception.operational_date.isoformat(),
+                "affected_month": f"{exception.operational_date:%Y%m}",
+                "expected_day_hours": len(expected_hours),
+                "expected_day_15min_intervals": (len(expected_hours) * self.intervals_per_hour),
+                "expected_operational_hours": expected_hours,
+                "source_reference": exception.source_reference,
+            }
+            if exception.kind == CalendarExceptionKind.EXTRA_HOUR:
+                event["event_type"] = "day_with_extra_operational_hour"
+            else:
+                event["event_type"] = "day_with_missing_operational_hour"
+                event["expected_missing_operational_hours"] = list(exception.missing_hours)
+
+            events_by_year.setdefault(str(exception.operational_date.year), []).append(event)
+
         return {
             "calendar_model": {
                 "timezone_reference": self.timezone,
@@ -238,6 +258,7 @@ class OperationalCalendarConfig(StrictModel):
                 "expected_month_profiles": profiles,
             },
             "expected_month_profiles": profiles,
+            "known_operational_calendar_events": events_by_year,
             "exceptions": [exception.model_dump(mode="json") for exception in self.exceptions],
         }
 
