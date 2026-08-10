@@ -4,14 +4,9 @@ Todos los cambios relevantes del producto se documentan en este archivo. El proy
 
 ## [Unreleased]
 
-### Documentación y gobernanza
+Sin cambios registrados.
 
-- documentación consolidada alrededor de un README breve y un manual operativo único;
-- políticas de publicación, replicabilidad, validación, seguridad y contribución;
-- checker automático de documentos y enlaces;
-- eliminación de documentación intermedia y componentes históricos del árbol distribuible.
-
-## [0.4.0] — pendiente de release
+## [0.4.0] — 2026-08-09
 
 ### Agregado
 
@@ -43,6 +38,14 @@ Todos los cambios relevantes del producto se documentan en este archivo. El proy
 - escritura Excel streaming y backend `lxml`;
 - fast paths para retiros asignados, energía en punto de compra y DVC;
 - protocolo formal cold/warm frente a `v0.3.1`.
+
+
+### Documentación y gobernanza
+
+- documentación consolidada alrededor de un README breve y una guía operativa única;
+- políticas de publicación, replicabilidad, UAT, release, seguridad y contribución;
+- checker automático de documentos y enlaces;
+- eliminación de documentación intermedia y componentes históricos del árbol distribuible.
 
 ### Seguridad e integridad
 

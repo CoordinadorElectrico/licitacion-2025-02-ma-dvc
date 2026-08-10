@@ -25,6 +25,7 @@ def _minimal_repository(tmp_path: Path) -> Path:
         "docs/REPLICABILIDAD_EXTERNA.md",
         "docs/PUBLICACION_RESULTADOS.md",
         "docs/GOBERNANZA.md",
+        "docs/UAT_Y_RELEASE.md",
         "docs/ROADMAP_V0.4.0.md",
         "docs/adr/README.md",
     )

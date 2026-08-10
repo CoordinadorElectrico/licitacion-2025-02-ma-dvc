@@ -5,7 +5,7 @@ from __future__ import annotations
 from importlib.metadata import PackageNotFoundError, version
 
 DISTRIBUTION_NAME = "licitacion-2025-02-ma-dvc"
-_FALLBACK_VERSION = "0.4.0.dev0"
+_FALLBACK_VERSION = "0.4.0"
 
 
 def installed_version() -> str:
