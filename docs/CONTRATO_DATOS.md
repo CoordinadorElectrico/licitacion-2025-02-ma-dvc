@@ -727,7 +727,7 @@ Los paquetes externos deben:
 
 - omitir rutas locales;
 - excluir credenciales y archivos temporales;
-- separar código, insumos y resultados según audiencia;
+- separar dentro del único paquete oficial el código soportado, el manifest de insumos y los resultados;
 - registrar hashes;
 - incluir únicamente los campos necesarios;
 - respetar las políticas institucionales de información.

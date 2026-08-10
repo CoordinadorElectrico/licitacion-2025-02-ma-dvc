@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import zipfile
 from pathlib import Path
 
 from ..domain.errors import DataContractError
 from ..domain.period import Period, parse_period
 from ..domain.runs import FileRole, PublicationRecord, VerificationReport
 from ..infrastructure.hashing import sha256_file
+from ..infrastructure.package_io import verify_official_package
 from ..infrastructure.run_repository import RunRepository
 from .project_configuration import ProjectConfiguration
 from .run_context import utc_now_iso
@@ -25,12 +27,20 @@ def verify_target(
     resolved = target.resolve()
     repository = RunRepository((repo_root or Path.cwd()).resolve())
     if resolved.is_dir():
+        if (resolved / "manifest" / "package_manifest.json").is_file():
+            return verify_official_package(resolved)
         if (resolved / "export_manifest.json").is_file():
             from .run_legacy_export import verify_legacy_export
 
             return verify_legacy_export(resolved)
         return repository.verify_run(resolved)
     if resolved.is_file() and resolved.suffix.lower() == ".zip":
+        try:
+            with zipfile.ZipFile(resolved) as archive:
+                if "manifest/package_manifest.json" in archive.namelist():
+                    return verify_official_package(resolved)
+        except zipfile.BadZipFile:
+            pass
         return repository.verify_zip(resolved)
     raise ValueError("El objetivo debe ser una carpeta de corrida o un archivo ZIP.")
 

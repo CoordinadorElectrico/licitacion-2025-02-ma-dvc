@@ -9,6 +9,7 @@ from typing import Any
 
 from licitacion_2025_02.domain.calendar_config import OperationalCalendarConfig
 from licitacion_2025_02.domain.contract import ContractConfig
+from licitacion_2025_02.domain.packages import ExternalPackageConfig
 from licitacion_2025_02.domain.reference_data import (
     CpiDatasetConfig,
     CpiObservation,
@@ -21,6 +22,7 @@ from licitacion_2025_02.infrastructure.paths import find_project_root
 
 SCHEMAS: tuple[tuple[str, type[Any]], ...] = (
     ("contract.schema.json", ContractConfig),
+    ("external_package.schema.json", ExternalPackageConfig),
     ("calendar_exceptions.schema.json", OperationalCalendarConfig),
     ("cpi_dataset.schema.json", CpiDatasetConfig),
     ("cpi_observation.schema.json", CpiObservation),

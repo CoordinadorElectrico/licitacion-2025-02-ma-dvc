@@ -258,24 +258,30 @@ Una corrida sellada llega como máximo a `VALIDATED`. La publicación no modific
 una copia inmutable verificada y un `publication_manifest.json` con estado `PUBLISHED`. Solo
 `current.json` es un puntero mutable hacia la publicación vigente.
 
-## 13. Rendimiento como requisito de publicación
+## 13. Paquete oficial externo
+
+`ma-dvc package` consume únicamente la publicación `current` verificada. Construye un único ZIP
+mensual determinístico con informe, artefactos canónicos, parámetros, controles, manifests,
+configuración fuente, schemas y software reproducible. El generador registra por separado el
+commit de cálculo y el commit empaquetador, rechaza rutas personales y material transitorio, y
+produce un sidecar SHA-256 externo. `ma-dvc verify` valida el paquete sin extraerlo.
+
+## 14. Rendimiento como requisito de publicación
 
 Las métricas de los motores rápidos incorporados en Fase 8 se registran dentro del manifest. La
 política `config/performance/budgets.toml` impide publicar una corrida con regresiones críticas
-absolutas. La comparación formal v0.3 frente a v0.4 se ejecutará en Fase 12 sobre la misma máquina,
-los mismos insumos y repeticiones frías/calientes; v0.4 no será aceptada si resulta más lenta.
+absolutas. La comparación formal v0.3 frente a v0.4 utiliza la misma máquina, los mismos insumos y
+repeticiones frías/calientes; v0.4 no se acepta si resulta más lenta.
 
-## 14. Evolución pendiente de v0.4.0
+## 15. Evolución pendiente de v0.4.0
 
 ```text
-controles formales ampliados e inspect
-CI Windows/Linux y regresión golden
-comparación controlada de rendimiento v0.3/v0.4
-paquetes oficiales por audiencia
-UAT enero-junio y release
+curaduría documental y gobernanza externa
+UAT enero-junio por una segunda persona
+release v0.4.0 y publicación controlada
 ```
 
-## 15. Controles formales y compatibilidad
+## 16. Controles formales y compatibilidad
 
 La validación formal se ejecuta sobre los artefactos efectivos del workspace inmutable. El motor
 usa escáneres posicionales y acumuladores streaming para no reintroducir la regresión de

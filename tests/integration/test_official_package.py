@@ -1,0 +1,805 @@
+"""Integración del único paquete oficial construido desde runs/_published."""
+
+from __future__ import annotations
+
+import atexit
+import csv
+import json
+import shutil
+import subprocess
+import tempfile
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
+
+import pytest
+from openpyxl import load_workbook
+
+from licitacion_2025_02.application import official_package as official_package_module
+from licitacion_2025_02.application.official_package import build_official_package
+from licitacion_2025_02.application.project_configuration import ProjectConfiguration
+from licitacion_2025_02.application.run_workspace import combined_file_set_hash
+from licitacion_2025_02.domain.errors import DataContractError
+from licitacion_2025_02.domain.runs import (
+    FileRole,
+    GitMetadata,
+    PublicationRecord,
+    RunLifecycle,
+    RunManifest,
+    RunOptions,
+    RunStatus,
+    RuntimeMetadata,
+    SnapshotMode,
+)
+from licitacion_2025_02.domain.validation import (
+    ValidationCategory,
+    ValidationCheck,
+    ValidationDecision,
+    ValidationReport,
+    ValidationStatus,
+    summarize_checks,
+)
+from licitacion_2025_02.infrastructure.config import write_json_atomic
+from licitacion_2025_02.infrastructure.hashing import sha256_file
+from licitacion_2025_02.infrastructure.package_io import verify_official_package
+from licitacion_2025_02.infrastructure.run_repository import RunRepository
+
+pytestmark = pytest.mark.integration
+_DIGEST = "a" * 64
+_COMMIT = "b" * 40
+
+
+def _write_csv(path: Path, headers: list[str], rows: list[list[object]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream, delimiter=";")
+        writer.writerow(headers)
+        writer.writerows(rows)
+
+
+def _short_test_root(tmp_path: Path) -> Path:
+    """Evita que MAX_PATH de Windows contamine pruebas ajenas a rutas largas."""
+
+    del tmp_path
+    base = Path(__file__).resolve().parents[2] / "_ci" / "f"
+    base.mkdir(parents=True, exist_ok=True)
+    root = Path(tempfile.mkdtemp(prefix="f", dir=base))
+    atexit.register(shutil.rmtree, root, ignore_errors=True)
+    return root
+
+
+def _project(root: Path) -> ProjectConfiguration:
+    return cast(
+        ProjectConfiguration,
+        SimpleNamespace(
+            repo_root=root,
+            contract=SimpleNamespace(contract_id="licitacion_2025_02"),
+            tender=SimpleNamespace(tender_id="licitacion_2025_02"),
+        ),
+    )
+
+
+def _initialize_git(root: Path) -> None:
+    (root / ".gitignore").write_text("runs/\npackages/\n", encoding="utf-8")
+    git = shutil.which("git")
+    if git is None:
+        raise RuntimeError("Git no está disponible para el fixture de integración.")
+    for arguments in (
+        ("init",),
+        ("config", "user.name", "Test"),
+        ("config", "user.email", "test@example.invalid"),
+        ("add", "."),
+        ("commit", "-m", "test fixture"),
+    ):
+        subprocess.run(  # noqa: S603
+            (git, *arguments),
+            cwd=root,
+            check=True,
+            capture_output=True,
+        )
+
+
+def _write_project_files(root: Path) -> Path:
+    (root / "config" / "schemas" / "runs").mkdir(parents=True)
+    (root / "config" / "schemas" / "runs" / "dummy.schema.json").write_text(
+        '{"$schema":"https://json-schema.org/draft/2020-12/schema"}\n',
+        encoding="utf-8",
+    )
+    (root / "config" / "external_package.toml").write_text(
+        """schema_version = "1.0.0"
+package_type = "official_monthly_ma_dvc"
+output_root = "packages/official"
+archive_name_template = "MA_DVC__{contract_id}__{yyyymm}__{run_id}.zip"
+report_name_template = "Informe_Oficial_MA_DVC__{contract_id}__{yyyymm}.xlsx"
+
+[policy]
+source = "published_immutable_run"
+require_current_publication = true
+require_validated = true
+require_clean_packager_git = true
+single_package_only = true
+include_raw_inputs = false
+include_personal_paths = false
+include_legacy = false
+include_git_directory = false
+include_virtual_environment = false
+
+[contents]
+include_official_report = true
+include_canonical_ma_15min = true
+include_canonical_dvc_15min = true
+include_canonical_dvc_hourly = true
+include_reporting_aggregates = true
+include_validation_summary = true
+include_input_hash_manifest = true
+include_source_configuration = true
+include_json_schemas = true
+include_wheel = true
+include_source_archive = true
+include_lockfile = true
+include_requirements = true
+include_spdx_sbom = true
+
+[security]
+max_files = 50000
+max_uncompressed_gib = 50
+max_member_gib = 20
+max_compression_ratio = 2000.0
+scan_text_for_personal_paths = true
+""",
+        encoding="utf-8",
+    )
+    wheel = root / "fake-0.4.0-py3-none-any.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("fake/__init__.py", "__version__ = '0.4.0'\n")
+    _initialize_git(root)
+    return wheel
+
+
+def _published_fixture(root: Path) -> tuple[Path, Path, str]:
+    repository = RunRepository(root, root / "runs")
+    run_id = "202606-20260810T120000Z-abcdef123456"
+    paths = repository.create("licitacion_2025_02", "202606", run_id)
+
+    effective = paths.inputs / "effective" / "config"
+    source_config = paths.inputs / "source" / "repository" / "config"
+    contract_text = """contract_id = "licitacion_2025_02"
+supplier_name = "Enel Generación Chile S.A."
+supply_start = 2026-01-01
+supply_end = 2026-12-31
+price_base_usd_mwh = "98.699"
+
+[ma]
+pmme_usd_mwh = "86.072"
+
+[[offer_points]]
+zone = "Z2"
+official_bar_name = "ALTO JAHUEL"
+tension_kv = 220
+
+[[offer_points]]
+zone = "Z3"
+official_bar_name = "CHARRÚA"
+tension_kv = 220
+"""
+    tender_text = """tender_id = "licitacion_2025_02"
+[award]
+awarded_offer_ids = ["A_B", "C_B"]
+"""
+    methodology = {
+        "methodology": {
+            "methodology_id": "ma_dvc_15min_valoriza_luego_agrega",
+            "calculation_granularity": "15min",
+        },
+        "ma": {"calculation_rule": "aplicar_funcion_ma_por_intervalo_operacional"},
+        "dvc": {
+            "valuation_rule": "DVC_15min = MAi_15min * energia_equivalente_15min",
+            "hourly_consolidation_rule": "suma posterior por hora operacional",
+        },
+    }
+    for base in (effective, source_config):
+        (base / "contracts").mkdir(parents=True, exist_ok=True)
+        (base / "tenders").mkdir(parents=True, exist_ok=True)
+        (base / "workflow").mkdir(parents=True, exist_ok=True)
+        contract_name = "contract.toml" if base == effective else "licitacion_2025_02.toml"
+        tender_name = "tender.toml" if base == effective else "licitacion_2025_02.toml"
+        (base / "contracts" / contract_name).write_text(contract_text, encoding="utf-8")
+        (base / "tenders" / tender_name).write_text(tender_text, encoding="utf-8")
+        write_json_atomic(base / "workflow" / "calculation_methodology.json", methodology)
+    source_repo = paths.inputs / "source" / "repository"
+    source_package = source_repo / "src" / "licitacion_2025_02"
+    source_package.mkdir(parents=True, exist_ok=True)
+    (source_package / "__init__.py").write_text('__version__ = "0.4.0.dev0"\n', encoding="utf-8")
+    legacy = source_package / "legacy"
+    legacy.mkdir()
+    (legacy / "old.py").write_text("raise RuntimeError('legacy')\n", encoding="utf-8")
+    (source_repo / "pyproject.toml").write_text(
+        """[build-system]
+requires = ["setuptools>=80,<83"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "licitacion-2025-02-ma-dvc"
+version = "0.4.0.dev0"
+description = "fixture"
+readme = "README.md"
+requires-python = ">=3.12"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["licitacion_2025_02*"]
+exclude = ["licitacion_2025_02.legacy*"]
+""",
+        encoding="utf-8",
+    )
+    (source_repo / "MANIFEST.in").write_text("include README.md\n", encoding="utf-8")
+    (source_repo / "uv.lock").write_text(
+        (
+            'version = 1\n[[package]]\nname = "openpyxl"\nversion = "3.1.5"\n'
+            'source = { registry = "https://pypi.org/simple" }\n'
+        ),
+        encoding="utf-8",
+    )
+    (source_repo / "requirements.txt").write_text("openpyxl==3.1.5\n", encoding="utf-8")
+    (source_repo / ".python-version").write_text("3.12\n", encoding="utf-8")
+    source_package_config = source_repo / "config" / "external_package.toml"
+    source_package_config.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(root / "config" / "external_package.toml", source_package_config)
+    shutil.copytree(
+        root / "config" / "schemas",
+        source_repo / "config" / "schemas",
+        dirs_exist_ok=True,
+    )
+
+    intermediate = paths.intermediate
+    ma_headers = [
+        "periodo",
+        "fecha_operacional",
+        "hora_operacional",
+        "cuarto_hora",
+        "hora_mes_operacional",
+        "zona",
+        "barra_oferta",
+        "tension_oferta_kv",
+        "cmg_usd_mwh",
+        "precio_energia_indexado_usd_mwh",
+        "pci_usd_mwh",
+        "mai_usd_mwh",
+        "banda_ma",
+        "pmme_usd_mwh",
+    ]
+    for zone, bar, cmg, mai in (
+        ("Z2", "A.JAHUEL", "100", "0.354"),
+        ("Z3", "CHARRUA", "105", "5.354"),
+    ):
+        rows = [
+            [
+                "202606",
+                "2026-06-01",
+                "1",
+                quarter,
+                "1",
+                zone,
+                bar,
+                "220",
+                cmg,
+                "99.646",
+                cmg,
+                mai,
+                "central",
+                "86.072",
+            ]
+            for quarter in range(1, 5)
+        ]
+        _write_csv(
+            intermediate
+            / "data"
+            / "processed"
+            / "202606"
+            / "ma"
+            / "mai_15min"
+            / f"mai_15min__{zone.lower()}__202606.csv",
+            ma_headers,
+            rows,
+        )
+    ma_summary = {
+        "methodology_id": "ma_dvc_15min_valoriza_luego_agrega",
+        "calculation_engine": "python_decimal",
+        "source_granularity": "15min",
+        "output_granularity": "15min",
+        "price_calculation": {
+            "price_base_usd_mwh": "98.699",
+            "coefficient_a1": "0",
+            "coefficient_a2": "1",
+            "index_2_base": "322.774",
+            "index_2_current": "325.870",
+            "index_2_ratio": "1.009591",
+            "price_energy_usd_mwh": "99.646",
+            "index_2_base_window": {
+                "periods": ["2025-04", "2025-05"],
+                "values": ["320", "321"],
+                "average": "320.5",
+            },
+            "index_2_current_window": {
+                "periods": ["2025-10", "2025-11"],
+                "values": ["324", "325"],
+                "average": "324.5",
+            },
+        },
+        "contract_parameters": {
+            "thresholds_usd_mwh": {"lower_cap": "25.8216", "upper_cap": "146.3224"}
+        },
+        "operational_calendar": {"expected_month_profile": {"hours": 720}},
+    }
+    write_json_atomic(
+        intermediate
+        / "data"
+        / "processed"
+        / "202606"
+        / "ma"
+        / "mai_15min"
+        / "mai_15min__202606__resumen.json",
+        ma_summary,
+    )
+
+    assigned_headers = [
+        "zona",
+        "nombre_corto",
+        "metodo_asignacion",
+        "energia_retiro_original_kwh",
+        "energia_asignada_kwh",
+    ]
+    for zone, owner, method, original, assigned in (
+        ("Z2", "EMELCA", "ASIGNACION_DX", "-1000", "-500"),
+        ("Z3", "CGE", "DIRECTO", "-2000", "-2000"),
+    ):
+        _write_csv(
+            intermediate
+            / "data"
+            / "processed"
+            / "202606"
+            / "dvc"
+            / "retiros_asignados_15min"
+            / f"retiros_asignados_15min__{zone.lower()}__202606.csv",
+            assigned_headers,
+            [[zone, owner, method, original, assigned]],
+        )
+    _write_csv(
+        intermediate
+        / "data"
+        / "processed"
+        / "202606"
+        / "dvc"
+        / "asignacion"
+        / "factores_asignacion_dx__202606.csv",
+        ["nombre_corto", "factor_licitacion_2025_02"],
+        [["EMELCA", "0.5"], ["CGE", "1"]],
+    )
+    _write_csv(
+        intermediate
+        / "data"
+        / "staging"
+        / "202606"
+        / "dvc"
+        / "reference"
+        / "fr_normalizados__2026S1.csv",
+        ["punto_retiro", "punto_compra", "factor"],
+        [["R1", "P1", "1"]],
+    )
+    _write_csv(
+        intermediate
+        / "data"
+        / "staging"
+        / "202606"
+        / "dvc"
+        / "reference"
+        / "factores_perdidas__202606.csv",
+        ["sistema", "factor_perdida"],
+        [["A", "1.02"]],
+    )
+    modulation = (
+        paths.inputs / "snapshots" / "inputs" / "reference" / "modulation" / "modulacion.csv"
+    )
+    _write_csv(
+        modulation,
+        ["barra", "factor"],
+        [["ALTO JAHUEL 220", "1"], ["CHARRÚA 220", "1"]],
+    )
+
+    outputs = paths.outputs / "reports" / "dvc" / "202606"
+    dvc_hour_headers = [
+        "periodo",
+        "fecha_operacional",
+        "hora_operacional",
+        "hora_mes_operacional",
+        "energia_equivalente_z2_mwh",
+        "energia_equivalente_z3_mwh",
+        "energia_equivalente_total_mwh",
+        "dvc_z2_usd",
+        "dvc_z3_usd",
+        "dvc_total_usd",
+    ]
+    _write_csv(
+        outputs / "dvc_horario__202606.csv",
+        dvc_hour_headers,
+        [["202606", "2026-06-01", "1", "1", "1.0", "2.0", "3.0", "0.354", "10.708", "11.062"]],
+    )
+    _write_csv(
+        outputs / "dvc_15min__202606.csv",
+        [
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "zona",
+            "energia_equivalente_mwh",
+            "mai_usd_mwh",
+            "dvc_usd",
+        ],
+        [["202606", "2026-06-01", "1", "1", "Z2", "0.25", "0.354", "0.0885"]],
+    )
+    dvc_summary = {
+        "methodology": {"valuation_rule": "DVC15 = Eeq15 * MAi15"},
+        "operational_calendar": {
+            "calendar_config": (
+                "C:/Trabajo/licitacion-2025-02-ma-dvc/config/operational_calendar.toml"
+            )
+        },
+        "metrics": {
+            "DVC_zona2_usd": "0.354",
+            "DVC_zona3_usd": "10.708",
+            "DVC_total_usd": "11.062",
+            "energia_eq_z2_mwh": "1",
+            "energia_eq_z3_mwh": "2",
+            "energia_eq_total_mwh": "3",
+            "operational_hours_observed": 1,
+            "fmPO_Z2": "1",
+            "fmPO_Z3": "1",
+        },
+        "references": {
+            "contract_config": (
+                "C:/Trabajo/licitacion-2025-02-ma-dvc/config/contracts/licitacion_2025_02.toml"
+            ),
+            "modulation": {
+                "dataset_id": "mod",
+                "path": "inputs/reference/modulation/modulacion.csv",
+                "sha256": sha256_file(modulation),
+            },
+        },
+    }
+    write_json_atomic(outputs / "dvc_resumen__202606.json", dvc_summary)
+
+    check = ValidationCheck(
+        check_id="integration.package",
+        category=ValidationCategory.RUN_INTEGRITY,
+        status=ValidationStatus.PASS,
+        title="Integridad",
+        message="PASS",
+        source_files=("outputs/reports/dvc/202606/dvc_resumen__202606.json",),
+    )
+    validation = ValidationReport(
+        report_id="validation-202606-package",
+        contract_id="licitacion_2025_02",
+        tender_id="licitacion_2025_02",
+        period="202606",
+        run_id=run_id,
+        generated_at_utc="2026-08-10T12:10:00+00:00",
+        status=ValidationStatus.PASS,
+        policy_id="default",
+        policy_sha256=_DIGEST,
+        artifact_set_sha256=_DIGEST,
+        duration_seconds=1,
+        rows_scanned=1,
+        rows_per_second=1,
+        checks=(check,),
+        summary=summarize_checks([check]),
+        decision=ValidationDecision(
+            preseal_eligible=True,
+            formal_status_accepted=True,
+            performance_gate_passed=True,
+            clean_run=True,
+            postseal_verification_status="PENDING",
+            publishable=False,
+        ),
+        performance_gate={"status": "PASS"},
+    )
+    write_json_atomic(
+        paths.validation / "validation_report.json",
+        validation.model_dump(mode="json"),
+    )
+
+    records = (
+        *repository.records_for_tree(paths.run_dir, paths.inputs, FileRole.INPUT),
+        *repository.records_for_tree(paths.run_dir, paths.intermediate, FileRole.INTERMEDIATE),
+        *repository.records_for_tree(paths.run_dir, paths.outputs, FileRole.OUTPUT),
+        *repository.records_for_tree(paths.run_dir, paths.validation, FileRole.VALIDATION),
+    )
+    manifest = RunManifest(
+        run_id=run_id,
+        contract_id="licitacion_2025_02",
+        period="202606",
+        status=RunStatus.VALIDATED,
+        sealed=True,
+        complete=True,
+        publishable=True,
+        application_version="0.4.0.dev0",
+        git=GitMetadata(
+            available=True,
+            commit=_COMMIT,
+            short_commit=_COMMIT[:12],
+            branch="dev",
+            dirty=False,
+            status_sha256=_DIGEST,
+            diff_sha256=_DIGEST,
+        ),
+        runtime=RuntimeMetadata(
+            operator="operator",
+            hostname="host",
+            platform="Windows",
+            python_version="3.12.3",
+            python_implementation="CPython",
+            python_executable="python.exe",
+            dependency_fingerprint=_DIGEST,
+            dependency_count=2,
+        ),
+        options=RunOptions(
+            from_stage="ma",
+            to_stage="reportes",
+            full_run=True,
+            dry_run=False,
+            force=False,
+            resume=False,
+            allow_dirty=False,
+            snapshot_mode=SnapshotMode.CONTENT_STORE,
+        ),
+        lifecycle=RunLifecycle(
+            started_at_utc="2026-08-10T12:00:00+00:00",
+            finished_at_utc="2026-08-10T12:10:00+00:00",
+            duration_seconds=600,
+        ),
+        configuration_set_sha256=_DIGEST,
+        effective_configuration_set_sha256=_DIGEST,
+        source_set_sha256=_DIGEST,
+        template_sha256=_DIGEST,
+        input_set_sha256=_DIGEST,
+        output_set_sha256=combined_file_set_hash(
+            tuple(
+                record
+                for record in records
+                if record.role in {FileRole.OUTPUT, FileRole.VALIDATION}
+            )
+        ),
+        schema_versions={"dvc_interval": "2.0.0"},
+        files=records,
+    )
+    repository.seal(paths, manifest)
+    publication = PublicationRecord(
+        publication_id="202606-20260810T121000Z",
+        contract_id=manifest.contract_id,
+        period=manifest.period,
+        run_id=manifest.run_id,
+        published_at_utc="2026-08-10T12:10:00+00:00",
+        operator="operator",
+        run_manifest_sha256=sha256_file(paths.manifest),
+        output_set_sha256=manifest.output_set_sha256,
+        files=tuple(
+            record for record in records if record.role in {FileRole.OUTPUT, FileRole.VALIDATION}
+        ),
+    )
+    destination = repository.publish(paths.run_dir, publication)
+    assert repository.verify_run(destination).passed
+    return destination, repository.runs_root, run_id
+
+
+def _tamper_zip(source: Path, destination: Path) -> None:
+    with zipfile.ZipFile(source) as input_archive, zipfile.ZipFile(destination, "w") as output:
+        for info in input_archive.infolist():
+            payload = input_archive.read(info.filename)
+            if info.filename == "datos/dvc_horario__202606.csv":
+                payload += b"tampered\n"
+            output.writestr(info, payload)
+
+
+def test_build_wheel_isolates_uv_output_side_files(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = _short_test_root(tmp_path)
+    source_repository = root / "source-repository"
+    output_dir = root / "software"
+    source_repository.mkdir()
+
+    monkeypatch.setattr(shutil, "which", lambda _name: "uv")
+
+    def fake_prepare(
+        _source_repository: Path,
+        destination: Path,
+        _run: RunManifest,
+    ) -> Path:
+        return destination
+
+    def fake_run(
+        command: list[str],
+        **_kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
+        build_dist = Path(command[command.index("--out-dir") + 1])
+        build_dist.mkdir(parents=True, exist_ok=True)
+        (build_dist / ".gitignore").write_text("*\n", encoding="utf-8")
+        wheel = build_dist / "fake-0.4.0-py3-none-any.whl"
+        with zipfile.ZipFile(wheel, "w") as archive:
+            archive.writestr("fake.txt", "fixture")
+        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(
+        official_package_module,
+        "_prepare_calculation_source",
+        fake_prepare,
+    )
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    run = cast(RunManifest, SimpleNamespace(run_id="fixture"))
+    wheel = official_package_module._build_wheel(source_repository, output_dir, run)
+
+    assert wheel == output_dir / "fake-0.4.0-py3-none-any.whl"
+    assert wheel.is_file()
+    assert not (output_dir / ".gitignore").exists()
+    assert sorted(path.name for path in output_dir.iterdir()) == [wheel.name]
+
+
+def test_official_package_is_single_verifiable_and_deterministic(tmp_path: Path) -> None:
+    tmp_path = _short_test_root(tmp_path)
+    root = tmp_path / "repo"
+    root.mkdir()
+    wheel = _write_project_files(root)
+    _, runs_root, run_id = _published_fixture(root)
+
+    first = build_official_package(
+        _project(root),
+        "2026-06",
+        run_id,
+        runs_root=runs_root,
+        output_dir=tmp_path / "out-a",
+        wheel_path=wheel,
+    )
+    second = build_official_package(
+        _project(root),
+        "202606",
+        run_id,
+        runs_root=runs_root,
+        output_dir=tmp_path / "out-b",
+        wheel_path=wheel,
+    )
+
+    assert first.verification.passed
+    assert verify_official_package(first.archive).passed
+    assert first.archive_sha256 == second.archive_sha256
+    tampered = tmp_path / "tampered.zip"
+    _tamper_zip(first.archive, tampered)
+    tampered_report = verify_official_package(tampered)
+    assert not tampered_report.passed
+    assert "datos/dvc_horario__202606.csv" in tampered_report.mismatched_files
+    with zipfile.ZipFile(first.archive) as archive:
+        names = set(archive.namelist())
+        assert "manifest/package_manifest.json" in names
+        assert "reporte/Informe_Oficial_MA_DVC__licitacion_2025_02__202606.xlsx" in names
+        assert "metadata/input_manifest.json" in names
+        external_dvc_summary = json.loads(
+            archive.read("datos/dvc_resumen__202606.json").decode("utf-8")
+        )
+        assert external_dvc_summary["references"]["contract_config"] == "licitacion_2025_02.toml"
+        assert (
+            external_dvc_summary["operational_calendar"]["calendar_config"]
+            == "operational_calendar.toml"
+        )
+        assert "C:/Trabajo/" not in json.dumps(external_dvc_summary)
+        assert "software/sbom.spdx.json" in names
+        assert "metadata/expected_result.json" in names
+        assert "config/external_package.toml" in names
+        package_manifest = json.loads(
+            archive.read("manifest/package_manifest.json").decode("utf-8")
+        )
+        assert package_manifest["tender_id"] == "licitacion_2025_02"
+        sbom = json.loads(archive.read("software/sbom.spdx.json").decode("utf-8"))
+        assert len(sbom["documentDescribes"]) == 1
+        root_spdx = sbom["documentDescribes"][0]
+        assert any(package["SPDXID"] == root_spdx for package in sbom["packages"])
+        source_identity = json.loads(archive.read("metadata/source_identity.json").decode("utf-8"))
+        assert source_identity["schema_origin"] == "published_run_snapshot"
+        assert source_identity["package_policy_origin"] == "published_run_snapshot"
+        source_archives = [name for name in names if name.startswith("software/source__")]
+        assert len(source_archives) == 1
+        with zipfile.ZipFile(archive.open(source_archives[0])) as source_archive:
+            assert not any("legacy" in name.casefold() for name in source_archive.namelist())
+            assert "src/licitacion_2025_02/__init__.py" in source_archive.namelist()
+        assert not any("legacy" in name.casefold() for name in names)
+        assert not any(name.startswith("runs/") for name in names)
+        workbook_bytes = archive.read(
+            "reporte/Informe_Oficial_MA_DVC__licitacion_2025_02__202606.xlsx"
+        )
+    workbook_path = tmp_path / "report.xlsx"
+    workbook_path.write_bytes(workbook_bytes)
+    workbook = load_workbook(workbook_path, read_only=True, data_only=True)
+    assert workbook.sheetnames[:4] == ["Portada", "Resumen", "Metodologia", "Parametros"]
+    assert "DVC_15min" in workbook.sheetnames
+    assert "Asignacion_Energia" in workbook.sheetnames
+    assert "Energia_Equivalente" in workbook.sheetnames
+    assert "Fuentes" in workbook.sheetnames
+    assert "Controles" in workbook.sheetnames
+    workbook.close()
+
+
+@pytest.mark.parametrize(
+    ("relative_path", "missing_path"),
+    (
+        (
+            Path("config/external_package.toml"),
+            "inputs/source/repository/config/external_package.toml",
+        ),
+        (
+            Path("config/schemas/runs/dummy.schema.json"),
+            "inputs/source/repository/config/schemas/runs/dummy.schema.json",
+        ),
+    ),
+)
+def test_official_package_rejects_publication_missing_policy_or_schemas(
+    tmp_path: Path,
+    relative_path: Path,
+    missing_path: str,
+) -> None:
+    tmp_path = _short_test_root(tmp_path)
+    root = tmp_path / "repo"
+    root.mkdir()
+    wheel = _write_project_files(root)
+    publication, runs_root, run_id = _published_fixture(root)
+    target = publication / "inputs" / "source" / "repository" / relative_path
+    target.chmod(0o666)
+    target.unlink()
+
+    with pytest.raises(DataContractError, match="no supera verificación") as captured:
+        build_official_package(
+            _project(root),
+            "2026-06",
+            run_id,
+            runs_root=runs_root,
+            output_dir=tmp_path / "out",
+            wheel_path=wheel,
+        )
+    assert missing_path in str(captured.value)
+
+
+def test_official_package_requires_published_source(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    wheel = _write_project_files(root)
+    with pytest.raises(FileNotFoundError, match="ma-dvc publish"):
+        build_official_package(
+            _project(root),
+            "2026-06",
+            "202606-unknown",
+            runs_root=root / "runs",
+            output_dir=tmp_path / "out",
+            wheel_path=wheel,
+        )
+
+
+def test_official_package_rejects_non_current_publication(tmp_path: Path) -> None:
+    tmp_path = _short_test_root(tmp_path)
+    root = tmp_path / "repo"
+    root.mkdir()
+    wheel = _write_project_files(root)
+    publication, runs_root, run_id = _published_fixture(root)
+    current = publication.parent / "current.json"
+    payload = json.loads(current.read_text(encoding="utf-8"))
+    payload["run_id"] = "202606-superseding-run"
+    write_json_atomic(current, payload)
+
+    with pytest.raises(DataContractError, match="publicación vigente"):
+        build_official_package(
+            _project(root),
+            "2026-06",
+            run_id,
+            runs_root=runs_root,
+            output_dir=tmp_path / "out",
+            wheel_path=wheel,
+        )
