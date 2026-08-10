@@ -1,0 +1,314 @@
+# Guía del operador
+
+## 1. Objetivo y audiencia
+
+Esta guía explica cómo preparar, ejecutar, validar, publicar y empaquetar el cálculo mensual MA/DVC de la Licitación de Suministro 2025/02. Está orientada a operadores, revisores técnicos y responsables de continuidad que no necesitan conocer la implementación interna.
+
+La fuente de verdad es la corrida inmutable producida por `ma-dvc`; los archivos `data/` y `reports/` del modo `--in-place` son solo diagnósticos.
+
+## 2. Qué calcula el sistema
+
+El proceso determina para cada intervalo operacional de 15 minutos:
+
+1. precio mensual indexado del contrato;
+2. PCi y MAi por zona;
+3. retiro regulado atribuible a la licitación;
+4. energía referenciada y ajustada por pérdidas;
+5. energía equivalente en punto de compra;
+6. DVC por intervalo, hora operacional, zona y mes.
+
+Para distribuidoras no directas se aplica la asignación mensual DX/MCYF. CGE Z2 y CGE Z3 se tratan como asignación directa porque la fuente operacional ya identifica su participación de la licitación.
+
+## 3. Requisitos
+
+```text
+Python 3.12
+uv 0.12.2 compatible con el lockfile
+Git disponible
+espacio libre suficiente para snapshots
+Windows 11 o Linux para el núcleo
+Microsoft Excel solo para revisión o validación COM opcional
+```
+
+En Windows use CMD, no mezcle comandos de PowerShell en la misma línea salvo que se indique.
+
+## 4. Instalación y comprobación
+
+```bat
+cd /d C:\Trabajo\licitacion-2025-02-ma-dvc
+uv sync --locked --extra dev
+call .venv\Scripts\activate.bat
+ma-dvc version --verbose
+ma-dvc contracts list
+ma-dvc contracts show licitacion_2025_02
+ma-dvc config check --contract licitacion_2025_02
+```
+
+Una advertencia de CPI futuro puede ser aceptable si el mes procesado tiene una ventana completa. Un `FAIL` impide operar.
+
+## 5. Variables del período
+
+Para junio de 2026:
+
+```bat
+set "PERIOD=2026-06"
+set "YYYYMM=202606"
+set "YYMM=2606"
+set "CONTRACT=licitacion_2025_02"
+```
+
+Convenciones:
+
+```text
+YYYYMM  carpetas y artefactos mensuales
+YYMM    nombres heredados de ciertos archivos fuente
+S1/S2   semestre operacional, por ejemplo 2026S1
+```
+
+## 6. Dónde se configuran los parámetros
+
+| Archivo | Responsabilidad | Cuándo cambiarlo |
+|---|---|---|
+| `config/contracts/licitacion_2025_02.toml` | precio base, indexación, PMMe, bandas, puntos de oferta, signos y tolerancias | solo ante antecedente contractual aprobado |
+| `config/tenders/licitacion_2025_02.toml` | zonas, distribuidoras, métodos de asignación, ofertas y fuentes de datos | cambio estructural de licitación |
+| `config/references/cpi.toml` | registro, vigencia, archivo y SHA-256 del CPI | incorporación o sustitución oficial |
+| `inputs/reference/cpi/cpi_cne.csv` | observaciones mensuales CPI y su fuente | cuando existe un nuevo valor trazable |
+| `config/references/modulation.toml` | datasets de modulación y vigencias | nueva resolución o período de aplicación |
+| `inputs/reference/modulation/` | factores de modulación versionados | junto con el registro y hash |
+| `config/calendar/exceptions.toml` | días con 23/25 horas y cobertura | cambio oficial o corrección documentada |
+| `config/validation/default.toml` | severidades y tolerancias de validación | cambio de política aprobado |
+| `config/performance/budgets.toml` | presupuestos mínimos de publicación | cambio sustentado por benchmark formal |
+| `config/external_package.toml` | contenido y seguridad del paquete oficial | cambio de política de distribución |
+| `config/*.json` | rutas y nombres de etapas operativas | evolución de workflow, no dato mensual |
+
+No duplique estos valores en código, scripts ad hoc o planillas. Cuando cambia una referencia con SHA-256, actualice archivo y registro en el mismo commit.
+
+## 7. Insumos requeridos
+
+### 7.1 Mensuales y raw
+
+Para `{YYYYMM}` y `{YYMM}`:
+
+```text
+data/raw/{YYYYMM}/cmg/cmg{YYMM}_15min_formateado.csv
+
+data/raw/{YYYYMM}/balance/
+├── Medidas_Valorizadas_15min_Norte Distribución.csv
+└── Medidas_Valorizadas_15min_Sur Distribución.csv
+
+inputs/monthly/{YYYYMM}/dvc/asignacion_dx/
+└── Asignacion DX {YYMM}Def.csv
+```
+
+Los nombres exactos de los balances se leen desde `config/dvc_extract_retiros.json`.
+
+### 7.2 Semestrales
+
+Para `{SEMESTER}`, por ejemplo `2026S1`:
+
+```text
+inputs/semester/{SEMESTER}/dvc/factores_referenciacion/
+└── FR_Tablas_1erSem2026.xlsx
+
+inputs/semester/{SEMESTER}/dvc/diccionario_barras_retiro/
+└── diccionario_barras_retiro_fr__{SEMESTER}.csv
+
+inputs/semester/{SEMESTER}/dvc/puntos_compra/
+└── puntos_compra_licitacion_2025_02__{SEMESTER}.csv
+```
+
+Para segundo semestre, el workbook configurado es `FR_Tablas_2doSem2026.xlsx`.
+
+### 7.3 Anuales
+
+```text
+inputs/annual/{YYYY}/dvc/restricciones_cge/
+└── restricciones_puntos_compra_cge__{YYYY}.csv
+
+inputs/annual/{YYYY}/dvc/perdidas_zonales/
+└── {YYYY}-ART-Perdidas Zonales.xlsx
+```
+
+### 7.4 Versionados
+
+```text
+inputs/master/dvc/propietarios_objetivo_licitacion_2025_02.csv
+inputs/reference/cpi/cpi_cne.csv
+inputs/reference/modulation/*.csv
+templates/ma/MA_Licitacion2025_02_template.xlsx
+```
+
+## 8. Reglas para recibir o corregir un insumo
+
+1. Conserve el nombre y la versión recibida fuera de Git cuando sea mensual.
+2. No edite silenciosamente el archivo una vez iniciada una corrida.
+3. Si existe una corrección, incorpórela como nuevo insumo y cree una nueva corrida.
+4. No reutilice un `run_id` ni sobrescriba una publicación.
+5. Verifique período, encabezados, codificación y cardinalidad antes de ejecutar.
+6. No agregue archivos raw o mensuales al repositorio.
+
+## 9. Diagnóstico previo
+
+```bat
+ma-dvc doctor %PERIOD% --contract %CONTRACT%
+```
+
+`doctor` revisa Git, versión de Python, archivos requeridos, permisos, espacio libre, hardlinks, longitudes de ruta y presupuesto de snapshot. Revise cada `WARNING`; un `FAIL` bloquea la operación.
+
+Luego:
+
+```bat
+ma-dvc plan %PERIOD% --contract %CONTRACT%
+```
+
+El plan valida el grafo y muestra etapas `READY`, `CACHED`, `STALE` o `BLOCKED` sin calcular.
+
+## 10. Corrida productiva
+
+```bat
+ma-dvc run %PERIOD% --contract %CONTRACT%
+```
+
+El modo predeterminado usa `content_store`, inmoviliza inputs por SHA-256 y crea:
+
+```text
+runs/{contract_id}/{YYYYMM}/{run_id}/
+├── inputs/
+├── intermediate/
+├── outputs/
+├── logs/
+├── validation/
+├── internal/
+├── run_manifest.json
+└── run_manifest.sha256
+```
+
+Estados principales:
+
+| Estado | Significado |
+|---|---|
+| `VALIDATED` | completa, validada y elegible para publicación |
+| `COMPLETED` | completa pero no publicable por política |
+| `FAILED` | sellada con error y evidencia disponible |
+
+Use `--allow-dirty` o `--snapshot-mode reference` solo para diagnóstico; esas corridas no son publicables.
+
+## 11. Reanudación y rango parcial
+
+Una reanudación siempre crea un nuevo `run_id`:
+
+```bat
+ma-dvc run %PERIOD% --contract %CONTRACT% --resume
+```
+
+Con padre explícito:
+
+```bat
+ma-dvc run %PERIOD% --contract %CONTRACT% --parent-run <run_id> --from perdidas
+```
+
+La reutilización se rechaza si cambió código, configuración, input, output o identidad contractual. `--resume` y `--force` no se combinan.
+
+## 12. Inspección y verificación
+
+```bat
+ma-dvc runs list %PERIOD% --contract %CONTRACT%
+ma-dvc runs show %PERIOD% --contract %CONTRACT% --run <run_id>
+ma-dvc verify "runs\%CONTRACT%\%YYYYMM%\<run_id>"
+```
+
+`verify` recalcula hashes, tamaños, sidecars, rutas seguras y archivos inesperados. Un PASS de verificación confirma integridad, no aprobación regulatoria.
+
+## 13. Validación formal
+
+```bat
+ma-dvc validate run %PERIOD% --contract %CONTRACT% --run <run_id>
+```
+
+Revise dentro de `validation/`:
+
+```text
+validation_report.json
+validation_report.csv
+validation_report.xlsx
+```
+
+La decisión pre-sellado y la verificación post-sellado se mantienen separadas. Para publicar se exige corrida completa, `VALIDATED`, manifest íntegro y gates de política en PASS.
+
+## 14. Publicación
+
+```bat
+ma-dvc publish %PERIOD% --contract %CONTRACT% --run <run_id>
+```
+
+La publicación crea una copia inmutable bajo:
+
+```text
+runs/_published/{contract_id}/{YYYYMM}/{run_id}/
+```
+
+`current.json` identifica la publicación vigente; las anteriores permanecen disponibles. Nunca elimine una publicación reemplazada mientras sea parte de la trazabilidad.
+
+## 15. Paquete oficial
+
+```bat
+ma-dvc package %PERIOD% --contract %CONTRACT% --run <run_id>
+```
+
+Solo se empaqueta la publicación `current`. Verifique:
+
+```bat
+ma-dvc verify "packages\official\%CONTRACT%\%YYYYMM%\<paquete>.zip"
+certutil -hashfile "packages\official\%CONTRACT%\%YYYYMM%\<paquete>.zip" SHA256
+```
+
+El ZIP y su sidecar deben distribuirse juntos. La guía de distribución está en [Publicación de resultados](PUBLICACION_RESULTADOS.md).
+
+## 16. Modo diagnóstico `--in-place`
+
+```bat
+ma-dvc run %PERIOD% --contract %CONTRACT% --in-place
+```
+
+Escribe en `data/` y `reports/`, no crea una evidencia publicable y no debe usarse para resultados oficiales.
+
+## 17. Exportación de compatibilidad
+
+```bat
+ma-dvc export %PERIOD% --contract %CONTRACT% --schema v0.3 --run <run_id>
+ma-dvc verify "exports\v0.3\%CONTRACT%\%YYYYMM%\<run_id>"
+```
+
+La exportación no recalcula y no constituye una metodología alternativa.
+
+## 18. Incidencias frecuentes
+
+| Síntoma | Acción |
+|---|---|
+| `doctor` informa input faltante | corrija la ruta exacta del período; no use un archivo de otro mes |
+| Git dirty | confirme cambios, commit o restaure; no use `--allow-dirty` para publicación |
+| ventana CPI incompleta | incorpore la observación oficial y actualice el hash |
+| modulación ambigua | revise vigencias en `config/references/modulation.toml` |
+| factor FR no suma 1 | revise workbook, diccionario y restricciones CGE |
+| ruta Windows extensa | use una raíz corta para `--runs-dir` y ejecute nuevamente `doctor` |
+| corrida fallida | inspeccione logs y cree una nueva corrida; no edite la anterior |
+| paquete rechazado | revise `package.json` y el archivo exacto indicado por el verificador |
+| resultado distinto al baseline | detenga publicación y compare artefactos canónicos antes de ajustar tolerancias |
+
+## 19. Checklist de cierre mensual
+
+```text
+[ ] Configuración PASS o WARNING justificado
+[ ] Doctor PASS
+[ ] Plan PASS
+[ ] Run sellada y VALIDATED
+[ ] Verify PASS
+[ ] Validation formal PASS
+[ ] Revisión de MA/DVC y parámetros
+[ ] Publish PASS
+[ ] Current apunta al run correcto
+[ ] Package PASS
+[ ] SHA sidecar verificado
+[ ] Evidencia respaldada por canal institucional
+[ ] Git permanece limpio
+```

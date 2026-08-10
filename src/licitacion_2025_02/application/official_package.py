@@ -169,6 +169,14 @@ def _prepare_calculation_source(
         "requirements.txt",
         "MANIFEST.in",
         ".python-version",
+        "README.md",
+        "AUTHORS.md",
+        "CHANGELOG.md",
+        "CONTRIBUTING.md",
+        "SECURITY.md",
+        "NOTICE.md",
+        ".github/CODEOWNERS",
+        ".github/PULL_REQUEST_TEMPLATE.md",
     }
     for source in sorted(path for path in source_repository.rglob("*") if path.is_file()):
         relative = source.relative_to(source_repository)
@@ -176,6 +184,9 @@ def _prepare_calculation_source(
             if "legacy" in {part.casefold() for part in relative.parts}:
                 continue
             if relative.suffix != ".py":
+                continue
+        elif relative.parts[0] == "docs":
+            if relative.suffix != ".md":
                 continue
         elif relative.as_posix() not in allowed_root_files:
             continue

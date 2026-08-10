@@ -55,7 +55,15 @@ repos:
         language: system
         pass_filenames: false
         files: >-
-          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration|integration|performance)/.*\.py|tools/(config|validation|schemas|ci)/.*\.py)$
+          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration|integration|performance)/.*\.py|tools/(config|validation|schemas|ci|docs)/.*\.py)$
+
+      - id: documentation-governance
+        name: documentación · estructura, enlaces y gobernanza
+        entry: uv run --locked --extra dev python -m tools.docs.check_documentation
+        language: system
+        pass_filenames: false
+        files: >-
+          ^(README\.md|CHANGELOG\.md|SECURITY\.md|CONTRIBUTING\.md|NOTICE\.md|AUTHORS\.md|MANIFEST\.in|pyproject\.toml|docs/.*\.md|\.github/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)|tools/docs/.*\.py|tests/(unit/tools/test_documentation|architecture/test_documentation_governance)\.py)$
 
       - id: pytest-coverage-gates
         name: pytest · cobertura global 80 % y dominio 90 %

@@ -194,7 +194,7 @@
       "schema_version_field": "schema_version",
       "artifact_type_field": "artifact_type",
       "qualified_schema_id_rule": "{artifact_type}@{schema_version}",
-      "run_id_policy": "run_id se registra en manifests desde la Fase 9 y no se repite en cada fila tabular"
+      "run_id_policy": "run_id se registra en manifests y no se repite en cada fila tabular"
     },
     "canonical_artifacts": {
       "ma_interval": {

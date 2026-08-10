@@ -1,307 +1,308 @@
 # Arquitectura técnica
 
-## Licitación de Suministro 2025/02 — MA y DVC
+## 1. Objetivo
 
-La aplicación separa reglas económicas, orquestación, infraestructura y reportes. El objetivo es que cada resultado pueda reproducirse desde insumos identificados, una configuración contractual versionada y un conjunto de transformaciones determinísticas.
+La arquitectura separa reglas económicas, orquestación, persistencia y presentación para que el cálculo sea verificable, testeable y reutilizable. La fuente de verdad es el motor Python y su configuración; Excel es una salida de presentación y control.
 
-## 1. Principios
+## 2. Principios
 
-1. El cálculo económico se ejecuta en Python.
-2. La granularidad productiva es quinceminutal; la hora es una consolidación posterior.
-3. `intervalo_operacional` es la identidad temporal canónica.
-4. Los parámetros contractuales provienen de un perfil TOML tipado.
-5. Las fronteras entre etapas utilizan artefactos CSV con schema versionado.
-6. Las reglas del dominio son funciones pequeñas, sin lectura ni escritura de archivos.
-7. Las salidas se escriben de forma atómica.
-8. Excel se utiliza para presentación y controles independientes, no como fuente de verdad del cálculo.
+1. dominio económico puro y determinista;
+2. configuración contractual única;
+3. dependencias orientadas hacia el dominio;
+4. artefactos canónicos versionados;
+5. procesamiento streaming en fronteras voluminosas;
+6. corridas inmutables y publicación explícita;
+7. rutas relativas, hashes y manifests;
+8. fail-fast ante inputs incompletos o incoherentes;
+9. compatibilidad mediante exportadores separados;
+10. un solo paquete oficial externo.
 
-## 2. Capas
+## 3. Capas
 
 ```text
 src/licitacion_2025_02/
-├── domain/          reglas económicas y modelos puros
-├── application/     composición de casos de uso
-├── infrastructure/  archivos, configuración, hashes, logging y Excel
-├── steps/           fronteras operativas ejecutables
-├── pipelines/       orquestación de alto nivel
-├── reporting/       reservado para reportes especializados
-└── legacy/          referencia histórica fuera del producto distribuible
+├── domain/          reglas, tipos, invariantes y errores puros
+├── application/     casos de uso y coordinación
+├── infrastructure/  archivos, Git, Excel, hashes, ZIP y logging
+├── steps/           adaptadores operativos de las etapas mensuales
+├── pipelines/       orquestadores técnicos existentes
+├── cli.py           interfaz Typer
+└── __main__.py      entrada python -m
 ```
 
-### Dominio
+### 3.1 Dominio
 
-El dominio no conoce rutas, CSV, Excel ni consola.
+Contiene:
+
+- período y calendario operacional;
+- contrato, licitación y referencias;
+- indexación de precio;
+- bandas MA, PCi y MAi;
+- asignación contractual;
+- FR, restricciones y pérdidas;
+- modulación y energía equivalente;
+- DVC intervalar y agregación horaria;
+- schemas de artefactos, corridas, validación y paquetes;
+- tolerancias e invariantes.
+
+No conoce filesystem, CLI, Excel ni rutas del repositorio.
+
+### 3.2 Aplicación
+
+Implementa casos de uso:
+
+- selección y validación de contrato;
+- `doctor`, `plan`, `run` y reanudación;
+- creación y sellado de corridas;
+- validación formal;
+- verificación y publicación;
+- exportación v0.3;
+- informe y paquete oficial;
+- evaluación de rendimiento y gates.
+
+### 3.3 Infraestructura
+
+Aísla:
+
+- CSV/JSON/TOML;
+- escrituras atómicas;
+- snapshot y content store;
+- SHA-256 y manifests;
+- metadatos Git;
+- subprocess y logging;
+- OpenPyXL/lxml;
+- ZIP determinista y verificación segura;
+- repositorio de corridas.
+
+### 3.4 Steps
+
+Los steps adaptan los procesos voluminosos y artefactos existentes al contrato de la aplicación. No deben redefinir reglas económicas que ya existen en `domain/`.
+
+## 4. Grafo mensual
 
 ```text
-period.py       período mensual
-calendar.py     calendario operacional
-contract.py     configuración contractual tipada
-pricing.py      indexación y PrecioEnergía
-ma.py           PCi y MAi
-allocation.py   asignación contractual de energía
-referencing.py  distribución mediante FR y restricciones
-losses.py       factores de pérdidas
-modulation.py   fm del punto de compra y punto de oferta
-energy.py       energía en punto de compra y energía equivalente
-dvc.py          valorización intervalar y consolidación horaria
-artifacts.py    contratos tabulares productivos v2
+preflight
+  ↓
+ma
+  ↓
+retiros
+  ↓
+asignacion_dx
+  ↓
+retiros_asignados
+  ↓
+fr
+  ↓
+perdidas
+  ↓
+energia_punto_compra
+  ↓
+dvc
+  ↓
+controles
+  ↓
+reportes
 ```
 
-### Aplicación
+El grafo es explícito y cada etapa declara inputs, outputs, firma de caché, duración y estado.
 
-Compone funciones del dominio para resolver casos de uso completos sin mezclar lógica económica con detalles de archivos.
+## 5. Contexto contractual
+
+`ProjectConfiguration` integra:
 
 ```text
-project_configuration.py  carga del perfil contractual y referencias
-dvc_engine.py              FR, pérdidas, energía equivalente y DVC
-artifact_adapters.py       adaptación a schemas canónicos
-legacy_export.py           exportación explícita de layout v0.3
-run_context.py             contexto mínimo de ejecución
+contract
++ tender
++ operational calendar
++ CPI
++ modulation registry
++ validation policy
++ workflow configuration
 ```
 
-### Infraestructura
+El CLI descubre perfiles bajo `config/contracts/`. Las corridas se segregan por `contract_id`; una licitación nueva debe aportar su perfil y fuentes, no clonar constantes en código.
 
-Contiene detalles técnicos sustituibles:
+El schema productivo actual exige el conjunto exacto de zonas `Z2/Z3`. Una topología distinta requiere una evolución explícita del schema y de la agregación, no una lista hardcodeada oculta.
+
+## 6. Motor económico
+
+El flujo de cálculo es:
 
 ```text
-config.py          lectura y escritura de configuración
-paths.py           rutas del proyecto
-csv_io.py          CSV y parsing controlado
-artifact_io.py     lectura/escritura estricta de artefactos v2
-hashing.py         SHA-256
-logging.py         logging común
-workbook_io.py     persistencia atómica de Excel
-excel.py           control opcional mediante Excel COM
+CMg 15 min → precio indexado → PCi/MAi
+retiro → asignación → FR → pérdidas → punto de compra
+punto de compra → modulación → energía equivalente
+MAi × energía equivalente → DVC 15 min → DVC hora → DVC mes
 ```
 
-### Steps
-
-Los scripts de `steps/` son adaptadores operativos. Sus responsabilidades son:
-
-```text
-leer insumos
-→ validar contratos de datos
-→ invocar servicios de aplicación/dominio
-→ escribir artefactos y manifests
-```
-
-No deben implementar fórmulas económicas propias.
-
-## 3. Flujo productivo
-
-```text
-CMg 15min
-→ PrecioEnergía, PCi y MAi en Python
-→ retiros regulados 15min
-→ factores de asignación DX
-→ retiros asignados 15min
-→ factores de referenciación
-→ pérdidas zonales
-→ energía en punto de compra 15min
-→ modulación fm/fmPO
-→ energía equivalente 15min
-→ DVC 15min
-→ DVC horario operacional
-→ DVC mensual
-```
-
-La consolidación horaria ocurre después de valorizar cada intervalo.
-
-## 4. Motor DVC modular
-
-La construcción de energía y DVC se compone de reglas explícitas:
-
-```text
-E_asignada = E_retiro × factor_asignacion
-E_referenciada_k = E_asignada × FR_k
-E_punto_compra_k = E_referenciada_k × factor_perdidas
-factor_modulacion_k = fm_k / fm_PO
-Eeq_k [MWh] = E_punto_compra_k [kWh] × factor_modulacion_k × signo / 1000
-DVC_k [US$] = Eeq_k [MWh] × MAi [US$/MWh]
-```
-
-Para la Licitación 2025/02, la convención contractual utiliza:
-
-```text
-signo = -1
-kWh por MWh = 1000
-```
-
-Estos valores provienen del perfil contractual, no de constantes distribuidas en los scripts.
-
-## 5. Configuración contractual
-
-La fuente principal es:
-
-```text
-config/contracts/licitacion_2025_02.toml
-```
-
-El perfil contiene precio base, coeficientes, PMMe, puntos de oferta, vigencia y convenciones DVC. Las referencias de CPI, calendario y modulación se declaran en registros versionados.
-
-El núcleo está diseñado para reutilizarse con otra licitación que mantenga la misma estructura metodológica. Una nueva configuración debe aportar:
-
-```text
-identidad y vigencia contractual
-precio base e índices
-PMMe y multiplicadores
-puntos de oferta
-convención de signo y unidades
-referencias CPI y modulación
-maestros y restricciones aplicables
-```
-
-La selección de perfiles contractuales desde el CLI y la separación de corridas por contrato se completarán en las fases de orquestación y corridas inmutables.
-
-## 6. Artefactos canónicos
-
-Las fronteras productivas usan schema `2.0.0`:
-
-```text
-ma_interval
-assigned_withdrawal_interval
-purchase_point_energy_interval
-dvc_interval
-dvc_hour
-```
-
-Cada archivo declara `schema_version` y `artifact_type`, usa encabezados exactos y se valida fila por fila. La compatibilidad con layout v0.3 se genera mediante exportación explícita; no se mantiene mezclada en los artefactos productivos.
+Aritmética contractual usa `Decimal`. Los hot paths masivos usan acceso posicional/streaming validado para evitar Pydantic por fila sin renunciar a controles de frontera y agregados.
 
 ## 7. Calendario operacional
 
-La clave temporal es:
+La identidad temporal se modela con campos operacionales, no con un timestamp civil único. Esto evita colisiones y omisiones en cambios de hora.
+
+El calendario se carga desde configuración tipada y se usa en MA, retiros, DVC, validación y reportes.
+
+## 8. Artefactos y schemas
+
+Los escritores canónicos producen:
 
 ```text
-fecha_operacional + hora_operacional + cuarto_hora
+ma_interval@2.0.0
+assigned_withdrawal_interval@2.0.0
+purchase_point_energy_interval@2.0.0
+dvc_interval@2.0.0
+dvc_hour@2.0.0
 ```
 
-El timestamp es auxiliar. Esta decisión permite representar días de 23, 24 o 25 horas sin colapsar intervalos ambiguos.
+Cada frontera valida encabezados, claves, tipos e invariantes. Los schemas JSON se generan desde los modelos y CI comprueba que permanezcan sincronizados.
 
-## 8. Excel
+## 9. Corridas inmutables
 
-La plantilla:
+### 9.1 Identidad
 
 ```text
-templates/ma/MA_Licitacion2025_02_template.xlsx
+runs/<contract_id>/<YYYYMM>/<run_id>/
 ```
 
-sigue siendo necesaria para conservar el formato institucional del reporte MA y para el control opcional Python/Excel. Ya no contiene la fuente productiva de parámetros ni ejecuta el cálculo económico oficial.
+`run_id` incorpora período, fecha UTC y commit corto.
 
-Por tanto:
+### 9.2 Inputs
+
+Una corrida captura:
+
+- configuración efectiva;
+- referencias versionadas;
+- inputs operativos mediante snapshot o referencia verificada;
+- código fuente y lockfile;
+- entorno y Git;
+- relación con una corrida padre cuando aplica.
+
+### 9.3 Sellado
+
+Al finalizar:
+
+1. se inventarían outputs e intermedios;
+2. se calculan SHA-256 y hashes combinados;
+3. se genera `run_manifest.json`;
+4. se genera `run_manifest.sha256`;
+5. la corrida deja de ser mutable.
+
+Un `run_state.json` puede existir durante la ejecución y desaparecer al sellar; el manifest es la identidad autoritativa final.
+
+## 10. Reanudación sin mutación
+
+`--resume` y `--parent-run` crean una corrida nueva. Los artefactos reutilizados quedan registrados con origen y hash. Una ejecución parcial no modifica la corrida padre.
+
+## 11. Validación y verificación
+
+La validación formal evalúa datos y resultados antes del sellado. La verificación post-sellado comprueba integridad física y manifest.
+
+Esta separación evita una dependencia circular: el reporte de validación no puede afirmar el hash final de un manifest que todavía no existe. `validate run` reúne ambos ámbitos para la decisión de publicación.
+
+## 12. Publicación
+
+`publish` copia una corrida elegible a:
 
 ```text
-cálculo      → Python y configuración contractual
-reporte      → plantilla Excel
-control      → Excel opcional
+runs/_published/<contract_id>/<YYYYMM>/<run_id>/
 ```
 
-Si en el futuro se reemplaza el diseño del reporte, el motor económico no cambia.
+La publicación:
 
-## 9. Componentes históricos
+- no modifica la corrida fuente;
+- tiene manifest propio;
+- registra `supersedes_run_id` cuando corresponde;
+- actualiza solo `current.json`;
+- puede verificarse independientemente.
 
-Los scripts horarios anteriores y la herramienta de comparación histórica se conservan únicamente en:
+## 13. Paquete oficial
+
+El paquete se construye únicamente desde la publicación vigente.
 
 ```text
-src/licitacion_2025_02/legacy/
+published run
+  → informe values-only
+  → datos y metadata externos
+  → software/lockfile/SBOM
+  → manifest y checksums
+  → ZIP determinista + sidecar SHA-256
 ```
 
-El paquete distribuible los excluye. La trazabilidad completa permanece disponible mediante los tags y el historial Git.
+Los resúmenes internos se proyectan de forma determinista para retirar rutas locales del host. Los CSV canónicos no se recalculan.
 
-## 10. Corridas inmutables
+El staging usa nombres temporales cortos para compatibilidad Windows. Esos nombres no forman parte del ZIP ni del manifest.
 
-La unidad de reproducibilidad es una corrida sellada:
+## 14. Excel
 
-```text
-runs/
-├── _objects/sha256/                 almacén deduplicado por contenido
-├── _published/<contrato>/<periodo>/ publicaciones explícitas
-└── <contrato>/<periodo>/<run_id>/
-    ├── inputs/
-    │   ├── snapshots/               insumos inmovilizados
-    │   ├── source/                  código y configuración fuente
-    │   ├── effective/               configuración reescrita para la corrida
-    │   └── environment/             Git, Python y dependencias
-    ├── intermediate/                staging y processed de la corrida
-    ├── outputs/                     reportes y artefactos finales
-    ├── logs/stages/                 stdout/stderr persistente por etapa
-    ├── validation/                  controles y conciliaciones
-    ├── internal/                    caché y estado técnico no publicable
-    ├── run_manifest.json
-    └── run_manifest.sha256
-```
+OpenPyXL en modo `write_only` y `lxml` serializan reportes voluminosos. El workbook oficial:
 
-El `run_id` identifica un intento. La creación es exclusiva y una carpeta existente nunca se
-reutiliza. Los insumos se almacenan por SHA-256 y se materializan mediante hardlink cuando el
-filesystem lo permite; en caso contrario se copian y se verifica nuevamente tamaño y hash.
+- se construye desde resultados existentes;
+- no contiene fórmulas económicas;
+- no puede alterar el motor;
+- incorpora parámetros, controles, fuentes y manifest;
+- se verifica como parte del paquete.
 
-El manifest registra identidad Git, working tree, versión, operador, host, Python, dependencias,
-hashes agregados de configuración, código, insumos y outputs, schemas, métricas, tiempos,
-advertencias, errores y lineage. El modo `reference` conserva referencias externas, pero produce
-una corrida deliberadamente no publicable.
+## 15. Rendimiento
 
-## 11. Reanudación sin mutación
+El rendimiento es un requisito de publicación:
 
-`--resume` no continúa escribiendo dentro de la corrida fallida. Crea un nuevo `run_id`, verifica la
-corrida padre y reutiliza mediante hashes únicamente los artefactos de etapas aprobadas. El lineage
-queda declarado en el manifest hijo.
+- presupuestos absolutos en `config/performance/budgets.toml`;
+- benchmarks sintéticos pequeños en CI;
+- comparación formal cold/warm en la misma máquina;
+- medición de wall time, filas/s y peak RSS;
+- optimización solo después de perfilar;
+- paridad económica obligatoria después de cualquier cambio.
 
-Una ejecución parcial exige una corrida padre compatible. Se rechaza si cambió el contrato, el
-período, el commit, la configuración o los hashes de entrada.
+La ruta DVC optimizada evita renormalización repetida, usa streaming y backend `lxml` para Excel.
 
-## 12. Verificación y publicación
+## 16. Compatibilidad
 
-`ma-dvc verify` comprueba manifest, sidecar, tamaños, SHA-256, rutas seguras, archivos inesperados y
-referencias externas. Para ZIP aplica además límites de cantidad de miembros, tamaño descomprimido,
-tamaño individual, cifrado, symlinks, duplicados y razón de compresión.
+La compatibilidad con v0.3 se implementa mediante un exportador desde una corrida canónica. El código histórico no se incluye en el wheel ni en el paquete oficial.
 
-Una corrida sellada llega como máximo a `VALIDATED`. La publicación no modifica su manifest: crea
-una copia inmutable verificada y un `publication_manifest.json` con estado `PUBLISHED`. Solo
-`current.json` es un puntero mutable hacia la publicación vigente.
+Los scripts históricos fueron retirados del árbol productivo; la trazabilidad permanece en Git y la compatibilidad se implementa mediante exportadores soportados.
 
-## 13. Paquete oficial externo
+## 17. Seguridad
 
-`ma-dvc package` consume únicamente la publicación `current` verificada. Construye un único ZIP
-mensual determinístico con informe, artefactos canónicos, parámetros, controles, manifests,
-configuración fuente, schemas y software reproducible. El generador registra por separado el
-commit de cálculo y el commit empaquetador, rechaza rutas personales y material transitorio, y
-produce un sidecar SHA-256 externo. `ma-dvc verify` valida el paquete sin extraerlo.
+Controles relevantes:
 
-## 14. Rendimiento como requisito de publicación
+- no incluir inputs raw en el paquete;
+- no aceptar rutas absolutas o `..` dentro de ZIP;
+- límites de archivos, tamaño y ratio de compresión;
+- rechazo de symlinks, miembros duplicados y archivos inesperados;
+- sanitización de rutas personales;
+- wheel construido en staging aislado;
+- Git limpio para empaquetar;
+- SHA-256 de todos los miembros declarados.
 
-Las métricas de los motores rápidos incorporados en Fase 8 se registran dentro del manifest. La
-política `config/performance/budgets.toml` impide publicar una corrida con regresiones críticas
-absolutas. La comparación formal v0.3 frente a v0.4 utiliza la misma máquina, los mismos insumos y
-repeticiones frías/calientes; v0.4 no se acepta si resulta más lenta.
+## 18. Portabilidad
 
-## 15. Evolución pendiente de v0.4.0
+El núcleo se prueba en Windows y Linux con Python 3.12. Las funciones específicas de Windows se aíslan y tipan para ambos targets.
 
-```text
-curaduría documental y gobernanza externa
-UAT enero-junio por una segunda persona
-release v0.4.0 y publicación controlada
-```
+Las rutas internas se mantienen relativas. El repositorio se recomienda en una ruta corta en Windows.
 
-## 16. Controles formales y compatibilidad
+## 19. Decisiones arquitectónicas
 
-La validación formal se ejecuta sobre los artefactos efectivos del workspace inmutable. El motor
-usa escáneres posicionales y acumuladores streaming para no reintroducir la regresión de
-rendimiento eliminada en Fase 8. Las invariantes críticas se verifican sobre todas las filas y la
-validación estructural Pydantic se aplica de forma muestral y sistemática.
+Los motivos, alternativas y consecuencias se registran en `docs/adr/`:
 
-El informe formal distingue:
+1. motor económico en Python;
+2. calendario operacional como identidad temporal;
+3. política de insumos binarios;
+4. schemas versionados;
+5. corridas inmutables y publicación;
+6. compatibilidad y deprecación;
+7. paquete oficial único.
 
-```text
-preseal_eligibility     controles y gates antes de sellar
-postseal_verification  manifest, sidecar, tamaños y SHA-256 después de sellar
-```
+## 20. Extensión a otras licitaciones
 
-Una publicación exige ambos niveles, performance gate aprobado, Git limpio, corrida completa y
-snapshot `content_store`.
+Una licitación compatible debe aportar:
 
-`TenderSpecification` modela licitaciones de forma parametrizable. El runtime de v0.4.0 continúa
-soportando productivamente la topología Z2/Z3 de 2025/02; perfiles draft con otras zonas se cargan
-pero son rechazados por el capability gate hasta evolucionar los schemas y motores multi-zona.
+- contrato y tender tipados;
+- puntos eléctricos, zonas y distribuidores;
+- fuentes y vigencias;
+- capacidades activadas;
+- reglas de asignación y transformación;
+- schemas compatibles o una versión nueva;
+- golden y evidencia propia.
 
-La exportación v0.3 es una proyección de ocho artefactos canónicos desde una corrida validada. No
-invoca código legacy ni recalcula resultados. Su manifest registra fuentes, hashes, filas,
-`output_set_sha256` y la semántica de `precio_contrato_usd_mwh` como alias histórico de PCi.
+La reutilización es configuración más evolución explícita del schema; no consiste en cambiar nombres o precios dentro de scripts.

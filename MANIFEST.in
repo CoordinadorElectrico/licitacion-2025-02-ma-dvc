@@ -1,5 +1,9 @@
 include README.md
 include AUTHORS.md
+include CHANGELOG.md
+include CONTRIBUTING.md
+include SECURITY.md
+include NOTICE.md
 include pyproject.toml
 include requirements.txt
 include uv.lock
@@ -16,6 +20,10 @@ prune inputs/monthly
 prune _comparaciones
 prune _runs
 prune _entrega_cne
+prune runs
+prune packages
+prune _ci
+prune _benchmarks
 
 global-exclude *.py[cod]
 global-exclude __pycache__
@@ -24,3 +32,5 @@ global-exclude ~$*
 # Configuración contractual y referencias oficiales requeridas en replicación.
 recursive-include config *.toml *.json
 recursive-include inputs/reference *.csv *.md
+include .github/CODEOWNERS
+include .github/PULL_REQUEST_TEMPLATE.md
