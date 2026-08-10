@@ -1,44 +1,27 @@
-# Roadmap de release `v0.4.0`
+# Registro de release `v0.4.0`
 
-## 1. Estado actual
+## 1. Estado
 
-`v0.4.0` está en preparación sobre la rama `dev`. La versión estable publicada sigue siendo `v0.3.1` hasta completar UAT, aprobación institucional y release.
+`v0.4.0` es la primera release estable del motor auditable MA/DVC de la Licitación de Suministro 2025/02. La distribución es controlada y se rige por [`NOTICE.md`](../NOTICE.md).
 
-Capacidades implementadas:
+La versión anterior `v0.3.1` permanece como baseline técnico de regresión 2026S1.
+
+## 2. Capacidades entregadas
 
 - paquete Python y CLI `ma-dvc`;
-- configuración contractual/licitaria tipada;
-- motor MA y DVC en Python;
+- configuración contractual y licitaria tipada;
+- motor MA y DVC en Python a 15 minutos;
 - calendario operacional 23/24/25 horas;
 - artefactos canónicos y schemas versionados;
-- corridas inmutables, manifests, snapshots y hashes;
-- validación formal, verificación y publicación;
+- corridas inmutables, manifests, snapshots y SHA-256;
+- validación formal, verificación y publicación explícita;
 - CI Windows/Linux, cobertura y regresión 2026S1;
-- benchmark formal `v0.3.1 → v0.4.0` sin regresión aceptada;
+- benchmark formal sin regresión frente a `v0.3.1`;
 - reporte y paquete oficial único, verificable y reproducible;
-- documentación operativa, técnica y de replicabilidad consolidada.
+- documentación operativa, técnica, de gobernanza y replicabilidad;
+- UAT enero–junio desde wheel limpio y réplica por segunda persona.
 
-## 2. Criterios de release pendientes
-
-Antes del tag `v0.4.0` se debe completar:
-
-1. ejecutar enero–junio de 2026 desde un entorno limpio;
-2. verificar horas, energía equivalente y DVC contra el golden;
-3. ejecutar al menos una réplica por una segunda persona autorizada;
-4. revisar el paquete oficial y el Excel de cada período requerido;
-5. confirmar el canal institucional de soporte y vulnerabilidades;
-6. aprobar titularidad, alcance y distribución descritos en `NOTICE.md`;
-7. resolver y aprobar la deriva registrada en `tests/golden/2026S1/reference_state_drift.json`;
-8. actualizar versión, README y CHANGELOG desde estado pre-release;
-9. abrir PR `dev → main` con `CI · gate = Success`;
-10. crear tag firmado/anotado `v0.4.0`;
-11. construir wheel, source, documentación, SBOM y checksums desde el tag;
-12. regenerar el paquete externo desde una corrida asociada al tag;
-13. sincronizar `main` y `dev` después de la release.
-
-## 3. Gates económicos
-
-La release debe reproducir el baseline de `tests/golden/2026S1/expected_totals.json` dentro de las tolerancias gobernadas.
+## 3. Baseline económico
 
 | Período | Horas | Eeq total MWh | DVC total US$ aproximado |
 |---|---:|---:|---:|
@@ -50,34 +33,43 @@ La release debe reproducir el baseline de `tests/golden/2026S1/expected_totals.j
 | 202606 | 720 | 112159.234687 | 541580.674377 |
 | **2026S1** | **4345** | **669164.779385** | **-15145795.443761** |
 
-La precisión autoritativa permanece en el JSON golden.
+La precisión y tolerancias autoritativas están en `tests/golden/2026S1/expected_totals.json`.
 
-## 4. Decisiones institucionales de salida
+## 4. Gobernanza de salida
 
-El estado por defecto es distribución controlada. Antes de una entrega externa definitiva debe quedar evidencia de aprobación sobre:
+La release técnica no amplía por sí sola permisos de uso o redistribución. La entrega a terceros requiere:
 
-- titularidad y derechos de distribución;
-- destinatarios autorizados;
-- tratamiento de inputs restringidos;
-- canal de soporte;
-- canal de reporte de vulnerabilidades;
-- responsabilidad sobre resultados y pronunciamientos regulatorios;
-- retención de paquetes y evidencias.
+- autorización institucional;
+- destinatarios y canal definidos;
+- clasificación de información;
+- soporte y vulnerabilidades;
+- revisión de `reference_state_drift.json`;
+- preservación de paquetes y evidencias.
 
-`NOTICE.md` documenta la política conservadora vigente mientras no exista una autorización más amplia.
+## 5. Activos
 
-## 5. Trabajo posterior a `v0.4.0`
+La GitHub Release conserva:
 
-No bloquea la release inicial:
+- source archive del tag;
+- wheel;
+- lockfile y requirements;
+- SBOM;
+- manifest y checksums;
+- evidencia UAT sanitizada;
+- paquete oficial representativo y sidecar.
 
-- incorporar otros contratos mediante perfiles tipados;
-- generalizar schemas horarios para topologías distintas de Z2/Z3;
-- automatizar adquisición de inputs cuando exista una fuente aprobada;
-- incorporar almacenamiento remoto institucional para runs/paquetes;
-- fortalecer firma de artefactos y attestation de build;
+Los inputs brutos se distribuyen solo por canales autorizados y se verifican mediante hashes.
+
+## 6. Trabajo posterior
+
+- incorporar nuevos contratos mediante perfiles tipados;
+- generalizar schemas para topologías distintas de Z2/Z3;
+- automatizar adquisición de inputs cuando exista fuente aprobada;
+- incorporar almacenamiento remoto institucional;
+- fortalecer firma y attestation de builds;
 - retirar compatibilidad v0.3 cuando sus consumidores hayan migrado;
 - evaluar una interfaz gráfica sin duplicar el motor.
 
-## 6. Definición de terminado
+## 7. Soporte
 
-`v0.4.0` está terminada cuando otra persona puede instalar, ejecutar, verificar, publicar y replicar el cálculo con la documentación disponible, sin intervención manual oculta y preservando el baseline económico.
+Las versiones `0.4.x` reciben soporte para uso autorizado según [`SECURITY.md`](../SECURITY.md) y [`GOBERNANZA.md`](GOBERNANZA.md). El software no constituye pronunciamiento regulatorio ni reemplaza la revisión institucional de inputs y resultados.

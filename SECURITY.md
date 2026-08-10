@@ -4,11 +4,11 @@
 
 | Versión | Estado |
 |---|---|
-| `0.4.x` | soporte después de la release institucional |
+| `0.4.x` | release vigente para uso autorizado |
 | `0.3.1` | baseline estable; correcciones críticas según evaluación |
 | anteriores | sin soporte activo |
 
-Hasta la publicación de `v0.4.0`, el branch `dev` es candidato y no una release soportada.
+La rama `main` y los tags `v0.4.x` identifican releases soportadas. La rama `dev` continúa como línea de integración.
 
 ## Reportar una vulnerabilidad
 

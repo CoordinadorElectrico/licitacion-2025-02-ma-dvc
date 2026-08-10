@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "licitacion-2025-02-ma-dvc"
-version = "0.4.0.dev0"
+version = "0.4.0"
 description = "Motor auditable para el cálculo mensual MA y DVC de la Licitación de Suministro 2025/02."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -22,7 +22,7 @@ keywords = [
   "coordinador eléctrico nacional",
 ]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
   "Environment :: Console",
   "Intended Audience :: Science/Research",
   "Private :: Do Not Upload",
@@ -54,7 +54,7 @@ dev = [
 
 [project.urls]
 Repository = "https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc"
-Documentation = "https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc/blob/dev/docs/GUIA_OPERADOR.md"
+Documentation = "https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc/blob/main/docs/GUIA_OPERADOR.md"
 
 [project.scripts]
 ma-dvc = "licitacion_2025_02.cli:app"
