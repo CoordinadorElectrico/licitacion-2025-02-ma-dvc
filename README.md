@@ -8,15 +8,15 @@ Motor Python auditable para calcular, validar, publicar y empaquetar mensualment
 
 | Elemento | Estado |
 |---|---|
-| Versión en preparación | `0.4.0` |
-| Baseline estable anterior | `0.3.1` |
+| Versión estable | `0.4.0` |
+| Baseline de regresión | `0.3.1` |
 | Python | `3.12` |
 | CLI | `ma-dvc` |
 | Núcleo | Windows y Linux |
 | Excel | Presentación y control opcional; no es el motor económico |
 | Resultado oficial | Corrida inmutable publicada + paquete mensual verificable |
 
-La rama `dev` contiene el candidato de release. La publicación definitiva de `v0.4.0` se realiza únicamente después de UAT, aprobación institucional y cierre de los asuntos indicados en [NOTICE.md](NOTICE.md).
+`v0.4.0` es la release estable para distribución controlada. El uso, la entrega y la redistribución permanecen sujetos a [NOTICE.md](NOTICE.md) y a las autorizaciones institucionales aplicables.
 
 ## Alcance económico
 
@@ -115,7 +115,8 @@ El paquete mensual oficial es único para todos los destinatarios autorizados. I
 | Replicar el cálculo fuera del entorno original | [Replicabilidad externa](docs/REPLICABILIDAD_EXTERNA.md) |
 | Publicar y distribuir resultados | [Publicación de resultados](docs/PUBLICACION_RESULTADOS.md) |
 | Roles, cambios, soporte y decisiones institucionales | [Gobernanza](docs/GOBERNANZA.md) |
-| Alcance pendiente de la release | [Roadmap v0.4.0](docs/ROADMAP_V0.4.0.md) |
+| UAT, release y activos de distribución | [UAT y release](docs/UAT_Y_RELEASE.md) |
+| Estado e historial de v0.4.0 | [Roadmap v0.4.0](docs/ROADMAP_V0.4.0.md) |
 | Decisiones de arquitectura | [ADR](docs/adr/README.md) |
 | Cambios por versión | [CHANGELOG](CHANGELOG.md) |
 | Uso, titularidad y límites | [NOTICE](NOTICE.md) |
