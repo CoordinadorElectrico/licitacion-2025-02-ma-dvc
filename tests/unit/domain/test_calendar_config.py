@@ -51,3 +51,27 @@ def test_calendar_legacy_adapter_contains_all_2026_months() -> None:
     assert len(profiles) == 12
     assert profiles["202604"]["expected_operational_hours"] == 721
     assert profiles["202609"]["expected_operational_hours"] == 719
+
+
+def test_calendar_legacy_adapter_preserves_dst_events() -> None:
+    calendar = load_operational_calendar_config(CALENDAR_PATH)
+    legacy = calendar.to_legacy_mapping()
+
+    events = cast(
+        dict[str, list[dict[str, object]]],
+        legacy["known_operational_calendar_events"],
+    )
+
+    fall_back, spring_forward = events["2026"]
+
+    assert fall_back["event_type"] == "day_with_extra_operational_hour"
+    assert fall_back["affected_month"] == "202604"
+    assert fall_back["operational_date"] == "2026-04-04"
+    assert fall_back["expected_day_hours"] == 25
+    assert fall_back["expected_operational_hours"] == list(range(1, 26))
+
+    assert spring_forward["event_type"] == "day_with_missing_operational_hour"
+    assert spring_forward["affected_month"] == "202609"
+    assert spring_forward["operational_date"] == "2026-09-06"
+    assert spring_forward["expected_day_hours"] == 23
+    assert spring_forward["expected_missing_operational_hours"] == [1]
