@@ -24,6 +24,7 @@ REQUIRED_FILES = (
     Path("docs/REPLICABILIDAD_EXTERNA.md"),
     Path("docs/PUBLICACION_RESULTADOS.md"),
     Path("docs/GOBERNANZA.md"),
+    Path("docs/UAT_Y_RELEASE.md"),
     Path("docs/ROADMAP_V0.4.0.md"),
     Path("docs/adr/README.md"),
 )
