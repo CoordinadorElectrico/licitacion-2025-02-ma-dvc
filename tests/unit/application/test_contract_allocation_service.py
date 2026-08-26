@@ -37,10 +37,29 @@ def _catalog() -> ContractualDimensionCatalog:
         )
         for block in ("A", "B", "C")
     )
+    direct_entries = tuple(
+        ContractualDimensionEntry(
+            nombre_corto=f"SUM_CGED_Z2_{block}",
+            concesionaria_id="CGE",
+            concesionaria_nombre="CGE Distribución S.A.",
+            distribuidora_id="CGE_Z2",
+            grupo_balance_id="SUM_CGED_Z2",
+            grupo_balance_esperado=f"SUM_CGED_Z2_{block}",
+            zona=ZoneId.Z2,
+            bloque_id=ContractBlock(block),
+            metodo_asignacion=AssignmentMethod.DIRECTO,
+            codigo_contrato_directo="2025/02",
+            suministrador_directo_id="ENEL_GENERACION",
+            suministrador_directo_nombre="Enel Generación Chile S.A.",
+            vigencia_desde=date(2026, 1, 1),
+            vigencia_hasta=date(2026, 12, 31),
+        )
+        for block in ("A", "B", "C")
+    )
     return ContractualDimensionCatalog(
         schema_version="1.0.0",
         contract_id="licitacion_2025_02",
-        entries=entries,
+        entries=entries + direct_entries,
     )
 
 
@@ -64,6 +83,12 @@ def _write_assignment(path: Path, *, unmatched: bool = False) -> None:
             "suministrador": "Enel Generación",
             "codigo_cne": "2025/02-A",
             "energia_kwh": "80",
+        },
+        {
+            "grupbalance": "SUM_CGED_Z2_A",
+            "suministrador": "Enel Generación Chile S.A.",
+            "codigo_cne": "2025/02-DIRECTO",
+            "energia_kwh": "40",
         },
         {
             "grupbalance": "SUM_EMELCA_C",
@@ -124,11 +149,25 @@ def test_profile_preserves_codes_aliases_and_explicit_blocks(tmp_path: Path) -> 
     assert result.payload["cross_period"]["contract_codes_exact"] == [
         "2025/02-A",
         "2025/02-B",
+        "2025/02-DIRECTO",
     ]
     assert result.payload["cross_period"]["groups_with_multiple_contract_codes"] == {
         "SUM_EMELCA_A": ["2025/02-A", "2025/02-B"]
     }
     assert {item.bloque_id for item in result.combinations} == {"A", "B", "C"}
+    period_profile = result.payload["periods"]["202601"]
+    assert period_profile["direct_target_groups_observed"] == ["SUM_CGED_Z2_A"]
+    assert period_profile["unmatched_target_groups"] == []
+
+    direct = [item for item in result.combinations if item.metodo_asignacion == "DIRECTO"]
+    assert len(direct) == 1
+    assert direct[0].codigo_contrato_cne == "2025/02-DIRECTO"
+    assert direct[0].suministrador_id == "ENEL_GENERACION"
+    assert direct[0].suministrador_nombre_fuente == "Enel Generación Chile S.A."
+
+    dx = [item for item in result.combinations if item.metodo_asignacion == "ASIGNACION_DX"]
+    assert dx
+    assert all(item.codigo_contrato_cne.startswith("2025/02") for item in dx)
     assert normalize_contract_identifier("Enel Generación") == "ENEL_GENERACION"
 
     evidence = tmp_path / "evidence"

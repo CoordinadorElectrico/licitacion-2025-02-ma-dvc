@@ -155,6 +155,7 @@ class SourceCombination:
     grupo_balance_fuente: str
     zona: str
     bloque_id: str
+    metodo_asignacion: str
     codigo_contrato_cne: str
     suministrador_id: str
     suministrador_nombre_fuente: str
@@ -189,6 +190,7 @@ def _read_period_profile(
     period: Period,
     path: Path,
     expected_dx: Mapping[str, ContractualDimensionEntry],
+    known_direct_groups: Mapping[str, ContractualDimensionEntry],
     target_supplier_id: str,
     contract_code_prefix: str,
     delimiter: str,
@@ -201,8 +203,11 @@ def _read_period_profile(
     rows_without_group = 0
     target_rows = 0
     target_without_group = 0
+    direct_target_rows = 0
     unexpected_supplier_rows = 0
+    unexpected_direct_supplier_rows = 0
     observed_target_groups: set[str] = set()
+    observed_direct_groups: set[str] = set()
     unmatched_target_groups: set[str] = set()
     supplier_aliases: defaultdict[str, set[str]] = defaultdict(set)
     group_aliases: defaultdict[str, set[str]] = defaultdict(set)
@@ -233,30 +238,61 @@ def _read_period_profile(
             else:
                 group_aliases[group_key].add(group_raw)
 
-            if code_raw.startswith(contract_code_prefix) and supplier_id != target_supplier_id:
-                unexpected_supplier_rows += 1
+            if not code_raw.startswith(contract_code_prefix):
+                continue
 
-            if supplier_id != target_supplier_id or not code_raw.startswith(contract_code_prefix):
+            if not group_raw:
+                target_rows += 1
+                target_without_group += 1
+                if supplier_id != target_supplier_id:
+                    unexpected_supplier_rows += 1
+                continue
+
+            direct_entry = known_direct_groups.get(group_key)
+            if direct_entry is not None:
+                target_rows += 1
+                allowed_direct_suppliers = {
+                    normalize_contract_identifier(direct_entry.suministrador_directo_id or ""),
+                    normalize_contract_identifier(direct_entry.suministrador_directo_nombre or ""),
+                }
+                allowed_direct_suppliers.discard("")
+                if supplier_id not in allowed_direct_suppliers:
+                    unexpected_direct_supplier_rows += 1
+                    continue
+
+                direct_target_rows += 1
+                observed_direct_groups.add(group_key)
+                canonical_supplier_id = direct_entry.suministrador_directo_id or supplier_id
+                supplier_aliases[canonical_supplier_id].add(supplier_raw)
+                code_values.add(code_raw)
+                combination_counts[(group_key, group_raw, code_raw, supplier_raw)] += 1
+                continue
+
+            if supplier_id != target_supplier_id:
+                unexpected_supplier_rows += 1
                 continue
 
             target_rows += 1
-            supplier_aliases[supplier_id].add(supplier_raw)
-            code_values.add(code_raw)
-            if not group_raw:
-                target_without_group += 1
-                continue
-
             entry = expected_dx.get(group_key)
             if entry is None:
                 unmatched_target_groups.add(group_raw)
                 continue
 
+            supplier_aliases[supplier_id].add(supplier_raw)
+            code_values.add(code_raw)
             observed_target_groups.add(group_key)
             combination_counts[(group_key, group_raw, code_raw, supplier_raw)] += 1
 
     combinations: list[SourceCombination] = []
     for (group_key, group_raw, code_raw, supplier_raw), count in sorted(combination_counts.items()):
-        entry = expected_dx[group_key]
+        entry = expected_dx.get(group_key) or known_direct_groups.get(group_key)
+        if entry is None:
+            raise DataContractError(f"Grupo contractual no resuelto durante perfil: {group_key}.")
+        combination_supplier_id = (
+            (entry.suministrador_directo_id or target_supplier_id)
+            if entry.metodo_asignacion == AssignmentMethod.DIRECTO
+            else target_supplier_id
+        )
         combinations.append(
             SourceCombination(
                 period=period.yyyymm,
@@ -267,8 +303,9 @@ def _read_period_profile(
                 grupo_balance_fuente=group_raw,
                 zona=entry.zona.value,
                 bloque_id=entry.bloque_id.value,
+                metodo_asignacion=entry.metodo_asignacion.value,
                 codigo_contrato_cne=code_raw,
-                suministrador_id=target_supplier_id,
+                suministrador_id=combination_supplier_id,
                 suministrador_nombre_fuente=supplier_raw,
                 source_rows_count=count,
             )
@@ -284,6 +321,11 @@ def _read_period_profile(
         issues.append(
             f"{period.yyyymm}:CONTRACT_CODE_WITH_UNEXPECTED_SUPPLIER={unexpected_supplier_rows}"
         )
+    if unexpected_direct_supplier_rows:
+        issues.append(
+            f"{period.yyyymm}:DIRECT_CONTRACT_WITH_UNEXPECTED_SUPPLIER="
+            f"{unexpected_direct_supplier_rows}"
+        )
 
     payload = {
         "source_path": _relative(path, repo_root),
@@ -292,6 +334,9 @@ def _read_period_profile(
         "rows_without_group": rows_without_group,
         "target_rows": target_rows,
         "target_rows_without_group": target_without_group,
+        "direct_target_rows": direct_target_rows,
+        "direct_target_groups_observed": sorted(observed_direct_groups),
+        "direct_contract_with_unexpected_supplier_rows": unexpected_direct_supplier_rows,
         "contract_code_with_unexpected_supplier_rows": unexpected_supplier_rows,
         "target_groups_observed": sorted(observed_target_groups),
         "target_groups_missing": missing,
@@ -339,6 +384,11 @@ def build_contractual_profile(
             for entry in current
             if entry.metodo_asignacion == AssignmentMethod.ASIGNACION_DX
         }
+        known_direct_groups = {
+            entry.grupo_balance_esperado.upper(): entry
+            for entry in current
+            if entry.metodo_asignacion == AssignmentMethod.DIRECTO
+        }
         expected_union.update(expected_dx)
         path = assignment_paths.get(period.yyyymm)
         if path is None:
@@ -348,6 +398,7 @@ def build_contractual_profile(
             period=period,
             path=path,
             expected_dx=expected_dx,
+            known_direct_groups=known_direct_groups,
             target_supplier_id=target_supplier,
             contract_code_prefix=contract_code_prefix,
             delimiter=delimiter,
