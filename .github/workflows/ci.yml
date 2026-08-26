@@ -21,6 +21,48 @@ env:
   UV_VERSION: 0.12.2
 
 jobs:
+  authorship:
+    name: Autoría y contribuciones
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout con historia completa
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Python 3.12
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Auditar commits introducidos por el PR
+        if: github.event_name == 'pull_request'
+        run: >-
+          python -m tools.git.check_authorship audit-range
+          --base ${{ github.event.pull_request.base.sha }}
+          --head ${{ github.event.pull_request.head.sha }}
+          --mode pr
+          --report _ci/authorship-pr.json
+
+      - name: Auditar autoría acumulada desde v0.4.0
+        if: github.event_name != 'pull_request'
+        run: >-
+          python -m tools.git.check_authorship audit-range
+          --base v0.4.0
+          --head HEAD
+          --mode release
+          --report _ci/authorship-release.json
+
+      - name: Publicar evidencia de autoría
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: authorship-${{ github.event_name }}-${{ github.sha }}
+          path: _ci/authorship-*.json
+          if-no-files-found: warn
+          retention-days: 30
+
   quality:
     name: Calidad estática y contratos
     runs-on: ubuntu-24.04
@@ -232,19 +274,21 @@ jobs:
   gate:
     name: CI · gate
     if: always()
-    needs: [quality, tests-core, coverage, performance-smoke, build-smoke]
+    needs: [authorship, quality, tests-core, coverage, performance-smoke, build-smoke]
     runs-on: ubuntu-24.04
     steps:
       - name: Consolidar resultado obligatorio
         env:
+          AUTHORSHIP: ${{ needs.authorship.result }}
           QUALITY: ${{ needs.quality.result }}
           TESTS_CORE: ${{ needs['tests-core'].result }}
           COVERAGE: ${{ needs.coverage.result }}
           PERFORMANCE: ${{ needs['performance-smoke'].result }}
           BUILD: ${{ needs['build-smoke'].result }}
         run: |
-          printf 'quality=%s\ntests_core=%s\ncoverage=%s\nperformance=%s\nbuild=%s\n' \
-            "$QUALITY" "$TESTS_CORE" "$COVERAGE" "$PERFORMANCE" "$BUILD"
+          printf 'authorship=%s\nquality=%s\ntests_core=%s\ncoverage=%s\nperformance=%s\nbuild=%s\n' \
+            "$AUTHORSHIP" "$QUALITY" "$TESTS_CORE" "$COVERAGE" "$PERFORMANCE" "$BUILD"
+          test "$AUTHORSHIP" = success
           test "$QUALITY" = success
           test "$TESTS_CORE" = success
           test "$COVERAGE" = success

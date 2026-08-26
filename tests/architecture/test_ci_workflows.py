@@ -37,13 +37,23 @@ def test_required_ci_gate_covers_quality_platforms_coverage_performance_and_buil
         "actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0",
         "astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0",
         "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1",
+        "python -m tools.git.check_authorship audit-range",
+        "--mode pr",
+        "--mode release",
+        "--base v0.4.0",
+        "fetch-depth: 0",
         "name: CI · gate",
     )
     for fragment in required_fragments:
         assert fragment in workflow
 
     assert '-m "not performance and not excel_com"' in workflow
-    assert "needs: [quality, tests-core, coverage, performance-smoke, build-smoke]" in workflow
+    assert (
+        "needs: [authorship, quality, tests-core, coverage, performance-smoke, build-smoke]"
+        in workflow
+    )
+    assert "AUTHORSHIP: ${{ needs.authorship.result }}" in workflow
+    assert 'test "$AUTHORSHIP" = success' in workflow
 
     # Las acciones externas quedan fijadas a SHA completo: evita tags inexistentes
     # o mutables y hace reproducible el bootstrap de la CI.
