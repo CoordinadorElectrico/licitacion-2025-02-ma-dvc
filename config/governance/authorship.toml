@@ -1,0 +1,38 @@
+schema_version = 1
+policy_id = "git-authorship-v1"
+enforcement_start_commit = "cdb85b968a33b303d569a978c65c6e6e44b2080e"
+release_base_tag = "v0.4.0"
+
+[[active_identities]]
+name = "Alvaro Arteaga"
+email = "arteaga.alvaro@outlook.com"
+
+[[historical_identities]]
+name = "Alvaro Arteaga"
+email = "83927256+AlvaroArteaga@users.noreply.github.com"
+reason = "Identidad de usuario registrada por GitHub en merges anteriores al enforcement."
+
+[[merge_authors]]
+name = "Alvaro Arteaga"
+email = "arteaga.alvaro@outlook.com"
+
+[[merge_authors]]
+name = "Alvaro Arteaga"
+email = "83927256+AlvaroArteaga@users.noreply.github.com"
+
+[[service_committers]]
+name = "GitHub"
+email = "noreply@github.com"
+
+[[allowed_coauthors]]
+name = "Alvaro Arteaga"
+email = "arteaga.alvaro@outlook.com"
+
+[merge_commits]
+minimum_parents = 2
+subject_prefixes = ["Merge pull request"]
+
+[denylist]
+name_exact = ["OpenAI", "Codex", "Phase 11 Builder", "test"]
+email_exact = ["test", "test@example.invalid"]
+email_domains = ["example.invalid"]
