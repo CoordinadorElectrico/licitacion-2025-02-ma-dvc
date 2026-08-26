@@ -1,43 +1,61 @@
-# Baseline económico validado 2026S1
+# Baselines económicos gobernados 2026S1
 
-Este directorio contiene la referencia numérica validada internamente de enero a junio de 2026 utilizada para las pruebas de regresión de la versión `v0.4.0`.
+Este directorio contiene dos referencias complementarias de enero a junio de 2026. Ninguna se actualiza para hacer pasar una prueba.
 
-## Archivos
+## Referencia histórica
 
-- `expected_totals.json`: resultados esperados por mes y acumulados del semestre.
-- `reference_state_drift.json`: registro explícito de diferencias preexistentes entre las huellas históricas del baseline y los archivos textuales actualmente versionados.
-- `../../../tools/baseline/generar_baseline_2026s1.py`: utilidad controlada que reconstruye el archivo desde las salidas aprobadas locales.
+`expected_totals.json` preserva los resultados técnicos aprobados originalmente para proteger la evolución `v0.3.1 → v0.4.0`.
 
-## Regla de gobernanza
+`reference_state_drift.json` conserva, sin ocultarla, la diferencia detectada entre algunas huellas históricas y los archivos textuales que terminaron versionados en la release.
 
-El baseline no se actualiza para hacer pasar una prueba. Cualquier modificación requiere:
+La utilidad histórica `../../../tools/baseline/generar_baseline_2026s1.py` se mantiene únicamente para explicar la procedencia de esa referencia. No debe utilizarse para sobrescribirla durante la evolución `v0.5.0`.
 
-1. identificar la causa del cambio;
-2. demostrar que corresponde a una corrección metodológica, normativa o de insumo aprobada;
-3. documentar el impacto por período;
-4. aprobar el cambio mediante Pull Request;
-5. registrar la decisión en el historial del repositorio.
+## Baseline auténtico de la release v0.4.0
 
-## Tolerancias iniciales
+`released_v0.4.0.selection.json` fija de manera humana y explícita los seis `run_id` aceptados. La captura nunca usa `latest` ni selecciona una corrida por fecha de modificación.
+
+`reference_state_resolution_v0.4.0.json` cierra las huellas vigentes para regresión de software: exige que el archivo versionado coincida con el snapshot inmovilizado por las seis corridas. Este cierre técnico no declara aprobación regulatoria ni sustituye evidencia institucional externa.
+
+`released_v0.4.0.json` es generado desde las corridas seleccionadas y registra de forma compacta:
+
+- identidad de release, corrida, validación, publicación y package;
+- hashes de manifests, conjuntos de inputs/outputs y packages;
+- precio indexado, energía equivalente y DVC por mes, zona y semestre;
+- cobertura de horas e intervalos;
+- hashes binarios y hashes canónicos de MA y DVC;
+- coincidencia de las referencias vigentes entre repositorio y seis snapshots.
+
+No contiene raw, runs, packages ni outputs voluminosos.
+
+## Captura y comprobación
+
+Desde la raíz del repositorio y con las seis corridas liberadas disponibles:
+
+```bat
+uv run --locked python -m tools.baseline.capture_released_v040 capture
+uv run --locked python -m tools.baseline.capture_released_v040 check
+```
+
+`capture` verifica toda la cadena antes de escribir el JSON. `check` vuelve a construir la evidencia en memoria y exige igualdad byte a byte con el archivo versionado.
+
+## Tolerancias heredadas
 
 - Energía equivalente: `1e-6 MWh`.
 - DVC: `0,01 US$`.
 - Precio de energía indexado: `1e-9 US$/MWh`.
 - Horas e intervalos: tolerancia cero.
 
-## Alcance
+Los hashes canónicos no tienen tolerancia: cualquier cambio requiere explicación y revisión.
 
-El baseline preserva la metodología productiva de `v0.3.1` y no contiene ni valida la metodología horaria histórica `v0.1.0`.
+## Regla de gobernanza
 
-> “Validado” en este contexto significa aceptado como referencia técnica interna de regresión. No implica aprobación regulatoria ni pronunciamiento de la CNE.
+Una modificación exige:
 
-## Ejecución en CI
+1. identificar la causa;
+2. demostrar el impacto por período y zona;
+3. mantener o justificar expresamente la compatibilidad económica;
+4. revisar selección, manifests, hashes y artefactos;
+5. aprobar el cambio mediante Pull Request;
+6. conservar la evidencia anterior en el historial Git.
 
-El repositorio no versiona los insumos mensuales voluminosos ni los outputs históricos completos.
-La CI recalcula precio y calendario, concilia los resultados mensuales/semestrales aprobados,
-verifica los binarios disponibles y congela la deriva textual registrada. La reproducción integral
-del DVC enero-junio desde insumos oficiales se ejecuta en UAT/release, no en runners hospedados.
-
-La deriva registrada no equivale a aprobación de los cambios de contenido. Los tres casos
-clasificados como `content_drift_requires_governance_review` deben resolverse mediante una revisión
-técnica separada; el baseline histórico no se reescribe para ocultarlos.
+“Validado” significa aceptado como referencia técnica interna de regresión. No implica pronunciamiento de la CNE.

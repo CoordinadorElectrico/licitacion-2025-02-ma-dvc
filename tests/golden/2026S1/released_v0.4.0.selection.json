@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0.0",
+  "baseline_id": "ma_dvc_2026s1_released_v0.4.0",
+  "contract_id": "licitacion_2025_02",
+  "release": {
+    "tag": "v0.4.0",
+    "commit": "b8f9be75a58f9c6007941e202f001e7f74820c0e",
+    "application_version": "0.4.0"
+  },
+  "periods": {
+    "202601": {
+      "run_id": "202601-20260810T233514Z-b8f9be75a58f"
+    },
+    "202602": {
+      "run_id": "202602-20260810T234412Z-b8f9be75a58f"
+    },
+    "202603": {
+      "run_id": "202603-20260810T235204Z-b8f9be75a58f"
+    },
+    "202604": {
+      "run_id": "202604-20260811T000034Z-b8f9be75a58f"
+    },
+    "202605": {
+      "run_id": "202605-20260811T000921Z-b8f9be75a58f"
+    },
+    "202606": {
+      "run_id": "202606-20260811T001805Z-b8f9be75a58f"
+    }
+  },
+  "require_package": true
+}

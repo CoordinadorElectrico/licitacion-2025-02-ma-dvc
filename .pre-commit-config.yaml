@@ -55,7 +55,7 @@ repos:
         language: system
         pass_filenames: false
         files: >-
-          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration|integration|performance)/.*\.py|tools/(config|validation|schemas|ci|docs)/.*\.py)$
+          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration|integration|performance)/.*\.py|tools/(config|validation|schemas|ci|docs|baseline)/.*\.py)$
 
       - id: documentation-governance
         name: documentación · estructura, enlaces y gobernanza

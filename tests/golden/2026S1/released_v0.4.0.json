@@ -1,0 +1,1500 @@
+{
+  "schema_version": "1.0.0",
+  "baseline_id": "ma_dvc_2026s1_released_v0.4.0",
+  "description": "Baseline auténtico y compacto de las seis corridas inmutables publicadas y empaquetadas por la release v0.4.0.",
+  "source": {
+    "contract_id": "licitacion_2025_02",
+    "release_tag": "v0.4.0",
+    "release_commit": "b8f9be75a58f9c6007941e202f001e7f74820c0e",
+    "application_version": "0.4.0",
+    "selection_path": "tests/golden/2026S1/released_v0.4.0.selection.json",
+    "selection_sha256": "ef1e54c6bc66198e0d0aceaa7258a9e5bc2e0f536563b5ccb36957c685e695e3",
+    "historical_golden_path": "tests/golden/2026S1/expected_totals.json",
+    "historical_golden_sha256": "9f65b4330ae5b34edaadcb68267b7ef16528f5a1df88dd06e89fb243faf20eeb",
+    "historical_drift_path": "tests/golden/2026S1/reference_state_drift.json",
+    "historical_drift_sha256": "d3344232ccef115d1b421fc829d8fefde4d545674202f96fac85cdf1d4fa098d",
+    "reference_resolution_path": "tests/golden/2026S1/reference_state_resolution_v0.4.0.json",
+    "reference_resolution_sha256": "46d5e2c50e26310e0336ffa9eb080cdc3de3d23f0e66124c1851b2d281e7e494"
+  },
+  "tolerances": {
+    "energy_mwh_abs": "0.000001",
+    "dvc_usd_abs": "0.01",
+    "indexed_price_usd_mwh_abs": "0.000000001",
+    "interval_count_abs": 0,
+    "hour_count_abs": 0
+  },
+  "periods": {
+    "202601": {
+      "run_id": "202601-20260810T233514Z-b8f9be75a58f",
+      "run": {
+        "status": "VALIDATED",
+        "sealed": true,
+        "complete": true,
+        "publishable": true,
+        "application_version": "0.4.0",
+        "git_commit": "b8f9be75a58f9c6007941e202f001e7f74820c0e",
+        "run_manifest_sha256": "cb400667b13cdce8743aea5593e96e844bd788fa49baa3f2db4bc663987a5b4a",
+        "configuration_set_sha256": "d1013997afa275064642f3d2dd704c4a1913c8a5fd1c8c3fc740acbac958b6f4",
+        "effective_configuration_set_sha256": "55b1ecaadbd21bc907739c5bf9ff7014377559b450b7e68bc73b885966158230",
+        "source_set_sha256": "54988c258448541ced3b4531189735b827282bbfdc5549086f67b57c407481bb",
+        "template_sha256": "50cbbd4d71ecfa51a2543a9e58378b7f1e465867466eda8341c91cacc40db2d3",
+        "input_set_sha256": "0f17cede09fed2d30b587285ecd943af35eecd171a74f62834ed1b8cd0b22e92",
+        "output_set_sha256": "831ab6527c4f8788b1346aa62669d1b9025fed9e2602b40dfdf2fd91d6f7ee06",
+        "verified_files": 238,
+        "verified_bytes": 7644718276
+      },
+      "validation": {
+        "status": "PASS",
+        "publishable": true,
+        "postseal_verification_status": "PASS",
+        "sealed_validation_errors": [],
+        "formal_report_publishable": false,
+        "formal_report_postseal_verification_status": "PENDING",
+        "performance_gate_status": "PASS",
+        "policy_id": "licitacion_2025_02_formal_v1",
+        "policy_sha256": "283b5cb878ddad8d2c634b4c1408774fd4bd7b354873698b7c04f05aa16a746a",
+        "artifact_set_sha256": "2bd28d7afbfbd11d41bd70a0fe7fd819004daf461ad3ac190bb11400b2bdcf1f",
+        "validation_report_sha256": "cdef159d5a1d11dfb7db088d30916383f2b8d85fdeaaf01c53fee54506de34c6"
+      },
+      "publication": {
+        "status": "PUBLISHED",
+        "publication_id": "202601-20260811T002903Z",
+        "publication_manifest_sha256": "a90c5ed04fabe66dbe4eee690c7a278cbaa2818be011f0fa1556a779d4279796",
+        "output_set_sha256": "831ab6527c4f8788b1346aa62669d1b9025fed9e2602b40dfdf2fd91d6f7ee06",
+        "verified_files": 238,
+        "verified_bytes": 7644718276
+      },
+      "package": {
+        "path": "packages/official/licitacion_2025_02/202601/MA_DVC__licitacion_2025_02__202601__202601-20260810T233514Z-b8f9be75a58f.zip",
+        "archive_sha256": "bba7a758099dd6687a1c17f1b7da8c3bf5efa5195736017f68361ca8e66570e5",
+        "sidecar_path": "packages/official/licitacion_2025_02/202601/MA_DVC__licitacion_2025_02__202601__202601-20260810T233514Z-b8f9be75a58f.zip.sha256",
+        "sidecar_sha256": "ece08dcf5e36ba69802eaf7ec5c7eb598ce31bc2cff5a53f861230b8021bbcec",
+        "package_id": "official-licitacion_2025_02-202601-202601-20260810T233514Z-b8f9be75a58f",
+        "package_manifest_sha256": "ad64e1f115222706c2dadf68f7d1db38148736a4fbd80781b2e62b391d11bcb7",
+        "package_content_set_sha256": "3c0e1a5641a93c6911c5a4ff4543497dd08a8f2fa86465454dc9d7f325ef33cf",
+        "verified_files": 58,
+        "verified_bytes": 32616274,
+        "uncompressed_bytes": 32646552
+      },
+      "economics": {
+        "operational_hours": 744,
+        "operational_intervals": {
+          "z2": 2976,
+          "z3": 2976
+        },
+        "indexed_energy_price_usd_mwh": "98.90311045648531351899806106",
+        "equivalent_energy_mwh": {
+          "z2": "26320.23907737738941601792578",
+          "z3": "105805.5877198824118500657698",
+          "total": "132125.8267972598012660836956"
+        },
+        "dvc_usd": {
+          "z2": "-976440.9293515206536950479233",
+          "z3": "-4012130.156474909295328424217",
+          "total": "-4988571.085826429949023472140"
+        }
+      },
+      "artifacts": {
+        "ma_z2": {
+          "path": "mai_15min__z2__202601.csv",
+          "schema_id": "ma_interval@2.0.0",
+          "size_bytes": 1263913,
+          "sha256": "20a3af74a98fa8eac2849cbe697ca668624d11f233b58d91206312bf68d0772d",
+          "canonical_sha256": "d38b225a9b2bc1db42add4065bd86de0c26f42802bc2d2b471076d7e7561b6ba",
+          "row_count": 2976,
+          "rows_by_zone": {
+            "Z2": 2976
+          },
+          "unique_intervals_by_zone": {
+            "Z2": 2976
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_oferta",
+            "tension_oferta_kv",
+            "cmg_usd_mwh",
+            "precio_energia_indexado_usd_mwh",
+            "pci_usd_mwh",
+            "pmme_usd_mwh",
+            "limite_inferior_usd_mwh",
+            "limite_activacion_inferior_usd_mwh",
+            "limite_activacion_superior_usd_mwh",
+            "limite_superior_usd_mwh",
+            "banda_ma",
+            "mai_usd_mwh",
+            "fuente_cmg",
+            "metodologia_calculo",
+            "motor_calculo"
+          ]
+        },
+        "ma_z3": {
+          "path": "mai_15min__z3__202601.csv",
+          "schema_id": "ma_interval@2.0.0",
+          "size_bytes": 1258144,
+          "sha256": "e245481db4528c6ad335535e3664bb85166a3004e061352e47be1948f8c23819",
+          "canonical_sha256": "814ab81680dc1b3edafedcc401c253d4059ac4943f708207fe16522180e51fc4",
+          "row_count": 2976,
+          "rows_by_zone": {
+            "Z3": 2976
+          },
+          "unique_intervals_by_zone": {
+            "Z3": 2976
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_oferta",
+            "tension_oferta_kv",
+            "cmg_usd_mwh",
+            "precio_energia_indexado_usd_mwh",
+            "pci_usd_mwh",
+            "pmme_usd_mwh",
+            "limite_inferior_usd_mwh",
+            "limite_activacion_inferior_usd_mwh",
+            "limite_activacion_superior_usd_mwh",
+            "limite_superior_usd_mwh",
+            "banda_ma",
+            "mai_usd_mwh",
+            "fuente_cmg",
+            "metodologia_calculo",
+            "motor_calculo"
+          ]
+        },
+        "dvc_15min": {
+          "path": "dvc_15min__202601.csv",
+          "schema_id": "dvc_interval@2.0.0",
+          "size_bytes": 19143617,
+          "sha256": "33c9346d10c6b15ccb25a373c2d4f8592990b99aec1c569ec509f5b0ff68d3d7",
+          "canonical_sha256": "02f51df5efabfc38b17c2a8cb047ae6e6665329cad888d6e90765468e91cb9aa",
+          "row_count": 77376,
+          "rows_by_zone": {
+            "Z2": 29760,
+            "Z3": 47616
+          },
+          "unique_intervals_by_zone": {
+            "Z2": 2976,
+            "Z3": 2976
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_punto_compra",
+            "energia_punto_compra_kwh",
+            "fm_punto_compra",
+            "fm_punto_oferta",
+            "factor_modulacion",
+            "energia_equivalente_mwh",
+            "mai_usd_mwh",
+            "dvc_usd",
+            "source_rows_count",
+            "metodologia_calculo"
+          ]
+        },
+        "dvc_hourly": {
+          "path": "dvc_horario__202601.csv",
+          "schema_id": "dvc_hour@2.0.0",
+          "size_bytes": 207515,
+          "sha256": "875da3438d5fbadec90855d9727da35df925ed5e3e81c3d31b974833a84ab34a",
+          "canonical_sha256": "8782844b9214af0fb473129498f7306321e5d0354a671d565324ce1982c27a5d",
+          "row_count": 744,
+          "rows_by_zone": {
+            "TOTAL": 744
+          },
+          "unique_intervals_by_zone": {},
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "hora_mes_operacional",
+            "timestamp_referencia_hora",
+            "timestamp_referencia_ambigua",
+            "intervalos_z2",
+            "intervalos_z3",
+            "energia_equivalente_z2_mwh",
+            "energia_equivalente_z3_mwh",
+            "energia_equivalente_total_mwh",
+            "dvc_z2_usd",
+            "dvc_z3_usd",
+            "dvc_total_usd",
+            "mai_equivalente_z2_usd_mwh",
+            "mai_equivalente_z3_usd_mwh",
+            "metodologia_calculo"
+          ]
+        },
+        "dvc_summary": {
+          "path": "dvc_resumen__202601.json",
+          "size_bytes": 140074,
+          "sha256": "b66efa09a42c1237a3b3d7bd29623e38754ba9c54710fd8592028b5e3fedd160"
+        }
+      }
+    },
+    "202602": {
+      "run_id": "202602-20260810T234412Z-b8f9be75a58f",
+      "run": {
+        "status": "VALIDATED",
+        "sealed": true,
+        "complete": true,
+        "publishable": true,
+        "application_version": "0.4.0",
+        "git_commit": "b8f9be75a58f9c6007941e202f001e7f74820c0e",
+        "run_manifest_sha256": "db3aa0c5bfbebc3744e95030bf7347be404d4b65102720454d0e9b9092071586",
+        "configuration_set_sha256": "d1013997afa275064642f3d2dd704c4a1913c8a5fd1c8c3fc740acbac958b6f4",
+        "effective_configuration_set_sha256": "3eb1925ac674f8d04991c089f2b747fdd71c020b1ed873e294e40a84ed42473f",
+        "source_set_sha256": "54988c258448541ced3b4531189735b827282bbfdc5549086f67b57c407481bb",
+        "template_sha256": "50cbbd4d71ecfa51a2543a9e58378b7f1e465867466eda8341c91cacc40db2d3",
+        "input_set_sha256": "d914a94bb3e00ce975c4a6ce8c72b4c911b1a9facd39c6932fb98bdbfa109fa5",
+        "output_set_sha256": "b81ff5d45c8e0d69b3c600abee8d8d3bb35c8ffb45f37a8286e728331a1d48d9",
+        "verified_files": 238,
+        "verified_bytes": 6790023190
+      },
+      "validation": {
+        "status": "PASS",
+        "publishable": true,
+        "postseal_verification_status": "PASS",
+        "sealed_validation_errors": [],
+        "formal_report_publishable": false,
+        "formal_report_postseal_verification_status": "PENDING",
+        "performance_gate_status": "PASS",
+        "policy_id": "licitacion_2025_02_formal_v1",
+        "policy_sha256": "283b5cb878ddad8d2c634b4c1408774fd4bd7b354873698b7c04f05aa16a746a",
+        "artifact_set_sha256": "6998276a53ec69748cfa8b68893bb5cb23eaf33677896a3a18235c08b15f0794",
+        "validation_report_sha256": "dc0ba3cc655102768587ad67edbf0df892fd1c4d5e62d7dfe630dbf952e4b5fa"
+      },
+      "publication": {
+        "status": "PUBLISHED",
+        "publication_id": "202602-20260811T002919Z",
+        "publication_manifest_sha256": "99a1b9ef551edbedf328402f606f073f1a78fd9301f2ecdd9c54801b44b46fc4",
+        "output_set_sha256": "b81ff5d45c8e0d69b3c600abee8d8d3bb35c8ffb45f37a8286e728331a1d48d9",
+        "verified_files": 238,
+        "verified_bytes": 6790023190
+      },
+      "package": {
+        "path": "packages/official/licitacion_2025_02/202602/MA_DVC__licitacion_2025_02__202602__202602-20260810T234412Z-b8f9be75a58f.zip",
+        "archive_sha256": "a4f79e38d5f26496eaf0c5d20f39e964d408d25176111feb76ebe4e77b8d306f",
+        "sidecar_path": "packages/official/licitacion_2025_02/202602/MA_DVC__licitacion_2025_02__202602__202602-20260810T234412Z-b8f9be75a58f.zip.sha256",
+        "sidecar_sha256": "7a64af66c809c23077fc31e7b41f32dd815932fb9b729f85aec4125949c18c2d",
+        "package_id": "official-licitacion_2025_02-202602-202602-20260810T234412Z-b8f9be75a58f",
+        "package_manifest_sha256": "553118aec6cf0acf4b57cc348f1e3577279c6d6d9354f4878a59e7df2d2d2f63",
+        "package_content_set_sha256": "6bbd0b87d8ee2871c926c72185e098c19770577ad20162a7dd42742871445e72",
+        "verified_files": 58,
+        "verified_bytes": 29506310,
+        "uncompressed_bytes": 29536586
+      },
+      "economics": {
+        "operational_hours": 672,
+        "operational_intervals": {
+          "z2": 2688,
+          "z3": 2688
+        },
+        "indexed_energy_price_usd_mwh": "99.03852156332213699464796077",
+        "equivalent_energy_mwh": {
+          "z2": "24107.13865589382883404992952",
+          "z3": "88774.27408845450777050904203",
+          "total": "112881.4127443483366045589716"
+        },
+        "dvc_usd": {
+          "z2": "-875829.7824358062659250044060",
+          "z3": "-3273683.662784841717197718586",
+          "total": "-4149513.445220647983122722992"
+        }
+      },
+      "artifacts": {
+        "ma_z2": {
+          "path": "mai_15min__z2__202602.csv",
+          "schema_id": "ma_interval@2.0.0",
+          "size_bytes": 1141438,
+          "sha256": "11ec49aa05a19e88a8689cce56cb3e293ae9b3cf4ef85686c6998a997fb9fb3a",
+          "canonical_sha256": "01857e92ff865904db3fdede520fbd8b1cce4a34717ede0a945ef5ee3eff4d7e",
+          "row_count": 2688,
+          "rows_by_zone": {
+            "Z2": 2688
+          },
+          "unique_intervals_by_zone": {
+            "Z2": 2688
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_oferta",
+            "tension_oferta_kv",
+            "cmg_usd_mwh",
+            "precio_energia_indexado_usd_mwh",
+            "pci_usd_mwh",
+            "pmme_usd_mwh",
+            "limite_inferior_usd_mwh",
+            "limite_activacion_inferior_usd_mwh",
+            "limite_activacion_superior_usd_mwh",
+            "limite_superior_usd_mwh",
+            "banda_ma",
+            "mai_usd_mwh",
+            "fuente_cmg",
+            "metodologia_calculo",
+            "motor_calculo"
+          ]
+        },
+        "ma_z3": {
+          "path": "mai_15min__z3__202602.csv",
+          "schema_id": "ma_interval@2.0.0",
+          "size_bytes": 1136049,
+          "sha256": "26bc43c8eef736e614c561ad58bc765fb8fe7abf33b8b97ec0dfd04b5418eb1d",
+          "canonical_sha256": "69993e81b886aa74e45415b932a8c95f328ecdc0b4bda6191655389dfbba8642",
+          "row_count": 2688,
+          "rows_by_zone": {
+            "Z3": 2688
+          },
+          "unique_intervals_by_zone": {
+            "Z3": 2688
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_oferta",
+            "tension_oferta_kv",
+            "cmg_usd_mwh",
+            "precio_energia_indexado_usd_mwh",
+            "pci_usd_mwh",
+            "pmme_usd_mwh",
+            "limite_inferior_usd_mwh",
+            "limite_activacion_inferior_usd_mwh",
+            "limite_activacion_superior_usd_mwh",
+            "limite_superior_usd_mwh",
+            "banda_ma",
+            "mai_usd_mwh",
+            "fuente_cmg",
+            "metodologia_calculo",
+            "motor_calculo"
+          ]
+        },
+        "dvc_15min": {
+          "path": "dvc_15min__202602.csv",
+          "schema_id": "dvc_interval@2.0.0",
+          "size_bytes": 17244376,
+          "sha256": "84e2dc7f85230aa1e053b6946f3405835cd14e35885873ec192a963e1bdd75bc",
+          "canonical_sha256": "fcd470ad0ecb870589689e23211b7d6d5d8f85f7cb4443461ea4e34eb6c9dfe7",
+          "row_count": 69888,
+          "rows_by_zone": {
+            "Z2": 26880,
+            "Z3": 43008
+          },
+          "unique_intervals_by_zone": {
+            "Z2": 2688,
+            "Z3": 2688
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_punto_compra",
+            "energia_punto_compra_kwh",
+            "fm_punto_compra",
+            "fm_punto_oferta",
+            "factor_modulacion",
+            "energia_equivalente_mwh",
+            "mai_usd_mwh",
+            "dvc_usd",
+            "source_rows_count",
+            "metodologia_calculo"
+          ]
+        },
+        "dvc_hourly": {
+          "path": "dvc_horario__202602.csv",
+          "schema_id": "dvc_hour@2.0.0",
+          "size_bytes": 185567,
+          "sha256": "67437a2610dd3826b40ed6ef9ccfabb01d2ace44a30dd940c2e267bc56b2ad23",
+          "canonical_sha256": "11ab3b0a08a0a98d24817cbe5bc3d06db27225251cd7fdda800275f6f50c706a",
+          "row_count": 672,
+          "rows_by_zone": {
+            "TOTAL": 672
+          },
+          "unique_intervals_by_zone": {},
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "hora_mes_operacional",
+            "timestamp_referencia_hora",
+            "timestamp_referencia_ambigua",
+            "intervalos_z2",
+            "intervalos_z3",
+            "energia_equivalente_z2_mwh",
+            "energia_equivalente_z3_mwh",
+            "energia_equivalente_total_mwh",
+            "dvc_z2_usd",
+            "dvc_z3_usd",
+            "dvc_total_usd",
+            "mai_equivalente_z2_usd_mwh",
+            "mai_equivalente_z3_usd_mwh",
+            "metodologia_calculo"
+          ]
+        },
+        "dvc_summary": {
+          "path": "dvc_resumen__202602.json",
+          "size_bytes": 127598,
+          "sha256": "684f45c3d7d0976667ac6c84ac1b8cb93399f9a3307ef7a5de9919a17bf346c9"
+        }
+      }
+    },
+    "202603": {
+      "run_id": "202603-20260810T235204Z-b8f9be75a58f",
+      "run": {
+        "status": "VALIDATED",
+        "sealed": true,
+        "complete": true,
+        "publishable": true,
+        "application_version": "0.4.0",
+        "git_commit": "b8f9be75a58f9c6007941e202f001e7f74820c0e",
+        "run_manifest_sha256": "5c9ddcf44f1147393f8f6dba86d9c8f7a3496b6d6083c17187b76c3adcdb4831",
+        "configuration_set_sha256": "d1013997afa275064642f3d2dd704c4a1913c8a5fd1c8c3fc740acbac958b6f4",
+        "effective_configuration_set_sha256": "203b494b3453562d0facdf960270495297ab98ab261eac55c3751580c9a12bcb",
+        "source_set_sha256": "54988c258448541ced3b4531189735b827282bbfdc5549086f67b57c407481bb",
+        "template_sha256": "50cbbd4d71ecfa51a2543a9e58378b7f1e465867466eda8341c91cacc40db2d3",
+        "input_set_sha256": "e6766cbb85a3b0477a761f8ed64845a17000e3c7aaded9adbaeecfe955c8969c",
+        "output_set_sha256": "ffe31b9d7b3429732cc41ee5e2f16ce179c8784c27372bf9d1dd089414630814",
+        "verified_files": 238,
+        "verified_bytes": 7806391156
+      },
+      "validation": {
+        "status": "PASS",
+        "publishable": true,
+        "postseal_verification_status": "PASS",
+        "sealed_validation_errors": [],
+        "formal_report_publishable": false,
+        "formal_report_postseal_verification_status": "PENDING",
+        "performance_gate_status": "PASS",
+        "policy_id": "licitacion_2025_02_formal_v1",
+        "policy_sha256": "283b5cb878ddad8d2c634b4c1408774fd4bd7b354873698b7c04f05aa16a746a",
+        "artifact_set_sha256": "a2f71a9154aa26ebeb683e7410d7476b2a9e86e5afd6281c6a15eb4955cd2c22",
+        "validation_report_sha256": "566e6062586d7c87b74dab4fff174a9c1aec4750870e0ac25d2b88a3838e6c53"
+      },
+      "publication": {
+        "status": "PUBLISHED",
+        "publication_id": "202603-20260811T002934Z",
+        "publication_manifest_sha256": "134c3881f5442b6a30700ea3f0595c6d43daa62f4be9fe4b19baed0c5534480c",
+        "output_set_sha256": "ffe31b9d7b3429732cc41ee5e2f16ce179c8784c27372bf9d1dd089414630814",
+        "verified_files": 238,
+        "verified_bytes": 7806391156
+      },
+      "package": {
+        "path": "packages/official/licitacion_2025_02/202603/MA_DVC__licitacion_2025_02__202603__202603-20260810T235204Z-b8f9be75a58f.zip",
+        "archive_sha256": "45157917f57f4fc1fd8102455619727dbf3fe4403a48393077cae4de233f5151",
+        "sidecar_path": "packages/official/licitacion_2025_02/202603/MA_DVC__licitacion_2025_02__202603__202603-20260810T235204Z-b8f9be75a58f.zip.sha256",
+        "sidecar_sha256": "a09a95d883c7a4239ff4e16f58f95bbe6cf1b9b14458780f9448db8b72a45608",
+        "package_id": "official-licitacion_2025_02-202603-202603-20260810T235204Z-b8f9be75a58f",
+        "package_manifest_sha256": "0e2522d99e0ae1fdd9fb756dc69215100dd687a93fe034368377f62fd63f6db9",
+        "package_content_set_sha256": "bb2d78036d731309d63809077d555c4ed04ee01f74b29ee795431a28ca09abaf",
+        "verified_files": 58,
+        "verified_bytes": 32055826,
+        "uncompressed_bytes": 32086101
+      },
+      "economics": {
+        "operational_hours": 744,
+        "operational_intervals": {
+          "z2": 2976,
+          "z3": 2976
+        },
+        "indexed_energy_price_usd_mwh": "99.11461067980967084829692588",
+        "equivalent_energy_mwh": {
+          "z2": "23393.85946932041727547254805",
+          "z3": "81027.45183572699221353606032",
+          "total": "104421.3113050474094890086084"
+        },
+        "dvc_usd": {
+          "z2": "-677828.7016815265838323017142",
+          "z3": "-2388208.609475066108583327372",
+          "total": "-3066037.311156592692415629086"
+        }
+      },
+      "artifacts": {
+        "ma_z2": {
+          "path": "mai_15min__z2__202603.csv",
+          "schema_id": "ma_interval@2.0.0",
+          "size_bytes": 1264507,
+          "sha256": "d0d682d834e51bcdf21838673064720381641dbbc2aababf7cc80012ec960b0f",
+          "canonical_sha256": "ac04b5f80e8b33252615152042c956c097e13b1d5a587baa9cc3a0b47a0b322e",
+          "row_count": 2976,
+          "rows_by_zone": {
+            "Z2": 2976
+          },
+          "unique_intervals_by_zone": {
+            "Z2": 2976
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_oferta",
+            "tension_oferta_kv",
+            "cmg_usd_mwh",
+            "precio_energia_indexado_usd_mwh",
+            "pci_usd_mwh",
+            "pmme_usd_mwh",
+            "limite_inferior_usd_mwh",
+            "limite_activacion_inferior_usd_mwh",
+            "limite_activacion_superior_usd_mwh",
+            "limite_superior_usd_mwh",
+            "banda_ma",
+            "mai_usd_mwh",
+            "fuente_cmg",
+            "metodologia_calculo",
+            "motor_calculo"
+          ]
+        },
+        "ma_z3": {
+          "path": "mai_15min__z3__202603.csv",
+          "schema_id": "ma_interval@2.0.0",
+          "size_bytes": 1258655,
+          "sha256": "40c3855849cee850c324579a3833448605712f34466f1bd28619daf0e8a1c2a2",
+          "canonical_sha256": "b72fcb3e32fd65133f08c99b7adab2baebe4a3b150c00cd2b8d57cac80efa713",
+          "row_count": 2976,
+          "rows_by_zone": {
+            "Z3": 2976
+          },
+          "unique_intervals_by_zone": {
+            "Z3": 2976
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_oferta",
+            "tension_oferta_kv",
+            "cmg_usd_mwh",
+            "precio_energia_indexado_usd_mwh",
+            "pci_usd_mwh",
+            "pmme_usd_mwh",
+            "limite_inferior_usd_mwh",
+            "limite_activacion_inferior_usd_mwh",
+            "limite_activacion_superior_usd_mwh",
+            "limite_superior_usd_mwh",
+            "banda_ma",
+            "mai_usd_mwh",
+            "fuente_cmg",
+            "metodologia_calculo",
+            "motor_calculo"
+          ]
+        },
+        "dvc_15min": {
+          "path": "dvc_15min__202603.csv",
+          "schema_id": "dvc_interval@2.0.0",
+          "size_bytes": 18726996,
+          "sha256": "5279558e6f442aa4bd2e5637a4cd40d93864985738e28f43b08f00edb1e532f9",
+          "canonical_sha256": "d02b5505f743843cf9c754df1da19d20516d9e1e06a70ea289cfd3c065e60075",
+          "row_count": 77376,
+          "rows_by_zone": {
+            "Z2": 29760,
+            "Z3": 47616
+          },
+          "unique_intervals_by_zone": {
+            "Z2": 2976,
+            "Z3": 2976
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_punto_compra",
+            "energia_punto_compra_kwh",
+            "fm_punto_compra",
+            "fm_punto_oferta",
+            "factor_modulacion",
+            "energia_equivalente_mwh",
+            "mai_usd_mwh",
+            "dvc_usd",
+            "source_rows_count",
+            "metodologia_calculo"
+          ]
+        },
+        "dvc_hourly": {
+          "path": "dvc_horario__202603.csv",
+          "schema_id": "dvc_hour@2.0.0",
+          "size_bytes": 196119,
+          "sha256": "a4e8247eb86fbbc46c494186c6270eb91b086dbd064cb53ed3f672d935dc3d5f",
+          "canonical_sha256": "857238a0b2392a6221f8dd4e795d1058223b22c834516fb88a5df1bf7abae616",
+          "row_count": 744,
+          "rows_by_zone": {
+            "TOTAL": 744
+          },
+          "unique_intervals_by_zone": {},
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "hora_mes_operacional",
+            "timestamp_referencia_hora",
+            "timestamp_referencia_ambigua",
+            "intervalos_z2",
+            "intervalos_z3",
+            "energia_equivalente_z2_mwh",
+            "energia_equivalente_z3_mwh",
+            "energia_equivalente_total_mwh",
+            "dvc_z2_usd",
+            "dvc_z3_usd",
+            "dvc_total_usd",
+            "mai_equivalente_z2_usd_mwh",
+            "mai_equivalente_z3_usd_mwh",
+            "metodologia_calculo"
+          ]
+        },
+        "dvc_summary": {
+          "path": "dvc_resumen__202603.json",
+          "size_bytes": 140071,
+          "sha256": "bc7c248fbae8896d9f8b7fd79aa43533a8a9d39052ade99a6610a5cded48fa80"
+        }
+      }
+    },
+    "202604": {
+      "run_id": "202604-20260811T000034Z-b8f9be75a58f",
+      "run": {
+        "status": "VALIDATED",
+        "sealed": true,
+        "complete": true,
+        "publishable": true,
+        "application_version": "0.4.0",
+        "git_commit": "b8f9be75a58f9c6007941e202f001e7f74820c0e",
+        "run_manifest_sha256": "119689677658924a6f932c048e86cb1245ed28f558a77b35dc883ee74a6bb4d9",
+        "configuration_set_sha256": "d1013997afa275064642f3d2dd704c4a1913c8a5fd1c8c3fc740acbac958b6f4",
+        "effective_configuration_set_sha256": "17331e6de861a97ee91194d9903ba0370034eaa6e69023945fe660616180892e",
+        "source_set_sha256": "54988c258448541ced3b4531189735b827282bbfdc5549086f67b57c407481bb",
+        "template_sha256": "50cbbd4d71ecfa51a2543a9e58378b7f1e465867466eda8341c91cacc40db2d3",
+        "input_set_sha256": "4b2799f0f523aa06c9bdfb2667dcf7ec94668a126bfff3a36ea6ca06697fb56e",
+        "output_set_sha256": "a6c1ecb741c2b028bef2871b5ac15d28f9baccd9a966ca8d9937b2488633e77f",
+        "verified_files": 238,
+        "verified_bytes": 7601371403
+      },
+      "validation": {
+        "status": "PASS",
+        "publishable": true,
+        "postseal_verification_status": "PASS",
+        "sealed_validation_errors": [],
+        "formal_report_publishable": false,
+        "formal_report_postseal_verification_status": "PENDING",
+        "performance_gate_status": "PASS",
+        "policy_id": "licitacion_2025_02_formal_v1",
+        "policy_sha256": "283b5cb878ddad8d2c634b4c1408774fd4bd7b354873698b7c04f05aa16a746a",
+        "artifact_set_sha256": "988ff890a331ae9efc47af036bae076d7d0a5105dac405f16d2d797418419c81",
+        "validation_report_sha256": "2de9ee2a54f3235b600da2679d111b18e1db7da06813b950ce8d98f2bb5baa93"
+      },
+      "publication": {
+        "status": "PUBLISHED",
+        "publication_id": "202604-20260811T002950Z",
+        "publication_manifest_sha256": "1e72e246f1180ac830f7dafe275c5ffd515080cb8a6c4db7b085f8b1025a322a",
+        "output_set_sha256": "a6c1ecb741c2b028bef2871b5ac15d28f9baccd9a966ca8d9937b2488633e77f",
+        "verified_files": 238,
+        "verified_bytes": 7601371403
+      },
+      "package": {
+        "path": "packages/official/licitacion_2025_02/202604/MA_DVC__licitacion_2025_02__202604__202604-20260811T000034Z-b8f9be75a58f.zip",
+        "archive_sha256": "2058c1a681f306d1a55996f975b0018614242a40e5ca3735819b44c4f79824ee",
+        "sidecar_path": "packages/official/licitacion_2025_02/202604/MA_DVC__licitacion_2025_02__202604__202604-20260811T000034Z-b8f9be75a58f.zip.sha256",
+        "sidecar_sha256": "5b5d6ffd505df75af06e292ed8d7cb360eb050c1e0ea96060593cf76b10e6f0c",
+        "package_id": "official-licitacion_2025_02-202604-202604-20260811T000034Z-b8f9be75a58f",
+        "package_manifest_sha256": "6ae078fc54514d28c4dbeffe143285947095a7b1b5baaa28084e1d589ad0c8a6",
+        "package_content_set_sha256": "ba23b53ecd276d9354ddbc0e948fb66a380cf58f2eb51f9ce16524bdae12eaac",
+        "verified_files": 58,
+        "verified_bytes": 31164532,
+        "uncompressed_bytes": 31194810
+      },
+      "economics": {
+        "operational_hours": 721,
+        "operational_intervals": {
+          "z2": 2884,
+          "z3": 2884
+        },
+        "indexed_energy_price_usd_mwh": "99.22693513576313676486914229",
+        "equivalent_energy_mwh": {
+          "z2": "21872.80310293019543187096481",
+          "z3": "76725.97928834593431228588168",
+          "total": "98598.78239127612974415684649"
+        },
+        "dvc_usd": {
+          "z2": "-565910.9979246588782798099559",
+          "z3": "-2048265.174969115901687250629",
+          "total": "-2614176.172893774779967060585"
+        }
+      },
+      "artifacts": {
+        "ma_z2": {
+          "path": "mai_15min__z2__202604.csv",
+          "schema_id": "ma_interval@2.0.0",
+          "size_bytes": 1226162,
+          "sha256": "50cb612bf599455499fb014ae17be2c86cf444a14993e2557fc64b0a19ed9877",
+          "canonical_sha256": "32725377b923ce35d826b8518e571c3f58514b362d01fc40ec3891e9dc06e4eb",
+          "row_count": 2884,
+          "rows_by_zone": {
+            "Z2": 2884
+          },
+          "unique_intervals_by_zone": {
+            "Z2": 2884
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_oferta",
+            "tension_oferta_kv",
+            "cmg_usd_mwh",
+            "precio_energia_indexado_usd_mwh",
+            "pci_usd_mwh",
+            "pmme_usd_mwh",
+            "limite_inferior_usd_mwh",
+            "limite_activacion_inferior_usd_mwh",
+            "limite_activacion_superior_usd_mwh",
+            "limite_superior_usd_mwh",
+            "banda_ma",
+            "mai_usd_mwh",
+            "fuente_cmg",
+            "metodologia_calculo",
+            "motor_calculo"
+          ]
+        },
+        "ma_z3": {
+          "path": "mai_15min__z3__202604.csv",
+          "schema_id": "ma_interval@2.0.0",
+          "size_bytes": 1220563,
+          "sha256": "b22de945e7e72e7041d6bca63eef4ff84976fc16238c1613a1e3dc987c1ec362",
+          "canonical_sha256": "7a389ef49b4cdd349bf18359b8b97e6ac8da8192a4c4560c7811fc308de9844c",
+          "row_count": 2884,
+          "rows_by_zone": {
+            "Z3": 2884
+          },
+          "unique_intervals_by_zone": {
+            "Z3": 2884
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_oferta",
+            "tension_oferta_kv",
+            "cmg_usd_mwh",
+            "precio_energia_indexado_usd_mwh",
+            "pci_usd_mwh",
+            "pmme_usd_mwh",
+            "limite_inferior_usd_mwh",
+            "limite_activacion_inferior_usd_mwh",
+            "limite_activacion_superior_usd_mwh",
+            "limite_superior_usd_mwh",
+            "banda_ma",
+            "mai_usd_mwh",
+            "fuente_cmg",
+            "metodologia_calculo",
+            "motor_calculo"
+          ]
+        },
+        "dvc_15min": {
+          "path": "dvc_15min__202604.csv",
+          "schema_id": "dvc_interval@2.0.0",
+          "size_bytes": 18198861,
+          "sha256": "e551be139e01ccce5b15f6962e615fa965868569c983b3358e1fa053cb48f684",
+          "canonical_sha256": "a008203075fc44714bcdacf1af167a4414f7369de6502953682483689067da06",
+          "row_count": 74984,
+          "rows_by_zone": {
+            "Z2": 28840,
+            "Z3": 46144
+          },
+          "unique_intervals_by_zone": {
+            "Z2": 2884,
+            "Z3": 2884
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_punto_compra",
+            "energia_punto_compra_kwh",
+            "fm_punto_compra",
+            "fm_punto_oferta",
+            "factor_modulacion",
+            "energia_equivalente_mwh",
+            "mai_usd_mwh",
+            "dvc_usd",
+            "source_rows_count",
+            "metodologia_calculo"
+          ]
+        },
+        "dvc_hourly": {
+          "path": "dvc_horario__202604.csv",
+          "schema_id": "dvc_hour@2.0.0",
+          "size_bytes": 190436,
+          "sha256": "603a7cb731058f4f43af95d815e50a6f68051a43d913b6e13ab4cabf13b709d5",
+          "canonical_sha256": "1ffbc03d5a3ad437de7b7b27dd2ff3c881359b151afd97f685d8d11ccc061dc6",
+          "row_count": 721,
+          "rows_by_zone": {
+            "TOTAL": 721
+          },
+          "unique_intervals_by_zone": {},
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "hora_mes_operacional",
+            "timestamp_referencia_hora",
+            "timestamp_referencia_ambigua",
+            "intervalos_z2",
+            "intervalos_z3",
+            "energia_equivalente_z2_mwh",
+            "energia_equivalente_z3_mwh",
+            "energia_equivalente_total_mwh",
+            "dvc_z2_usd",
+            "dvc_z3_usd",
+            "dvc_total_usd",
+            "mai_equivalente_z2_usd_mwh",
+            "mai_equivalente_z3_usd_mwh",
+            "metodologia_calculo"
+          ]
+        },
+        "dvc_summary": {
+          "path": "dvc_resumen__202604.json",
+          "size_bytes": 136703,
+          "sha256": "cd90134dbecc1e70477fff8cc09fa4c2eecc18de78cffb16e140ffe81e4ff7df"
+        }
+      }
+    },
+    "202605": {
+      "run_id": "202605-20260811T000921Z-b8f9be75a58f",
+      "run": {
+        "status": "VALIDATED",
+        "sealed": true,
+        "complete": true,
+        "publishable": true,
+        "application_version": "0.4.0",
+        "git_commit": "b8f9be75a58f9c6007941e202f001e7f74820c0e",
+        "run_manifest_sha256": "35f10f6358bfdb4332aee8b2a5c72bdcb0f73ac1d03e84adb8fb17e15ff68c6a",
+        "configuration_set_sha256": "d1013997afa275064642f3d2dd704c4a1913c8a5fd1c8c3fc740acbac958b6f4",
+        "effective_configuration_set_sha256": "ef1ea27e872bee73abcb38ed328a1ea0a3abc24b790d650d1a33b6b6ae30b31c",
+        "source_set_sha256": "54988c258448541ced3b4531189735b827282bbfdc5549086f67b57c407481bb",
+        "template_sha256": "50cbbd4d71ecfa51a2543a9e58378b7f1e465867466eda8341c91cacc40db2d3",
+        "input_set_sha256": "44d067bd272cf0d0d40528cb453e558f9b2aba39adabfde12e5b4bde34b75438",
+        "output_set_sha256": "0db976a3ab72706bb7f034915c69145067a9ac5e81f2bf90ad06962ea4bb144f",
+        "verified_files": 238,
+        "verified_bytes": 7658482771
+      },
+      "validation": {
+        "status": "PASS",
+        "publishable": true,
+        "postseal_verification_status": "PASS",
+        "sealed_validation_errors": [],
+        "formal_report_publishable": false,
+        "formal_report_postseal_verification_status": "PENDING",
+        "performance_gate_status": "PASS",
+        "policy_id": "licitacion_2025_02_formal_v1",
+        "policy_sha256": "283b5cb878ddad8d2c634b4c1408774fd4bd7b354873698b7c04f05aa16a746a",
+        "artifact_set_sha256": "36ee692bbb76d308b665117fbae1017437cd94204a22101b13635fb7117bf6dd",
+        "validation_report_sha256": "7c527d13264ca0e87915e25686bfbb0f96bcfce299c5216d26819e2faaf94e17"
+      },
+      "publication": {
+        "status": "PUBLISHED",
+        "publication_id": "202605-20260811T003007Z",
+        "publication_manifest_sha256": "d6953256e300d903ceb331e482dcdbd31ad07227d8617db184195b4d0639c85e",
+        "output_set_sha256": "0db976a3ab72706bb7f034915c69145067a9ac5e81f2bf90ad06962ea4bb144f",
+        "verified_files": 238,
+        "verified_bytes": 7658482771
+      },
+      "package": {
+        "path": "packages/official/licitacion_2025_02/202605/MA_DVC__licitacion_2025_02__202605__202605-20260811T000921Z-b8f9be75a58f.zip",
+        "archive_sha256": "d41c76dce9ad33abdc28f9d7b6306ea93ab19cc763ffe3c569ac64a2bc5d574d",
+        "sidecar_path": "packages/official/licitacion_2025_02/202605/MA_DVC__licitacion_2025_02__202605__202605-20260811T000921Z-b8f9be75a58f.zip.sha256",
+        "sidecar_sha256": "40a4e859b72d5e1e774d5ed6356c2e50b6bed89c2d23e4046b8e29197483aed7",
+        "package_id": "official-licitacion_2025_02-202605-202605-20260811T000921Z-b8f9be75a58f",
+        "package_manifest_sha256": "08a15b931fce5232ec4fc625c2a802763c0d83da19de6ebeb943571d15fe8351",
+        "package_content_set_sha256": "1a3aa79fe81944aba16077123256e5f23c6d0f1f8aed467156a873bd03f2a10a",
+        "verified_files": 58,
+        "verified_bytes": 31367927,
+        "uncompressed_bytes": 31398206
+      },
+      "economics": {
+        "operational_hours": 744,
+        "operational_intervals": {
+          "z2": 2976,
+          "z3": 2976
+        },
+        "indexed_energy_price_usd_mwh": "99.37009275680364754511022925",
+        "equivalent_energy_mwh": {
+          "z2": "24899.04009472711440293358611",
+          "z3": "84079.17136568897055918686114",
+          "total": "108978.2114604160849621204472"
+        },
+        "dvc_usd": {
+          "z2": "-176695.4398615461492087593528",
+          "z3": "-692382.6631793433455089932948",
+          "total": "-869078.1030408894947177526476"
+        }
+      },
+      "artifacts": {
+        "ma_z2": {
+          "path": "mai_15min__z2__202605.csv",
+          "schema_id": "ma_interval@2.0.0",
+          "size_bytes": 1265416,
+          "sha256": "036882f324b7df81716523b44d21a8c6dfac6e0a79ef22abe6301a810353ea56",
+          "canonical_sha256": "5ad3d46f8b61966e476a8accaf11d60a970b9acc72fc500690683c499e31a51b",
+          "row_count": 2976,
+          "rows_by_zone": {
+            "Z2": 2976
+          },
+          "unique_intervals_by_zone": {
+            "Z2": 2976
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_oferta",
+            "tension_oferta_kv",
+            "cmg_usd_mwh",
+            "precio_energia_indexado_usd_mwh",
+            "pci_usd_mwh",
+            "pmme_usd_mwh",
+            "limite_inferior_usd_mwh",
+            "limite_activacion_inferior_usd_mwh",
+            "limite_activacion_superior_usd_mwh",
+            "limite_superior_usd_mwh",
+            "banda_ma",
+            "mai_usd_mwh",
+            "fuente_cmg",
+            "metodologia_calculo",
+            "motor_calculo"
+          ]
+        },
+        "ma_z3": {
+          "path": "mai_15min__z3__202605.csv",
+          "schema_id": "ma_interval@2.0.0",
+          "size_bytes": 1259449,
+          "sha256": "95a9284f9df7aa21a141f94714b2453a06640142586e64c0190c16eb0122330f",
+          "canonical_sha256": "6b76a748f3155c22fab8b14592ac42d69f3535ede1ecf89f734c7adaaf655f6b",
+          "row_count": 2976,
+          "rows_by_zone": {
+            "Z3": 2976
+          },
+          "unique_intervals_by_zone": {
+            "Z3": 2976
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_oferta",
+            "tension_oferta_kv",
+            "cmg_usd_mwh",
+            "precio_energia_indexado_usd_mwh",
+            "pci_usd_mwh",
+            "pmme_usd_mwh",
+            "limite_inferior_usd_mwh",
+            "limite_activacion_inferior_usd_mwh",
+            "limite_activacion_superior_usd_mwh",
+            "limite_superior_usd_mwh",
+            "banda_ma",
+            "mai_usd_mwh",
+            "fuente_cmg",
+            "metodologia_calculo",
+            "motor_calculo"
+          ]
+        },
+        "dvc_15min": {
+          "path": "dvc_15min__202605.csv",
+          "schema_id": "dvc_interval@2.0.0",
+          "size_bytes": 18227828,
+          "sha256": "695be1f46733328f750ea985a153c3858debcf34e3493b66ed69dbb155888422",
+          "canonical_sha256": "dd45a315599f4a03e42dc13e094f8bc08b4f67b09fd36e0c4009a27bf78120f4",
+          "row_count": 77376,
+          "rows_by_zone": {
+            "Z2": 29760,
+            "Z3": 47616
+          },
+          "unique_intervals_by_zone": {
+            "Z2": 2976,
+            "Z3": 2976
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_punto_compra",
+            "energia_punto_compra_kwh",
+            "fm_punto_compra",
+            "fm_punto_oferta",
+            "factor_modulacion",
+            "energia_equivalente_mwh",
+            "mai_usd_mwh",
+            "dvc_usd",
+            "source_rows_count",
+            "metodologia_calculo"
+          ]
+        },
+        "dvc_hourly": {
+          "path": "dvc_horario__202605.csv",
+          "schema_id": "dvc_hour@2.0.0",
+          "size_bytes": 179790,
+          "sha256": "eb6977ac68bccdae8077436e9264c5dd55886b0f9d297ba35e488dd33c886c8c",
+          "canonical_sha256": "a97daa833ba221c2f64494cb73fbdcce4c54afe3afb98dddcde319c1369ba771",
+          "row_count": 744,
+          "rows_by_zone": {
+            "TOTAL": 744
+          },
+          "unique_intervals_by_zone": {},
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "hora_mes_operacional",
+            "timestamp_referencia_hora",
+            "timestamp_referencia_ambigua",
+            "intervalos_z2",
+            "intervalos_z3",
+            "energia_equivalente_z2_mwh",
+            "energia_equivalente_z3_mwh",
+            "energia_equivalente_total_mwh",
+            "dvc_z2_usd",
+            "dvc_z3_usd",
+            "dvc_total_usd",
+            "mai_equivalente_z2_usd_mwh",
+            "mai_equivalente_z3_usd_mwh",
+            "metodologia_calculo"
+          ]
+        },
+        "dvc_summary": {
+          "path": "dvc_resumen__202605.json",
+          "size_bytes": 140065,
+          "sha256": "9870999786489e5d73b91f8939c921bc72d62960468bfc852572d4d7d9ae18e3"
+        }
+      }
+    },
+    "202606": {
+      "run_id": "202606-20260811T001805Z-b8f9be75a58f",
+      "run": {
+        "status": "VALIDATED",
+        "sealed": true,
+        "complete": true,
+        "publishable": true,
+        "application_version": "0.4.0",
+        "git_commit": "b8f9be75a58f9c6007941e202f001e7f74820c0e",
+        "run_manifest_sha256": "12db8b0bc3cfbf5efc75a560cd9cac1df9222a9feb3cd59993367bc8fe1527b0",
+        "configuration_set_sha256": "d1013997afa275064642f3d2dd704c4a1913c8a5fd1c8c3fc740acbac958b6f4",
+        "effective_configuration_set_sha256": "2135db5dddb7eec6eb2544c87539d97a46cc5a2642c711f5d6a2ca72cf8d227f",
+        "source_set_sha256": "54988c258448541ced3b4531189735b827282bbfdc5549086f67b57c407481bb",
+        "template_sha256": "50cbbd4d71ecfa51a2543a9e58378b7f1e465867466eda8341c91cacc40db2d3",
+        "input_set_sha256": "71e3a883055a0b5a42ffd874522356babb6e88034dc1d0d1d53c2d16c98b514d",
+        "output_set_sha256": "1690e32febf35c9713414266b4fb4bae5d0131d402b10ca4705b7ccd3b399917",
+        "verified_files": 238,
+        "verified_bytes": 7502637363
+      },
+      "validation": {
+        "status": "PASS",
+        "publishable": true,
+        "postseal_verification_status": "PASS",
+        "sealed_validation_errors": [],
+        "formal_report_publishable": false,
+        "formal_report_postseal_verification_status": "PENDING",
+        "performance_gate_status": "PASS",
+        "policy_id": "licitacion_2025_02_formal_v1",
+        "policy_sha256": "283b5cb878ddad8d2c634b4c1408774fd4bd7b354873698b7c04f05aa16a746a",
+        "artifact_set_sha256": "6417d66dc3ca0c693c2378c715c639d8e152775c22adb3d6e0beeaeb1245e2bd",
+        "validation_report_sha256": "a3c60b5f2a47bd6bfa1ba292feff5f0ecd105e5e4859e5109d33677f7181af4c"
+      },
+      "publication": {
+        "status": "PUBLISHED",
+        "publication_id": "202606-20260811T003041Z",
+        "publication_manifest_sha256": "53d7c31128f6bc147a0cc80b2d33041cf65a03507270b095924d4aadc0e260af",
+        "output_set_sha256": "1690e32febf35c9713414266b4fb4bae5d0131d402b10ca4705b7ccd3b399917",
+        "verified_files": 238,
+        "verified_bytes": 7502637363
+      },
+      "package": {
+        "path": "packages/official/licitacion_2025_02/202606/MA_DVC__licitacion_2025_02__202606__202606-20260811T001805Z-b8f9be75a58f.zip",
+        "archive_sha256": "bc935f39cdb12259e53897a53550a184dd15f6d2dace0f917a9e23887c327fd8",
+        "sidecar_path": "packages/official/licitacion_2025_02/202606/MA_DVC__licitacion_2025_02__202606__202606-20260811T001805Z-b8f9be75a58f.zip.sha256",
+        "sidecar_sha256": "201040441d3891d9f5f43f4ca6e8833fcd241ef1b4bbf426a760efbc6d6bead1",
+        "package_id": "official-licitacion_2025_02-202606-202606-20260811T001805Z-b8f9be75a58f",
+        "package_manifest_sha256": "b4498239d3519bc91e3263c4add39674b01d5b2c9c7c38e479e0f7ec435a8934",
+        "package_content_set_sha256": "c57b944302b52e7e66fdfb34d765be6e668330ef1718d37db7d2616713eef0d6",
+        "verified_files": 58,
+        "verified_bytes": 30487688,
+        "uncompressed_bytes": 30517963
+      },
+      "economics": {
+        "operational_hours": 720,
+        "operational_intervals": {
+          "z2": 2880,
+          "z3": 2880
+        },
+        "indexed_energy_price_usd_mwh": "99.64596039749153820137402574",
+        "equivalent_energy_mwh": {
+          "z2": "25468.84244403932916301951713",
+          "z3": "86690.39224256126358066950596",
+          "total": "112159.2346866005927436890231"
+        },
+        "dvc_usd": {
+          "z2": "136842.8327009173531338893169",
+          "z3": "404737.8416762430830075822075",
+          "total": "541580.6743771604361414715244"
+        }
+      },
+      "artifacts": {
+        "ma_z2": {
+          "path": "mai_15min__z2__202606.csv",
+          "schema_id": "ma_interval@2.0.0",
+          "size_bytes": 1227076,
+          "sha256": "7c84ebf8dbf7067d84bfbebac158ef14083fe16863b4a8d48e0a3c2ad9c4385b",
+          "canonical_sha256": "1de9c2b7f5b3cbde47203d794140070d7b3254d06e7489c2445a258baa9a00a1",
+          "row_count": 2880,
+          "rows_by_zone": {
+            "Z2": 2880
+          },
+          "unique_intervals_by_zone": {
+            "Z2": 2880
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_oferta",
+            "tension_oferta_kv",
+            "cmg_usd_mwh",
+            "precio_energia_indexado_usd_mwh",
+            "pci_usd_mwh",
+            "pmme_usd_mwh",
+            "limite_inferior_usd_mwh",
+            "limite_activacion_inferior_usd_mwh",
+            "limite_activacion_superior_usd_mwh",
+            "limite_superior_usd_mwh",
+            "banda_ma",
+            "mai_usd_mwh",
+            "fuente_cmg",
+            "metodologia_calculo",
+            "motor_calculo"
+          ]
+        },
+        "ma_z3": {
+          "path": "mai_15min__z3__202606.csv",
+          "schema_id": "ma_interval@2.0.0",
+          "size_bytes": 1221033,
+          "sha256": "db330c901c892902c591f25dd0a838e5b06511bef3f692b93fc6892c830dd62f",
+          "canonical_sha256": "83ee7329efc83af11479233f4b7628ae97f6848d799e3f62af1be29f5bac158c",
+          "row_count": 2880,
+          "rows_by_zone": {
+            "Z3": 2880
+          },
+          "unique_intervals_by_zone": {
+            "Z3": 2880
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_oferta",
+            "tension_oferta_kv",
+            "cmg_usd_mwh",
+            "precio_energia_indexado_usd_mwh",
+            "pci_usd_mwh",
+            "pmme_usd_mwh",
+            "limite_inferior_usd_mwh",
+            "limite_activacion_inferior_usd_mwh",
+            "limite_activacion_superior_usd_mwh",
+            "limite_superior_usd_mwh",
+            "banda_ma",
+            "mai_usd_mwh",
+            "fuente_cmg",
+            "metodologia_calculo",
+            "motor_calculo"
+          ]
+        },
+        "dvc_15min": {
+          "path": "dvc_15min__202606.csv",
+          "schema_id": "dvc_interval@2.0.0",
+          "size_bytes": 17695861,
+          "sha256": "ff051d118369496d69eb189ea8267284433d2d250bfe48d2dd138ec5f3292ad3",
+          "canonical_sha256": "01e4f5e423902ebe323b13d64a4d9be06ceac1c53c55fc02417ff1f6f722442d",
+          "row_count": 74880,
+          "rows_by_zone": {
+            "Z2": 28800,
+            "Z3": 46080
+          },
+          "unique_intervals_by_zone": {
+            "Z2": 2880,
+            "Z3": 2880
+          },
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "cuarto_hora",
+            "hora_mes_operacional",
+            "intervalo_operacional",
+            "timestamp_referencia",
+            "timestamp_referencia_ambigua",
+            "zona",
+            "barra_punto_compra",
+            "energia_punto_compra_kwh",
+            "fm_punto_compra",
+            "fm_punto_oferta",
+            "factor_modulacion",
+            "energia_equivalente_mwh",
+            "mai_usd_mwh",
+            "dvc_usd",
+            "source_rows_count",
+            "metodologia_calculo"
+          ]
+        },
+        "dvc_hourly": {
+          "path": "dvc_horario__202606.csv",
+          "schema_id": "dvc_hour@2.0.0",
+          "size_bytes": 177776,
+          "sha256": "65d63e26f506b15551a37400e1f74efe3d9cce64369a5a38ad42ca5aab7ffd47",
+          "canonical_sha256": "28d7d27dc572c83af23dc946975d4a408e45045e1845057cab899f5d8c4e5fa2",
+          "row_count": 720,
+          "rows_by_zone": {
+            "TOTAL": 720
+          },
+          "unique_intervals_by_zone": {},
+          "fields": [
+            "schema_version",
+            "artifact_type",
+            "periodo",
+            "fecha_operacional",
+            "hora_operacional",
+            "hora_mes_operacional",
+            "timestamp_referencia_hora",
+            "timestamp_referencia_ambigua",
+            "intervalos_z2",
+            "intervalos_z3",
+            "energia_equivalente_z2_mwh",
+            "energia_equivalente_z3_mwh",
+            "energia_equivalente_total_mwh",
+            "dvc_z2_usd",
+            "dvc_z3_usd",
+            "dvc_total_usd",
+            "mai_equivalente_z2_usd_mwh",
+            "mai_equivalente_z3_usd_mwh",
+            "metodologia_calculo"
+          ]
+        },
+        "dvc_summary": {
+          "path": "dvc_resumen__202606.json",
+          "size_bytes": 135903,
+          "sha256": "dc806b6e0127ee60e9b38332f3632ccd1c194f8ec9aae2b058555ed66613dd0a"
+        }
+      }
+    }
+  },
+  "semester_totals": {
+    "operational_hours": 4345,
+    "equivalent_energy_mwh": {
+      "z2": "146061.9228442882745233644714",
+      "z3": "523102.8565406600802862531209",
+      "total": "669164.7793849483548096175924"
+    },
+    "dvc_usd": {
+      "z2": "-3135863.018554141177807034035",
+      "z3": "-12009932.42520703328529813188",
+      "total": "-15145795.44376117446310516593"
+    }
+  },
+  "reference_inputs": {
+    "inputs/semester/2026S1/dvc/diccionario_barras_retiro/diccionario_barras_retiro_fr__2026S1.csv": {
+      "repository_sha256": "fd9c2680bef82c47e6d6391d3f7e17b6ebf5c17beb1a8f7d7360b6f89ae0eaa3",
+      "released_run_sha256": {
+        "202601": "fd9c2680bef82c47e6d6391d3f7e17b6ebf5c17beb1a8f7d7360b6f89ae0eaa3",
+        "202602": "fd9c2680bef82c47e6d6391d3f7e17b6ebf5c17beb1a8f7d7360b6f89ae0eaa3",
+        "202603": "fd9c2680bef82c47e6d6391d3f7e17b6ebf5c17beb1a8f7d7360b6f89ae0eaa3",
+        "202604": "fd9c2680bef82c47e6d6391d3f7e17b6ebf5c17beb1a8f7d7360b6f89ae0eaa3",
+        "202605": "fd9c2680bef82c47e6d6391d3f7e17b6ebf5c17beb1a8f7d7360b6f89ae0eaa3",
+        "202606": "fd9c2680bef82c47e6d6391d3f7e17b6ebf5c17beb1a8f7d7360b6f89ae0eaa3"
+      },
+      "all_released_runs_match_repository": true
+    },
+    "inputs/semester/2026S1/dvc/puntos_compra/puntos_compra_licitacion_2025_02__2026S1.csv": {
+      "repository_sha256": "27b4e8a2691a562e07f5f6056956e6f0df77bb6a49699dcd1590222dd7ae994d",
+      "released_run_sha256": {
+        "202601": "27b4e8a2691a562e07f5f6056956e6f0df77bb6a49699dcd1590222dd7ae994d",
+        "202602": "27b4e8a2691a562e07f5f6056956e6f0df77bb6a49699dcd1590222dd7ae994d",
+        "202603": "27b4e8a2691a562e07f5f6056956e6f0df77bb6a49699dcd1590222dd7ae994d",
+        "202604": "27b4e8a2691a562e07f5f6056956e6f0df77bb6a49699dcd1590222dd7ae994d",
+        "202605": "27b4e8a2691a562e07f5f6056956e6f0df77bb6a49699dcd1590222dd7ae994d",
+        "202606": "27b4e8a2691a562e07f5f6056956e6f0df77bb6a49699dcd1590222dd7ae994d"
+      },
+      "all_released_runs_match_repository": true
+    },
+    "inputs/annual/2026/dvc/restricciones_cge/restricciones_puntos_compra_cge__2026.csv": {
+      "repository_sha256": "ac09e7990da73bb927573663c67a82b882c3af7b3d096d29027dc35c07f4d364",
+      "released_run_sha256": {
+        "202601": "ac09e7990da73bb927573663c67a82b882c3af7b3d096d29027dc35c07f4d364",
+        "202602": "ac09e7990da73bb927573663c67a82b882c3af7b3d096d29027dc35c07f4d364",
+        "202603": "ac09e7990da73bb927573663c67a82b882c3af7b3d096d29027dc35c07f4d364",
+        "202604": "ac09e7990da73bb927573663c67a82b882c3af7b3d096d29027dc35c07f4d364",
+        "202605": "ac09e7990da73bb927573663c67a82b882c3af7b3d096d29027dc35c07f4d364",
+        "202606": "ac09e7990da73bb927573663c67a82b882c3af7b3d096d29027dc35c07f4d364"
+      },
+      "all_released_runs_match_repository": true
+    },
+    "inputs/master/dvc/propietarios_objetivo_licitacion_2025_02.csv": {
+      "repository_sha256": "fb1d02f9aee8930fa82a0e69fae989566f329f70c884f7f96a5e923df8613357",
+      "released_run_sha256": {
+        "202601": "fb1d02f9aee8930fa82a0e69fae989566f329f70c884f7f96a5e923df8613357",
+        "202602": "fb1d02f9aee8930fa82a0e69fae989566f329f70c884f7f96a5e923df8613357",
+        "202603": "fb1d02f9aee8930fa82a0e69fae989566f329f70c884f7f96a5e923df8613357",
+        "202604": "fb1d02f9aee8930fa82a0e69fae989566f329f70c884f7f96a5e923df8613357",
+        "202605": "fb1d02f9aee8930fa82a0e69fae989566f329f70c884f7f96a5e923df8613357",
+        "202606": "fb1d02f9aee8930fa82a0e69fae989566f329f70c884f7f96a5e923df8613357"
+      },
+      "all_released_runs_match_repository": true
+    }
+  },
+  "limitations": [
+    "No contiene raw, runs, packages ni outputs voluminosos; conserva sus huellas.",
+    "La aceptación es técnica para regresión de software y no constituye pronunciamiento regulatorio.",
+    "Los hashes binarios capturan los artefactos liberados; los canonical_sha256 protegen su contenido tipado."
+  ]
+}
