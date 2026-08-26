@@ -123,7 +123,7 @@ Mientras un gate permanezca pendiente no se distribuye el código a la industria
 release/* desde dev
 → UAT y gates institucionales
 → versión 0.4.0 y CHANGELOG
-→ PR release/* → dev (squash)
+→ PR release/* → dev (merge commit)
 → CI de dev
 → PR dev → main (merge commit)
 → CI de main
@@ -211,7 +211,8 @@ La release está cerrada cuando:
 7. corrida final desde tag conserva el golden;
 8. paquete final es verificable y reproducible;
 9. assets y checksums están publicados;
-10. `dev` vuelve a quedar alineado con `main`.
+10. `dev` vuelve a quedar alineado con `main`;
+11. la auditoría de autoría desde el tag anterior está en PASS.
 
 ## 15. Baseline auténtico de la release v0.4.0
 
@@ -235,7 +236,7 @@ uv run --locked python -m tools.baseline.capture_released_v040 check
 La herramienta exige para los seis períodos:
 
 - corrida `VALIDATED`, completa, sellada, publicable y asociada al commit de `v0.4.0`;
-- `validation_report.json` en `PASS`, publicable y con verificación post-sellado `PASS`;
+- `validation_report.json` pre-sellado en `PASS` y `PENDING`, más validación sellada `PASS` y publicable;
 - publicación inmutable coherente con el manifest de corrida;
 - package oficial y sidecar íntegros;
 - igualdad entre DVC quinceminutal, DVC horario y resumen mensual dentro de tolerancias;
@@ -261,3 +262,13 @@ El resultado esperado es:
 ```
 
 La herramienta rechaza ZIP que todavía contengan un sidecar de handoff interno.
+
+## 17. Auditoría de autoría del release
+
+Antes del PR final hacia `main` se genera evidencia completa desde el tag anterior:
+
+```bat
+uv run --locked python -m tools.git.check_authorship audit-range --base v0.4.0 --head HEAD --mode release --report _ci/authorship-release.json
+```
+
+El reporte debe quedar en `PASS`, listar todos los authors y committers y no contener identidades denegadas ni `Co-authored-by` no autorizados. Los commits históricos alcanzados hasta `cdb85b968a33b303d569a978c65c6e6e44b2080e` se evalúan con la allowlist histórica; los posteriores exigen la identidad personal canónica autorizada o la excepción estricta de merge creada por GitHub.
