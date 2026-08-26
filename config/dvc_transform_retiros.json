@@ -41,7 +41,12 @@
     "z3_filename_template": "retiros_asignados_1h__z3__{yyyymm}.csv",
     "incomplete_groups_filename_template": "retiros_asignados_1h__{yyyymm}__grupos_incompletos.csv",
     "assigned_summary_filename_template": "retiros_asignados_1h__{yyyymm}__resumen.json",
-    "assigned_manifest_filename_template": "retiros_asignados_1h__{yyyymm}__manifest.json"
+    "assigned_manifest_filename_template": "retiros_asignados_1h__{yyyymm}__manifest.json",
+    "contract_portions_filename_template": "porciones_contractuales_cne__{yyyymm}.csv",
+    "contract_portions_manifest_filename_template": "porciones_contractuales_cne__{yyyymm}__manifest.json",
+    "z2_contract_15min_filename_template": "retiros_asignados_cne_15min__z2__{yyyymm}.csv",
+    "z3_contract_15min_filename_template": "retiros_asignados_cne_15min__z3__{yyyymm}.csv",
+    "assigned_contract_manifest_filename_template": "retiros_asignados_cne_15min__{yyyymm}__manifest.json"
   },
   "legacy": {
     "enabled": true,
