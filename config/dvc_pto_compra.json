@@ -4,7 +4,9 @@
     "productive_output_granularity": "15min",
     "legacy_output_granularity": "1h",
     "hourly_consolidation_rule": "posterior_a_valorizacion",
-    "description": "La metodología objetivo construye energía equivalente en punto de compra con granularidad quinceminutal. La energía horaria en punto de compra se conserva como salida legacy para comparación metodológica."
+    "description": "La metodología objetivo construye energía equivalente en punto de compra con granularidad quinceminutal. La energía horaria en punto de compra se conserva como salida legacy para comparación metodológica.",
+    "contractual_granularity": "concesionaria+codigo_cne+suministrador+bloque+zona+intervalo",
+    "aggregate_v2_derivation": "suma_del_detalle_contractual_por_zona+punto_compra+intervalo"
   },
   "paths": {
     "processed_dir": "data/processed",
@@ -60,7 +62,10 @@
     "fr_adjustments_filename_template": "energia_pto_compra_1h__{yyyymm}__fr_ajustados_cge.csv",
     "missing_fr_filename_template": "energia_pto_compra_1h__{yyyymm}__barras_retiro_sin_fr.csv",
     "summary_filename_template": "energia_pto_compra_1h__{yyyymm}__resumen.json",
-    "manifest_filename_template": "energia_pto_compra_1h__{yyyymm}__manifest.json"
+    "manifest_filename_template": "energia_pto_compra_1h__{yyyymm}__manifest.json",
+    "z2_contract_15min_filename_template": "energia_pto_compra_cne_15min__z2__{yyyymm}.csv",
+    "z3_contract_15min_filename_template": "energia_pto_compra_cne_15min__z3__{yyyymm}.csv",
+    "contract_energy_manifest_filename_template": "energia_pto_compra_cne_15min__{yyyymm}__manifest.json"
   },
   "legacy": {
     "enabled": true,
