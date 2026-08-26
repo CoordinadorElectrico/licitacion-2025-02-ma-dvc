@@ -108,7 +108,7 @@ repos:
         language: system
         pass_filenames: false
         files: >-
-          ^(config/schemas/.*\.json|src/licitacion_2025_02/domain/(contract|calendar_config|packages|reference_data|tender|validation)\.py|tools/config/generate_schemas\.py)$
+          ^(config/schemas/.*\.json|src/licitacion_2025_02/domain/(contract|contractual_dimensions|calendar_config|packages|reference_data|tender|validation)\.py|tools/config/generate_schemas\.py)$
 
       - id: validation-schemas
         name: validación formal · JSON Schema sincronizado

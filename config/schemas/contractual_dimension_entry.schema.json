@@ -1,0 +1,154 @@
+{
+  "$defs": {
+    "AssignmentMethod": {
+      "description": "Método utilizado para atribuir retiros al contrato.",
+      "enum": [
+        "DIRECTO",
+        "ASIGNACION_DX"
+      ],
+      "title": "AssignmentMethod",
+      "type": "string"
+    },
+    "ContractBlock": {
+      "description": "Bloques contractuales vigentes para la Licitación 2025/02.",
+      "enum": [
+        "A",
+        "B",
+        "C"
+      ],
+      "title": "ContractBlock",
+      "type": "string"
+    },
+    "ZoneId": {
+      "description": "Zonas contractuales implementadas por la Licitación 2025/02.",
+      "enum": [
+        "Z2",
+        "Z3"
+      ],
+      "title": "ZoneId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Identidad explícita de una clave del Balance y su contrato CNE.",
+  "properties": {
+    "bloque_id": {
+      "$ref": "#/$defs/ContractBlock"
+    },
+    "codigo_contrato_directo": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Codigo Contrato Directo"
+    },
+    "concesionaria_id": {
+      "pattern": "^[A-Z0-9_]+$",
+      "title": "Concesionaria Id",
+      "type": "string"
+    },
+    "concesionaria_nombre": {
+      "minLength": 1,
+      "title": "Concesionaria Nombre",
+      "type": "string"
+    },
+    "distribuidora_id": {
+      "pattern": "^[A-Z0-9_]+$",
+      "title": "Distribuidora Id",
+      "type": "string"
+    },
+    "grupo_balance_esperado": {
+      "pattern": "^[A-Z0-9_]+$",
+      "title": "Grupo Balance Esperado",
+      "type": "string"
+    },
+    "grupo_balance_id": {
+      "pattern": "^[A-Z0-9_]+$",
+      "title": "Grupo Balance Id",
+      "type": "string"
+    },
+    "metodo_asignacion": {
+      "$ref": "#/$defs/AssignmentMethod"
+    },
+    "nombre_corto": {
+      "pattern": "^[A-Z0-9_]+$",
+      "title": "Nombre Corto",
+      "type": "string"
+    },
+    "suministrador_directo_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Z0-9_]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Suministrador Directo Id"
+    },
+    "suministrador_directo_nombre": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Suministrador Directo Nombre"
+    },
+    "vigencia_desde": {
+      "format": "date",
+      "title": "Vigencia Desde",
+      "type": "string"
+    },
+    "vigencia_hasta": {
+      "format": "date",
+      "title": "Vigencia Hasta",
+      "type": "string"
+    },
+    "zona": {
+      "$ref": "#/$defs/ZoneId"
+    }
+  },
+  "required": [
+    "nombre_corto",
+    "concesionaria_id",
+    "concesionaria_nombre",
+    "distribuidora_id",
+    "grupo_balance_id",
+    "grupo_balance_esperado",
+    "zona",
+    "bloque_id",
+    "metodo_asignacion",
+    "vigencia_desde",
+    "vigencia_hasta"
+  ],
+  "title": "ContractualDimensionEntry",
+  "type": "object",
+  "x-csv-column-order": [
+    "nombre_corto",
+    "concesionaria_id",
+    "concesionaria_nombre",
+    "distribuidora_id",
+    "grupo_balance_id",
+    "grupo_balance_esperado",
+    "zona",
+    "bloque_id",
+    "metodo_asignacion",
+    "codigo_contrato_directo",
+    "suministrador_directo_id",
+    "suministrador_directo_nombre",
+    "vigencia_desde",
+    "vigencia_hasta"
+  ],
+  "x-schema-id": "contractual_dimension_entry@1.0.0"
+}
