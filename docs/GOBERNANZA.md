@@ -107,14 +107,37 @@ Excel no es fuente productiva del cálculo.
 rama desde dev limpio
 → cambio acotado
 → tests y documentación
-→ PR
+→ PR hacia dev
 → CODEOWNERS
 → CI · gate
-→ squash merge
+→ Create a merge commit
 → CI post-merge
 ```
 
-No se hacen commits directos en `dev` o `main`.
+No se hacen commits directos en `dev` o `main`. El merge commit conserva los commits temáticos revisados de la rama y debe ser creado por GitHub conforme a la política de servicio.
+
+### 6.3 Autoría y contribuciones asistidas
+
+La identidad activa para commits nuevos es:
+
+```text
+Alvaro Arteaga <arteaga.alvaro@outlook.com>
+```
+
+Las identidades personales usadas antes del commit de enforcement se mantienen únicamente como historia aceptada. No habilitan commits nuevos.
+
+Los merge commits creados por GitHub pueden usar:
+
+```text
+Autor: Alvaro Arteaga <83927256+AlvaroArteaga@users.noreply.github.com>
+Committer: GitHub <noreply@github.com>
+```
+
+Esa excepción solo es válida para commits con al menos dos padres y asunto `Merge pull request...`. No autoriza commits regulares de servicio, squash commits ni autores automatizados.
+
+La contribución asistida por IA puede producir código, patches, análisis e instrucciones. El commit final del repositorio debe ser creado y revisado bajo una identidad humana autorizada. No se permiten como author, committer ni `Co-authored-by` identidades como `OpenAI`, `Codex`, `Phase 11 Builder`, `test`, dominios `example.invalid` u otros agentes no autorizados.
+
+La política ejecutable está en `config/governance/authorship.toml`. Los hooks comprueban la identidad local antes del commit y el rango saliente antes del push; la CI audita los commits del PR y genera evidencia acumulada desde `v0.4.0`.
 
 ## 7. ADR
 
@@ -223,25 +246,11 @@ Una publicación reemplazada:
 - se marca en el registro de entrega;
 - se comunica a destinatarios si fue distribuida.
 
-## 14. Deriva registrada del baseline 2026S1
+## 14. Referencias del baseline 2026S1
 
-El repositorio mantiene un registro explícito en:
+La release `v0.4.0` mantiene la huella histórica en `reference_state_drift.json` y el cierre técnico para regresión de software en `reference_state_resolution_v0.4.0.json`.
 
-```text
-tests/golden/2026S1/reference_state_drift.json
-```
-
-Ese registro no autoriza a reescribir el golden ni a considerar equivalentes archivos con contenido distinto. Su estado actual separa:
-
-- una diferencia atribuida únicamente a terminaciones de línea;
-- tres diferencias de contenido que requieren revisión de gobernanza: puntos de compra 2026S1, restricciones CGE 2026 y propietarios objetivo de la licitación.
-
-Antes del tag de release, la revisión debe dejar evidencia de una de estas decisiones para cada archivo de contenido distinto:
-
-1. restaurar la referencia autoritativa del baseline; o
-2. aprobar formalmente el archivo vigente, documentar su procedencia y evaluar su impacto económico.
-
-La CI conserva tanto la huella histórica como la huella observada y debe fallar ante una deriva adicional no registrada.
+La aceptación conserva exactamente los archivos liberados y sus snapshots de enero–junio. No declara aprobación regulatoria ni sustituye evidencia institucional externa de procedencia. Cualquier deriva adicional debe fallar y tramitarse mediante PR explícito.
 
 ## 15. Responsabilidad sobre resultados
 

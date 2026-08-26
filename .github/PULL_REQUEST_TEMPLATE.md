@@ -30,6 +30,7 @@ Golden/paridad:
 Rendimiento:
 Build/install:
 Docs check:
+Autoría:
 ```
 
 ## Evidencia
@@ -49,4 +50,5 @@ Docs check:
 - [ ] Documentación afectada está actualizada.
 - [ ] Schemas fueron regenerados cuando corresponde.
 - [ ] `CI · gate` corresponde al último SHA y está verde.
+- [ ] Author, committer y trailers cumplen `config/governance/authorship.toml`.
 - [ ] Revisión CODEOWNERS completada.
