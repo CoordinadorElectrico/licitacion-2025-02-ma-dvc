@@ -376,6 +376,22 @@ class TenderSpecification(StrictTenderModel):
         if len(identifiers) != len(set(identifiers)):
             raise ValueError(f"Identificadores duplicados para {field_name}.")
 
+    def data_source(self, source_id: str) -> DataSourceReference:
+        """Obtiene una fuente declarada por su identificador estable."""
+
+        for source in self.data_sources:
+            if source.source_id == source_id:
+                return source
+        raise ValueError(f"Fuente de datos desconocida: {source_id!r}.")
+
+    def distributor(self, distributor_id: str) -> DistributorConfig:
+        """Obtiene una distribuidora declarada por su identificador estable."""
+
+        for distributor in self.distributors:
+            if distributor.distributor_id == distributor_id:
+                return distributor
+        raise ValueError(f"Distribuidora desconocida: {distributor_id!r}.")
+
     @property
     def zone_ids(self) -> tuple[str, ...]:
         return tuple(zone.zone_id for zone in self.zones)

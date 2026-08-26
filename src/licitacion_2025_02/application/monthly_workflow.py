@@ -92,6 +92,7 @@ class MonthlyPaths:
     raw_cmg: Path
     balance_files: tuple[Path, ...]
     owners_master: Path
+    contractual_dimensions: Path
     assignment_dx: Path
     fr_workbook: Path
     withdrawal_bar_dictionary: Path
@@ -134,6 +135,7 @@ class MonthlyPaths:
             self.raw_cmg,
             *self.balance_files,
             self.owners_master,
+            self.contractual_dimensions,
             self.assignment_dx,
             self.fr_workbook,
             self.withdrawal_bar_dictionary,
@@ -310,6 +312,16 @@ class MonthlyWorkflowBuilder:
         transform_paths = _mapping(self.config.dvc_transform_withdrawals.get("paths"))
         transform_input = _mapping(self.config.dvc_transform_withdrawals.get("input"))
         transform_output = _mapping(self.config.dvc_transform_withdrawals.get("output"))
+        contractual_dimensions = (
+            inputs_master_dir
+            / str(transform_input.get("owners_master_subdir", "dvc"))
+            / str(
+                transform_input.get(
+                    "contractual_dimensions_filename",
+                    "dimensiones_contractuales_licitacion_2025_02.csv",
+                )
+            )
+        ).resolve()
         inputs_monthly_dir = resolve_path(
             self.repo_root,
             str(transform_paths.get("inputs_monthly_dir", "inputs/monthly")),
@@ -568,6 +580,7 @@ class MonthlyWorkflowBuilder:
             raw_cmg=raw_cmg,
             balance_files=balance_files,
             owners_master=owners_master,
+            contractual_dimensions=contractual_dimensions,
             assignment_dx=assignment_dx,
             fr_workbook=fr_workbook,
             withdrawal_bar_dictionary=withdrawal_bar_dictionary,
@@ -631,6 +644,7 @@ class MonthlyWorkflowBuilder:
             self.project.modulation_registry_path,
             self.project.tender_path,
             self.project.validation_path,
+            self.paths.contractual_dimensions,
             self.paths.cpi_dataset,
             self.paths.modulation_dataset,
             *self.config.paths,
@@ -730,11 +744,16 @@ class MonthlyWorkflowBuilder:
                         *log_arg,
                     ),
                 ),
-                inputs=(self.paths.owners_master, self.paths.assignment_dx),
+                inputs=(
+                    self.paths.owners_master,
+                    self.paths.contractual_dimensions,
+                    self.paths.assignment_dx,
+                ),
                 outputs=(self.paths.allocation_factors, self.paths.allocation_manifest),
                 signature_inputs=(
                     *common_signature,
                     self.paths.owners_master,
+                    self.paths.contractual_dimensions,
                     self.paths.assignment_dx,
                     scripts_dir / "calcular_factores_asignacion_dx.py",
                 ),

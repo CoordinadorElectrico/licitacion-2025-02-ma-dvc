@@ -21,6 +21,12 @@ schema_id = "owners_master@1"
 description = "Distribuidoras, propietarios, zonas y método de asignación."
 
 [[data_sources]]
+source_id = "contractual_dimensions"
+path = "inputs/master/dvc/dimensiones_contractuales_licitacion_2025_02.csv"
+schema_id = "contractual_dimension_entry@1.0.0"
+description = "Identidad explícita por concesionaria, grupo de balance, bloque, zona y método de asignación."
+
+[[data_sources]]
 source_id = "assignment_dx"
 path = "inputs/monthly/{yyyymm}/dvc/asignacion_dx/Asignacion DX {yymm}Def.csv"
 schema_id = "assignment_dx@1"

@@ -52,6 +52,7 @@ def _paths(tmp_path: Path, project_root: Path) -> MonthlyPaths:
     raw_cmg = _write_text(tmp_path / "cmg2606_15min_formateado.csv")
     balance = _write_text(tmp_path / "Medidas_Valorizadas_202606.csv")
     owners = _write_text(tmp_path / "owners.csv")
+    contractual_dimensions = _write_text(tmp_path / "contractual_dimensions.csv")
     assignment_dx = _write_text(tmp_path / "Asignacion DX 2606Def.csv")
     fr_workbook = _write_text(tmp_path / "fr.xlsx")
     dictionary = _write_text(tmp_path / "dictionary.csv")
@@ -64,6 +65,7 @@ def _paths(tmp_path: Path, project_root: Path) -> MonthlyPaths:
         raw_cmg=raw_cmg,
         balance_files=(balance,),
         owners_master=owners,
+        contractual_dimensions=contractual_dimensions,
         assignment_dx=assignment_dx,
         fr_workbook=fr_workbook,
         withdrawal_bar_dictionary=dictionary,

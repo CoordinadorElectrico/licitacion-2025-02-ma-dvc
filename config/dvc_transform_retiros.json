@@ -21,7 +21,8 @@
     "delimiter": ";",
     "encoding": "utf-8",
     "suministrador_objetivo": "ENEL_GENERACION",
-    "codigo_cne_prefix": "2025/02"
+    "codigo_cne_prefix": "2025/02",
+    "contractual_dimensions_filename": "dimensiones_contractuales_licitacion_2025_02.csv"
   },
   "output": {
     "domain_subdir": "dvc",

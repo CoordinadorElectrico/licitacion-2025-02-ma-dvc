@@ -1,0 +1,2970 @@
+{
+  "schema_version": "1.0.0",
+  "profile_id": "contractual_dimensions_2026s1_v1",
+  "contract_id": "licitacion_2025_02",
+  "status": "PASS",
+  "selection": {
+    "periods": [
+      "202601",
+      "202602",
+      "202603",
+      "202604",
+      "202605",
+      "202606"
+    ],
+    "target_supplier_id": "ENEL_GENERACION",
+    "contract_code_prefix": "2025/02",
+    "catalog_path": "inputs/master/dvc/dimensiones_contractuales_licitacion_2025_02.csv",
+    "catalog_sha256": "e2bca30acc43337a720b621b6cf2f82120df042e5453bf3f1254e5329680a4c4",
+    "legacy_owners_path": "inputs/master/dvc/propietarios_objetivo_licitacion_2025_02.csv",
+    "legacy_owners_sha256": "fb1d02f9aee8930fa82a0e69fae989566f329f70c884f7f96a5e923df8613357"
+  },
+  "catalog": {
+    "entries": 48,
+    "direct_entries": 21,
+    "dx_entries": 27,
+    "concessions": [
+      "CGE",
+      "COELCHA",
+      "COOPELAN",
+      "COPELEC",
+      "EMELCA",
+      "FRONTEL",
+      "LITORAL",
+      "LUZ_LINARES",
+      "LUZ_PARRAL",
+      "SOCOEPA"
+    ],
+    "balance_groups": [
+      "SUM_CGED_EX_EMELECTRIC_Z2",
+      "SUM_CGED_EX_EMELECTRIC_Z3",
+      "SUM_CGED_EX_EMETAL_Z2",
+      "SUM_CGED_EX_EMETAL_Z3",
+      "SUM_CGED_Z2",
+      "SUM_CGED_Z3",
+      "SUM_COELCHA",
+      "SUM_CONAFE_Z2",
+      "SUM_COOPELAN",
+      "SUM_COPELEC",
+      "SUM_EMELCA",
+      "SUM_FRONTEL",
+      "SUM_LITORAL",
+      "SUM_LUZLINARES",
+      "SUM_LUZPARRAL",
+      "SUM_SOCOEPA"
+    ],
+    "blocks": [
+      "A",
+      "B",
+      "C"
+    ],
+    "direct_contract_identities": [
+      [
+        "2025/02",
+        "ENEL_GENERACION",
+        "Enel Generación Chile S.A."
+      ]
+    ]
+  },
+  "periods": {
+    "202601": {
+      "source_path": "inputs/monthly/202601/dvc/asignacion_dx/Asignacion DX 2601Def.csv",
+      "source_sha256": "fe820b67f015e2ccf359c0b6c6ef6ea242c75a11b0d4778bb1f40d3610f8fafa",
+      "rows_total": 3498,
+      "rows_without_group": 0,
+      "target_rows": 57,
+      "target_rows_without_group": 0,
+      "direct_target_rows": 21,
+      "direct_target_groups_observed": [
+        "SUM_CGED_EX_EMELECTRIC_Z2_A",
+        "SUM_CGED_EX_EMELECTRIC_Z2_B",
+        "SUM_CGED_EX_EMELECTRIC_Z2_C",
+        "SUM_CGED_EX_EMELECTRIC_Z3_A",
+        "SUM_CGED_EX_EMELECTRIC_Z3_B",
+        "SUM_CGED_EX_EMELECTRIC_Z3_C",
+        "SUM_CGED_EX_EMETAL_Z2_A",
+        "SUM_CGED_EX_EMETAL_Z2_B",
+        "SUM_CGED_EX_EMETAL_Z2_C",
+        "SUM_CGED_EX_EMETAL_Z3_A",
+        "SUM_CGED_EX_EMETAL_Z3_B",
+        "SUM_CGED_EX_EMETAL_Z3_C",
+        "SUM_CGED_Z2_A",
+        "SUM_CGED_Z2_B",
+        "SUM_CGED_Z2_C",
+        "SUM_CGED_Z3_A",
+        "SUM_CGED_Z3_B",
+        "SUM_CGED_Z3_C",
+        "SUM_CONAFE_Z2_A",
+        "SUM_CONAFE_Z2_B",
+        "SUM_CONAFE_Z2_C"
+      ],
+      "direct_contract_with_unexpected_supplier_rows": 0,
+      "contract_code_with_unexpected_supplier_rows": 0,
+      "target_groups_observed": [
+        "SUM_COELCHA_A",
+        "SUM_COELCHA_B",
+        "SUM_COELCHA_C",
+        "SUM_COOPELAN_A",
+        "SUM_COOPELAN_B",
+        "SUM_COOPELAN_C",
+        "SUM_COPELEC_A",
+        "SUM_COPELEC_B",
+        "SUM_COPELEC_C",
+        "SUM_EMELCA_A",
+        "SUM_EMELCA_B",
+        "SUM_EMELCA_C",
+        "SUM_FRONTEL_A",
+        "SUM_FRONTEL_B",
+        "SUM_FRONTEL_C",
+        "SUM_LITORAL_A",
+        "SUM_LITORAL_B",
+        "SUM_LITORAL_C",
+        "SUM_LUZLINARES_A",
+        "SUM_LUZLINARES_B",
+        "SUM_LUZLINARES_C",
+        "SUM_LUZPARRAL_A",
+        "SUM_LUZPARRAL_B",
+        "SUM_LUZPARRAL_C",
+        "SUM_SOCOEPA_A",
+        "SUM_SOCOEPA_B",
+        "SUM_SOCOEPA_C"
+      ],
+      "target_groups_missing": [],
+      "unmatched_target_groups": [],
+      "contract_codes_exact": [
+        "2025/02_BS1A_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1A_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1B_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1B_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1C_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1C_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1Z2A_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2A_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2A_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2B_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2B_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2B_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2C_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2C_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2C_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_COELCHA_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3A_BV_COELCHA_Enel Generación Chile",
+        "2025/02_BS1Z3A_BV_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_COELCHA_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3B_BV_COELCHA_Enel Generación Chile",
+        "2025/02_BS1Z3B_BV_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_COELCHA_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3C_BV_COELCHA_Enel Generación Chile",
+        "2025/02_BS1Z3C_BV_COPELEC_Enel Generación Chile",
+        "2025/02_BS1_Z3_BB_Frontel_Enel Generación Chile S.A.",
+        "2025/02_Z2_BS3_BB_CGE DISTRIBUCION",
+        "2025/02_Z2_BS3_BB_CONAFE",
+        "2025/02_Z2_BS3_BB_EMELECTRIC",
+        "2025/02_Z2_BS3_BB_EMETAL",
+        "2025/02_Z3_BS3_BB_CGE DISTRIBUCION",
+        "2025/02_Z3_BS3_BB_EMELECTRIC",
+        "2025/02_Z3_BS3_BB_EMETAL"
+      ],
+      "supplier_aliases": {
+        "ENEL_GENERACION": [
+          "ENEL_GENERACION"
+        ]
+      },
+      "group_aliases": {
+        "SUM_CEC_A": [
+          "SUM_CEC_A"
+        ],
+        "SUM_CEC_B": [
+          "SUM_CEC_B"
+        ],
+        "SUM_CEC_C": [
+          "SUM_CEC_C"
+        ],
+        "SUM_CGED_A": [
+          "SUM_CGED_A"
+        ],
+        "SUM_CGED_B": [
+          "SUM_CGED_B"
+        ],
+        "SUM_CGED_C": [
+          "SUM_CGED_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_A": [
+          "SUM_CGED_EX_EMELECTRIC_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_B": [
+          "SUM_CGED_EX_EMELECTRIC_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_C": [
+          "SUM_CGED_EX_EMELECTRIC_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_A": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_B": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_C": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_A": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_B": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_C": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_C"
+        ],
+        "SUM_CGED_EX_EMETAL_A": [
+          "SUM_CGED_EX_EMETAL_A"
+        ],
+        "SUM_CGED_EX_EMETAL_B": [
+          "SUM_CGED_EX_EMETAL_B"
+        ],
+        "SUM_CGED_EX_EMETAL_C": [
+          "SUM_CGED_EX_EMETAL_C"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_A": [
+          "SUM_CGED_EX_EMETAL_Z2_A"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_B": [
+          "SUM_CGED_EX_EMETAL_Z2_B"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_C": [
+          "SUM_CGED_EX_EMETAL_Z2_C"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_A": [
+          "SUM_CGED_EX_EMETAL_Z3_A"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_B": [
+          "SUM_CGED_EX_EMETAL_Z3_B"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_C": [
+          "SUM_CGED_EX_EMETAL_Z3_C"
+        ],
+        "SUM_CGED_Z2_A": [
+          "SUM_CGED_Z2_A"
+        ],
+        "SUM_CGED_Z2_B": [
+          "SUM_CGED_Z2_B"
+        ],
+        "SUM_CGED_Z2_C": [
+          "SUM_CGED_Z2_C"
+        ],
+        "SUM_CGED_Z3_A": [
+          "SUM_CGED_Z3_A"
+        ],
+        "SUM_CGED_Z3_B": [
+          "SUM_CGED_Z3_B"
+        ],
+        "SUM_CGED_Z3_C": [
+          "SUM_CGED_Z3_C"
+        ],
+        "SUM_CHILECTRA_L": [
+          "SUM_CHILECTRA_L"
+        ],
+        "SUM_CHILECTRA_R_A": [
+          "SUM_CHILECTRA_R_A"
+        ],
+        "SUM_CHILECTRA_R_B": [
+          "SUM_CHILECTRA_R_B"
+        ],
+        "SUM_CHILECTRA_R_C": [
+          "SUM_CHILECTRA_R_C"
+        ],
+        "SUM_CHILQUINTA_A": [
+          "SUM_CHILQUINTA_A"
+        ],
+        "SUM_CHILQUINTA_B": [
+          "SUM_CHILQUINTA_B"
+        ],
+        "SUM_CHILQUINTA_C": [
+          "SUM_CHILQUINTA_C"
+        ],
+        "SUM_CODINER_A": [
+          "SUM_CODINER_A"
+        ],
+        "SUM_CODINER_B": [
+          "SUM_CODINER_B"
+        ],
+        "SUM_CODINER_C": [
+          "SUM_CODINER_C"
+        ],
+        "SUM_COELCHA_A": [
+          "SUM_COELCHA_A"
+        ],
+        "SUM_COELCHA_B": [
+          "SUM_COELCHA_B"
+        ],
+        "SUM_COELCHA_C": [
+          "SUM_COELCHA_C"
+        ],
+        "SUM_CONAFE_A": [
+          "SUM_CONAFE_A"
+        ],
+        "SUM_CONAFE_B": [
+          "SUM_CONAFE_B"
+        ],
+        "SUM_CONAFE_C": [
+          "SUM_CONAFE_C"
+        ],
+        "SUM_CONAFE_EX_ENELSA_A": [
+          "SUM_CONAFE_EX_ENELSA_A"
+        ],
+        "SUM_CONAFE_EX_ENELSA_B": [
+          "SUM_CONAFE_EX_ENELSA_B"
+        ],
+        "SUM_CONAFE_EX_ENELSA_C": [
+          "SUM_CONAFE_EX_ENELSA_C"
+        ],
+        "SUM_CONAFE_Z2_A": [
+          "SUM_CONAFE_Z2_A"
+        ],
+        "SUM_CONAFE_Z2_B": [
+          "SUM_CONAFE_Z2_B"
+        ],
+        "SUM_CONAFE_Z2_C": [
+          "SUM_CONAFE_Z2_C"
+        ],
+        "SUM_COOPELAN_A": [
+          "SUM_COOPELAN_A"
+        ],
+        "SUM_COOPELAN_B": [
+          "SUM_COOPELAN_B"
+        ],
+        "SUM_COOPELAN_C": [
+          "SUM_COOPELAN_C"
+        ],
+        "SUM_COOPREL_A": [
+          "SUM_COOPREL_A"
+        ],
+        "SUM_COOPREL_B": [
+          "SUM_COOPREL_B"
+        ],
+        "SUM_COOPREL_C": [
+          "SUM_COOPREL_C"
+        ],
+        "SUM_COPELEC_A": [
+          "SUM_COPELEC_A"
+        ],
+        "SUM_COPELEC_B": [
+          "SUM_COPELEC_B"
+        ],
+        "SUM_COPELEC_C": [
+          "SUM_COPELEC_C"
+        ],
+        "SUM_CRELL_A": [
+          "SUM_CRELL_A"
+        ],
+        "SUM_CRELL_B": [
+          "SUM_CRELL_B"
+        ],
+        "SUM_CRELL_C": [
+          "SUM_CRELL_C"
+        ],
+        "SUM_DESA_A": [
+          "SUM_DESA_A"
+        ],
+        "SUM_DESA_B": [
+          "SUM_DESA_B"
+        ],
+        "SUM_DESA_C": [
+          "SUM_DESA_C"
+        ],
+        "SUM_EDECSA_A": [
+          "SUM_EDECSA_A"
+        ],
+        "SUM_EDECSA_B": [
+          "SUM_EDECSA_B"
+        ],
+        "SUM_EDECSA_C": [
+          "SUM_EDECSA_C"
+        ],
+        "SUM_EEPA_A": [
+          "SUM_EEPA_A"
+        ],
+        "SUM_EEPA_B": [
+          "SUM_EEPA_B"
+        ],
+        "SUM_EEPA_C": [
+          "SUM_EEPA_C"
+        ],
+        "SUM_ELECDA_A": [
+          "SUM_ELECDA_A"
+        ],
+        "SUM_ELECDA_B": [
+          "SUM_ELECDA_B"
+        ],
+        "SUM_ELECDA_C": [
+          "SUM_ELECDA_C"
+        ],
+        "SUM_ELECDA_SING_A": [
+          "SUM_ELECDA_SING_A"
+        ],
+        "SUM_ELECDA_SING_B": [
+          "SUM_ELECDA_SING_B"
+        ],
+        "SUM_ELECDA_SING_C": [
+          "SUM_ELECDA_SING_C"
+        ],
+        "SUM_ELIQSA_A": [
+          "SUM_ELIQSA_A"
+        ],
+        "SUM_ELIQSA_B": [
+          "SUM_ELIQSA_B"
+        ],
+        "SUM_ELIQSA_C": [
+          "SUM_ELIQSA_C"
+        ],
+        "SUM_EMELARI_A": [
+          "SUM_EMELARI_A"
+        ],
+        "SUM_EMELARI_B": [
+          "SUM_EMELARI_B"
+        ],
+        "SUM_EMELARI_C": [
+          "SUM_EMELARI_C"
+        ],
+        "SUM_EMELAT_A": [
+          "SUM_EMELAT_A"
+        ],
+        "SUM_EMELAT_B": [
+          "SUM_EMELAT_B"
+        ],
+        "SUM_EMELAT_C": [
+          "SUM_EMELAT_C"
+        ],
+        "SUM_EMELCA_A": [
+          "SUM_EMELCA_A"
+        ],
+        "SUM_EMELCA_B": [
+          "SUM_EMELCA_B"
+        ],
+        "SUM_EMELCA_C": [
+          "SUM_EMELCA_C"
+        ],
+        "SUM_FRONTEL_A": [
+          "SUM_FRONTEL_A"
+        ],
+        "SUM_FRONTEL_B": [
+          "SUM_FRONTEL_B"
+        ],
+        "SUM_FRONTEL_C": [
+          "SUM_FRONTEL_C"
+        ],
+        "SUM_LITORAL_A": [
+          "SUM_LITORAL_A"
+        ],
+        "SUM_LITORAL_B": [
+          "SUM_LITORAL_B"
+        ],
+        "SUM_LITORAL_C": [
+          "SUM_LITORAL_C"
+        ],
+        "SUM_LUZLINARES_A": [
+          "SUM_LUZLINARES_A"
+        ],
+        "SUM_LUZLINARES_B": [
+          "SUM_LUZLINARES_B"
+        ],
+        "SUM_LUZLINARES_C": [
+          "SUM_LUZLINARES_C"
+        ],
+        "SUM_LUZOSORNO_A": [
+          "SUM_LUZOSORNO_A"
+        ],
+        "SUM_LUZOSORNO_B": [
+          "SUM_LUZOSORNO_B"
+        ],
+        "SUM_LUZOSORNO_C": [
+          "SUM_LUZOSORNO_C"
+        ],
+        "SUM_LUZPARRAL_A": [
+          "SUM_LUZPARRAL_A"
+        ],
+        "SUM_LUZPARRAL_B": [
+          "SUM_LUZPARRAL_B"
+        ],
+        "SUM_LUZPARRAL_C": [
+          "SUM_LUZPARRAL_C"
+        ],
+        "SUM_MATAQUITO_A": [
+          "SUM_MATAQUITO_A"
+        ],
+        "SUM_MATAQUITO_B": [
+          "SUM_MATAQUITO_B"
+        ],
+        "SUM_MATAQUITO_C": [
+          "SUM_MATAQUITO_C"
+        ],
+        "SUM_SAESA_A": [
+          "SUM_SAESA_A"
+        ],
+        "SUM_SAESA_B": [
+          "SUM_SAESA_B"
+        ],
+        "SUM_SAESA_C": [
+          "SUM_SAESA_C"
+        ],
+        "SUM_SOCOEPA_A": [
+          "SUM_SOCOEPA_A"
+        ],
+        "SUM_SOCOEPA_B": [
+          "SUM_SOCOEPA_B"
+        ],
+        "SUM_SOCOEPA_C": [
+          "SUM_SOCOEPA_C"
+        ]
+      },
+      "contract_combinations": 57
+    },
+    "202602": {
+      "source_path": "inputs/monthly/202602/dvc/asignacion_dx/Asignacion DX 2602Def.csv",
+      "source_sha256": "a02a71bc4eba5740e51b01ee550e7b503cc95af4d56d7e17e5ef19e52838b970",
+      "rows_total": 3498,
+      "rows_without_group": 0,
+      "target_rows": 57,
+      "target_rows_without_group": 0,
+      "direct_target_rows": 21,
+      "direct_target_groups_observed": [
+        "SUM_CGED_EX_EMELECTRIC_Z2_A",
+        "SUM_CGED_EX_EMELECTRIC_Z2_B",
+        "SUM_CGED_EX_EMELECTRIC_Z2_C",
+        "SUM_CGED_EX_EMELECTRIC_Z3_A",
+        "SUM_CGED_EX_EMELECTRIC_Z3_B",
+        "SUM_CGED_EX_EMELECTRIC_Z3_C",
+        "SUM_CGED_EX_EMETAL_Z2_A",
+        "SUM_CGED_EX_EMETAL_Z2_B",
+        "SUM_CGED_EX_EMETAL_Z2_C",
+        "SUM_CGED_EX_EMETAL_Z3_A",
+        "SUM_CGED_EX_EMETAL_Z3_B",
+        "SUM_CGED_EX_EMETAL_Z3_C",
+        "SUM_CGED_Z2_A",
+        "SUM_CGED_Z2_B",
+        "SUM_CGED_Z2_C",
+        "SUM_CGED_Z3_A",
+        "SUM_CGED_Z3_B",
+        "SUM_CGED_Z3_C",
+        "SUM_CONAFE_Z2_A",
+        "SUM_CONAFE_Z2_B",
+        "SUM_CONAFE_Z2_C"
+      ],
+      "direct_contract_with_unexpected_supplier_rows": 0,
+      "contract_code_with_unexpected_supplier_rows": 0,
+      "target_groups_observed": [
+        "SUM_COELCHA_A",
+        "SUM_COELCHA_B",
+        "SUM_COELCHA_C",
+        "SUM_COOPELAN_A",
+        "SUM_COOPELAN_B",
+        "SUM_COOPELAN_C",
+        "SUM_COPELEC_A",
+        "SUM_COPELEC_B",
+        "SUM_COPELEC_C",
+        "SUM_EMELCA_A",
+        "SUM_EMELCA_B",
+        "SUM_EMELCA_C",
+        "SUM_FRONTEL_A",
+        "SUM_FRONTEL_B",
+        "SUM_FRONTEL_C",
+        "SUM_LITORAL_A",
+        "SUM_LITORAL_B",
+        "SUM_LITORAL_C",
+        "SUM_LUZLINARES_A",
+        "SUM_LUZLINARES_B",
+        "SUM_LUZLINARES_C",
+        "SUM_LUZPARRAL_A",
+        "SUM_LUZPARRAL_B",
+        "SUM_LUZPARRAL_C",
+        "SUM_SOCOEPA_A",
+        "SUM_SOCOEPA_B",
+        "SUM_SOCOEPA_C"
+      ],
+      "target_groups_missing": [],
+      "unmatched_target_groups": [],
+      "contract_codes_exact": [
+        "2025/02_BS1A_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1A_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1B_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1B_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1C_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1C_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1Z2A_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2A_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2A_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2B_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2B_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2B_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2C_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2C_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2C_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3A_BV_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3B_BV_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3C_BV_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3_BB_Coelcha_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Coelcha_Enel Generación Chile S.A.",
+        "2025/02_BS1_Z3_BB_Frontel_Enel Generación Chile S.A.",
+        "2025/02_Z2_BS3_BB_CGE DISTRIBUCION",
+        "2025/02_Z2_BS3_BB_CONAFE",
+        "2025/02_Z2_BS3_BB_EMELECTRIC",
+        "2025/02_Z2_BS3_BB_EMETAL",
+        "2025/02_Z3_BS3_BB_CGE DISTRIBUCION",
+        "2025/02_Z3_BS3_BB_EMELECTRIC",
+        "2025/02_Z3_BS3_BB_EMETAL"
+      ],
+      "supplier_aliases": {
+        "ENEL_GENERACION": [
+          "ENEL_GENERACION"
+        ]
+      },
+      "group_aliases": {
+        "SUM_CEC_A": [
+          "SUM_CEC_A"
+        ],
+        "SUM_CEC_B": [
+          "SUM_CEC_B"
+        ],
+        "SUM_CEC_C": [
+          "SUM_CEC_C"
+        ],
+        "SUM_CGED_A": [
+          "SUM_CGED_A"
+        ],
+        "SUM_CGED_B": [
+          "SUM_CGED_B"
+        ],
+        "SUM_CGED_C": [
+          "SUM_CGED_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_A": [
+          "SUM_CGED_EX_EMELECTRIC_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_B": [
+          "SUM_CGED_EX_EMELECTRIC_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_C": [
+          "SUM_CGED_EX_EMELECTRIC_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_A": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_B": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_C": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_A": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_B": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_C": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_C"
+        ],
+        "SUM_CGED_EX_EMETAL_A": [
+          "SUM_CGED_EX_EMETAL_A"
+        ],
+        "SUM_CGED_EX_EMETAL_B": [
+          "SUM_CGED_EX_EMETAL_B"
+        ],
+        "SUM_CGED_EX_EMETAL_C": [
+          "SUM_CGED_EX_EMETAL_C"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_A": [
+          "SUM_CGED_EX_EMETAL_Z2_A"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_B": [
+          "SUM_CGED_EX_EMETAL_Z2_B"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_C": [
+          "SUM_CGED_EX_EMETAL_Z2_C"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_A": [
+          "SUM_CGED_EX_EMETAL_Z3_A"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_B": [
+          "SUM_CGED_EX_EMETAL_Z3_B"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_C": [
+          "SUM_CGED_EX_EMETAL_Z3_C"
+        ],
+        "SUM_CGED_Z2_A": [
+          "SUM_CGED_Z2_A"
+        ],
+        "SUM_CGED_Z2_B": [
+          "SUM_CGED_Z2_B"
+        ],
+        "SUM_CGED_Z2_C": [
+          "SUM_CGED_Z2_C"
+        ],
+        "SUM_CGED_Z3_A": [
+          "SUM_CGED_Z3_A"
+        ],
+        "SUM_CGED_Z3_B": [
+          "SUM_CGED_Z3_B"
+        ],
+        "SUM_CGED_Z3_C": [
+          "SUM_CGED_Z3_C"
+        ],
+        "SUM_CHILECTRA_L": [
+          "SUM_CHILECTRA_L"
+        ],
+        "SUM_CHILECTRA_R_A": [
+          "SUM_CHILECTRA_R_A"
+        ],
+        "SUM_CHILECTRA_R_B": [
+          "SUM_CHILECTRA_R_B"
+        ],
+        "SUM_CHILECTRA_R_C": [
+          "SUM_CHILECTRA_R_C"
+        ],
+        "SUM_CHILQUINTA_A": [
+          "SUM_CHILQUINTA_A"
+        ],
+        "SUM_CHILQUINTA_B": [
+          "SUM_CHILQUINTA_B"
+        ],
+        "SUM_CHILQUINTA_C": [
+          "SUM_CHILQUINTA_C"
+        ],
+        "SUM_CODINER_A": [
+          "SUM_CODINER_A"
+        ],
+        "SUM_CODINER_B": [
+          "SUM_CODINER_B"
+        ],
+        "SUM_CODINER_C": [
+          "SUM_CODINER_C"
+        ],
+        "SUM_COELCHA_A": [
+          "SUM_COELCHA_A"
+        ],
+        "SUM_COELCHA_B": [
+          "SUM_COELCHA_B"
+        ],
+        "SUM_COELCHA_C": [
+          "SUM_COELCHA_C"
+        ],
+        "SUM_CONAFE_A": [
+          "SUM_CONAFE_A"
+        ],
+        "SUM_CONAFE_B": [
+          "SUM_CONAFE_B"
+        ],
+        "SUM_CONAFE_C": [
+          "SUM_CONAFE_C"
+        ],
+        "SUM_CONAFE_EX_ENELSA_A": [
+          "SUM_CONAFE_EX_ENELSA_A"
+        ],
+        "SUM_CONAFE_EX_ENELSA_B": [
+          "SUM_CONAFE_EX_ENELSA_B"
+        ],
+        "SUM_CONAFE_EX_ENELSA_C": [
+          "SUM_CONAFE_EX_ENELSA_C"
+        ],
+        "SUM_CONAFE_Z2_A": [
+          "SUM_CONAFE_Z2_A"
+        ],
+        "SUM_CONAFE_Z2_B": [
+          "SUM_CONAFE_Z2_B"
+        ],
+        "SUM_CONAFE_Z2_C": [
+          "SUM_CONAFE_Z2_C"
+        ],
+        "SUM_COOPELAN_A": [
+          "SUM_COOPELAN_A"
+        ],
+        "SUM_COOPELAN_B": [
+          "SUM_COOPELAN_B"
+        ],
+        "SUM_COOPELAN_C": [
+          "SUM_COOPELAN_C"
+        ],
+        "SUM_COOPREL_A": [
+          "SUM_COOPREL_A"
+        ],
+        "SUM_COOPREL_B": [
+          "SUM_COOPREL_B"
+        ],
+        "SUM_COOPREL_C": [
+          "SUM_COOPREL_C"
+        ],
+        "SUM_COPELEC_A": [
+          "SUM_COPELEC_A"
+        ],
+        "SUM_COPELEC_B": [
+          "SUM_COPELEC_B"
+        ],
+        "SUM_COPELEC_C": [
+          "SUM_COPELEC_C"
+        ],
+        "SUM_CRELL_A": [
+          "SUM_CRELL_A"
+        ],
+        "SUM_CRELL_B": [
+          "SUM_CRELL_B"
+        ],
+        "SUM_CRELL_C": [
+          "SUM_CRELL_C"
+        ],
+        "SUM_DESA_A": [
+          "SUM_DESA_A"
+        ],
+        "SUM_DESA_B": [
+          "SUM_DESA_B"
+        ],
+        "SUM_DESA_C": [
+          "SUM_DESA_C"
+        ],
+        "SUM_EDECSA_A": [
+          "SUM_EDECSA_A"
+        ],
+        "SUM_EDECSA_B": [
+          "SUM_EDECSA_B"
+        ],
+        "SUM_EDECSA_C": [
+          "SUM_EDECSA_C"
+        ],
+        "SUM_EEPA_A": [
+          "SUM_EEPA_A"
+        ],
+        "SUM_EEPA_B": [
+          "SUM_EEPA_B"
+        ],
+        "SUM_EEPA_C": [
+          "SUM_EEPA_C"
+        ],
+        "SUM_ELECDA_A": [
+          "SUM_ELECDA_A"
+        ],
+        "SUM_ELECDA_B": [
+          "SUM_ELECDA_B"
+        ],
+        "SUM_ELECDA_C": [
+          "SUM_ELECDA_C"
+        ],
+        "SUM_ELECDA_SING_A": [
+          "SUM_ELECDA_SING_A"
+        ],
+        "SUM_ELECDA_SING_B": [
+          "SUM_ELECDA_SING_B"
+        ],
+        "SUM_ELECDA_SING_C": [
+          "SUM_ELECDA_SING_C"
+        ],
+        "SUM_ELIQSA_A": [
+          "SUM_ELIQSA_A"
+        ],
+        "SUM_ELIQSA_B": [
+          "SUM_ELIQSA_B"
+        ],
+        "SUM_ELIQSA_C": [
+          "SUM_ELIQSA_C"
+        ],
+        "SUM_EMELARI_A": [
+          "SUM_EMELARI_A"
+        ],
+        "SUM_EMELARI_B": [
+          "SUM_EMELARI_B"
+        ],
+        "SUM_EMELARI_C": [
+          "SUM_EMELARI_C"
+        ],
+        "SUM_EMELAT_A": [
+          "SUM_EMELAT_A"
+        ],
+        "SUM_EMELAT_B": [
+          "SUM_EMELAT_B"
+        ],
+        "SUM_EMELAT_C": [
+          "SUM_EMELAT_C"
+        ],
+        "SUM_EMELCA_A": [
+          "SUM_EMELCA_A"
+        ],
+        "SUM_EMELCA_B": [
+          "SUM_EMELCA_B"
+        ],
+        "SUM_EMELCA_C": [
+          "SUM_EMELCA_C"
+        ],
+        "SUM_FRONTEL_A": [
+          "SUM_FRONTEL_A"
+        ],
+        "SUM_FRONTEL_B": [
+          "SUM_FRONTEL_B"
+        ],
+        "SUM_FRONTEL_C": [
+          "SUM_FRONTEL_C"
+        ],
+        "SUM_LITORAL_A": [
+          "SUM_LITORAL_A"
+        ],
+        "SUM_LITORAL_B": [
+          "SUM_LITORAL_B"
+        ],
+        "SUM_LITORAL_C": [
+          "SUM_LITORAL_C"
+        ],
+        "SUM_LUZLINARES_A": [
+          "SUM_LUZLINARES_A"
+        ],
+        "SUM_LUZLINARES_B": [
+          "SUM_LUZLINARES_B"
+        ],
+        "SUM_LUZLINARES_C": [
+          "SUM_LUZLINARES_C"
+        ],
+        "SUM_LUZOSORNO_A": [
+          "SUM_LUZOSORNO_A"
+        ],
+        "SUM_LUZOSORNO_B": [
+          "SUM_LUZOSORNO_B"
+        ],
+        "SUM_LUZOSORNO_C": [
+          "SUM_LUZOSORNO_C"
+        ],
+        "SUM_LUZPARRAL_A": [
+          "SUM_LUZPARRAL_A"
+        ],
+        "SUM_LUZPARRAL_B": [
+          "SUM_LUZPARRAL_B"
+        ],
+        "SUM_LUZPARRAL_C": [
+          "SUM_LUZPARRAL_C"
+        ],
+        "SUM_MATAQUITO_A": [
+          "SUM_MATAQUITO_A"
+        ],
+        "SUM_MATAQUITO_B": [
+          "SUM_MATAQUITO_B"
+        ],
+        "SUM_MATAQUITO_C": [
+          "SUM_MATAQUITO_C"
+        ],
+        "SUM_SAESA_A": [
+          "SUM_SAESA_A"
+        ],
+        "SUM_SAESA_B": [
+          "SUM_SAESA_B"
+        ],
+        "SUM_SAESA_C": [
+          "SUM_SAESA_C"
+        ],
+        "SUM_SOCOEPA_A": [
+          "SUM_SOCOEPA_A"
+        ],
+        "SUM_SOCOEPA_B": [
+          "SUM_SOCOEPA_B"
+        ],
+        "SUM_SOCOEPA_C": [
+          "SUM_SOCOEPA_C"
+        ]
+      },
+      "contract_combinations": 57
+    },
+    "202603": {
+      "source_path": "inputs/monthly/202603/dvc/asignacion_dx/Asignacion DX 2603Def.csv",
+      "source_sha256": "f81790001a1d16ea5f6725f44b1835fd1a75e3ec1625ec12f4e94d55b9b1f845",
+      "rows_total": 3480,
+      "rows_without_group": 0,
+      "target_rows": 57,
+      "target_rows_without_group": 0,
+      "direct_target_rows": 21,
+      "direct_target_groups_observed": [
+        "SUM_CGED_EX_EMELECTRIC_Z2_A",
+        "SUM_CGED_EX_EMELECTRIC_Z2_B",
+        "SUM_CGED_EX_EMELECTRIC_Z2_C",
+        "SUM_CGED_EX_EMELECTRIC_Z3_A",
+        "SUM_CGED_EX_EMELECTRIC_Z3_B",
+        "SUM_CGED_EX_EMELECTRIC_Z3_C",
+        "SUM_CGED_EX_EMETAL_Z2_A",
+        "SUM_CGED_EX_EMETAL_Z2_B",
+        "SUM_CGED_EX_EMETAL_Z2_C",
+        "SUM_CGED_EX_EMETAL_Z3_A",
+        "SUM_CGED_EX_EMETAL_Z3_B",
+        "SUM_CGED_EX_EMETAL_Z3_C",
+        "SUM_CGED_Z2_A",
+        "SUM_CGED_Z2_B",
+        "SUM_CGED_Z2_C",
+        "SUM_CGED_Z3_A",
+        "SUM_CGED_Z3_B",
+        "SUM_CGED_Z3_C",
+        "SUM_CONAFE_Z2_A",
+        "SUM_CONAFE_Z2_B",
+        "SUM_CONAFE_Z2_C"
+      ],
+      "direct_contract_with_unexpected_supplier_rows": 0,
+      "contract_code_with_unexpected_supplier_rows": 0,
+      "target_groups_observed": [
+        "SUM_COELCHA_A",
+        "SUM_COELCHA_B",
+        "SUM_COELCHA_C",
+        "SUM_COOPELAN_A",
+        "SUM_COOPELAN_B",
+        "SUM_COOPELAN_C",
+        "SUM_COPELEC_A",
+        "SUM_COPELEC_B",
+        "SUM_COPELEC_C",
+        "SUM_EMELCA_A",
+        "SUM_EMELCA_B",
+        "SUM_EMELCA_C",
+        "SUM_FRONTEL_A",
+        "SUM_FRONTEL_B",
+        "SUM_FRONTEL_C",
+        "SUM_LITORAL_A",
+        "SUM_LITORAL_B",
+        "SUM_LITORAL_C",
+        "SUM_LUZLINARES_A",
+        "SUM_LUZLINARES_B",
+        "SUM_LUZLINARES_C",
+        "SUM_LUZPARRAL_A",
+        "SUM_LUZPARRAL_B",
+        "SUM_LUZPARRAL_C",
+        "SUM_SOCOEPA_A",
+        "SUM_SOCOEPA_B",
+        "SUM_SOCOEPA_C"
+      ],
+      "target_groups_missing": [],
+      "unmatched_target_groups": [],
+      "contract_codes_exact": [
+        "2025/02_BS1A_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1A_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1B_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1B_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1C_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1C_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1Z2A_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2A_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2A_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2B_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2B_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2B_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2C_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2C_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2C_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3_BB_Coelcha_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BB_Copelec_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Coelcha_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Copelec_Enel Generación Chile S.A.",
+        "2025/02_BS1_Z3_BB_Frontel_Enel Generación Chile S.A.",
+        "2025/02_Z2_BS3_BB_CGE DISTRIBUCION",
+        "2025/02_Z2_BS3_BB_CONAFE",
+        "2025/02_Z2_BS3_BB_EMELECTRIC",
+        "2025/02_Z2_BS3_BB_EMETAL",
+        "2025/02_Z3_BS3_BB_CGE DISTRIBUCION",
+        "2025/02_Z3_BS3_BB_EMELECTRIC",
+        "2025/02_Z3_BS3_BB_EMETAL"
+      ],
+      "supplier_aliases": {
+        "ENEL_GENERACION": [
+          "ENEL_GENERACION"
+        ]
+      },
+      "group_aliases": {
+        "SUM_CEC_A": [
+          "SUM_CEC_A"
+        ],
+        "SUM_CEC_B": [
+          "SUM_CEC_B"
+        ],
+        "SUM_CEC_C": [
+          "SUM_CEC_C"
+        ],
+        "SUM_CGED_A": [
+          "SUM_CGED_A"
+        ],
+        "SUM_CGED_B": [
+          "SUM_CGED_B"
+        ],
+        "SUM_CGED_C": [
+          "SUM_CGED_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_A": [
+          "SUM_CGED_EX_EMELECTRIC_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_B": [
+          "SUM_CGED_EX_EMELECTRIC_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_C": [
+          "SUM_CGED_EX_EMELECTRIC_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_A": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_B": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_C": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_A": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_B": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_C": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_C"
+        ],
+        "SUM_CGED_EX_EMETAL_A": [
+          "SUM_CGED_EX_EMETAL_A"
+        ],
+        "SUM_CGED_EX_EMETAL_B": [
+          "SUM_CGED_EX_EMETAL_B"
+        ],
+        "SUM_CGED_EX_EMETAL_C": [
+          "SUM_CGED_EX_EMETAL_C"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_A": [
+          "SUM_CGED_EX_EMETAL_Z2_A"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_B": [
+          "SUM_CGED_EX_EMETAL_Z2_B"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_C": [
+          "SUM_CGED_EX_EMETAL_Z2_C"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_A": [
+          "SUM_CGED_EX_EMETAL_Z3_A"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_B": [
+          "SUM_CGED_EX_EMETAL_Z3_B"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_C": [
+          "SUM_CGED_EX_EMETAL_Z3_C"
+        ],
+        "SUM_CGED_Z2_A": [
+          "SUM_CGED_Z2_A"
+        ],
+        "SUM_CGED_Z2_B": [
+          "SUM_CGED_Z2_B"
+        ],
+        "SUM_CGED_Z2_C": [
+          "SUM_CGED_Z2_C"
+        ],
+        "SUM_CGED_Z3_A": [
+          "SUM_CGED_Z3_A"
+        ],
+        "SUM_CGED_Z3_B": [
+          "SUM_CGED_Z3_B"
+        ],
+        "SUM_CGED_Z3_C": [
+          "SUM_CGED_Z3_C"
+        ],
+        "SUM_CHILECTRA_L": [
+          "SUM_CHILECTRA_L"
+        ],
+        "SUM_CHILECTRA_R_A": [
+          "SUM_CHILECTRA_R_A"
+        ],
+        "SUM_CHILECTRA_R_B": [
+          "SUM_CHILECTRA_R_B"
+        ],
+        "SUM_CHILECTRA_R_C": [
+          "SUM_CHILECTRA_R_C"
+        ],
+        "SUM_CHILQUINTA_A": [
+          "SUM_CHILQUINTA_A"
+        ],
+        "SUM_CHILQUINTA_B": [
+          "SUM_CHILQUINTA_B"
+        ],
+        "SUM_CHILQUINTA_C": [
+          "SUM_CHILQUINTA_C"
+        ],
+        "SUM_CODINER_A": [
+          "SUM_CODINER_A"
+        ],
+        "SUM_CODINER_B": [
+          "SUM_CODINER_B"
+        ],
+        "SUM_CODINER_C": [
+          "SUM_CODINER_C"
+        ],
+        "SUM_COELCHA_A": [
+          "SUM_COELCHA_A"
+        ],
+        "SUM_COELCHA_B": [
+          "SUM_COELCHA_B"
+        ],
+        "SUM_COELCHA_C": [
+          "SUM_COELCHA_C"
+        ],
+        "SUM_CONAFE_A": [
+          "SUM_CONAFE_A"
+        ],
+        "SUM_CONAFE_B": [
+          "SUM_CONAFE_B"
+        ],
+        "SUM_CONAFE_C": [
+          "SUM_CONAFE_C"
+        ],
+        "SUM_CONAFE_EX_ENELSA_A": [
+          "SUM_CONAFE_EX_ENELSA_A"
+        ],
+        "SUM_CONAFE_EX_ENELSA_B": [
+          "SUM_CONAFE_EX_ENELSA_B"
+        ],
+        "SUM_CONAFE_EX_ENELSA_C": [
+          "SUM_CONAFE_EX_ENELSA_C"
+        ],
+        "SUM_CONAFE_Z2_A": [
+          "SUM_CONAFE_Z2_A"
+        ],
+        "SUM_CONAFE_Z2_B": [
+          "SUM_CONAFE_Z2_B"
+        ],
+        "SUM_CONAFE_Z2_C": [
+          "SUM_CONAFE_Z2_C"
+        ],
+        "SUM_COOPELAN_A": [
+          "SUM_COOPELAN_A"
+        ],
+        "SUM_COOPELAN_B": [
+          "SUM_COOPELAN_B"
+        ],
+        "SUM_COOPELAN_C": [
+          "SUM_COOPELAN_C"
+        ],
+        "SUM_COOPREL_A": [
+          "SUM_COOPREL_A"
+        ],
+        "SUM_COOPREL_B": [
+          "SUM_COOPREL_B"
+        ],
+        "SUM_COOPREL_C": [
+          "SUM_COOPREL_C"
+        ],
+        "SUM_COPELEC_A": [
+          "SUM_COPELEC_A"
+        ],
+        "SUM_COPELEC_B": [
+          "SUM_COPELEC_B"
+        ],
+        "SUM_COPELEC_C": [
+          "SUM_COPELEC_C"
+        ],
+        "SUM_CRELL_A": [
+          "SUM_CRELL_A"
+        ],
+        "SUM_CRELL_B": [
+          "SUM_CRELL_B"
+        ],
+        "SUM_CRELL_C": [
+          "SUM_CRELL_C"
+        ],
+        "SUM_DESA_A": [
+          "SUM_DESA_A"
+        ],
+        "SUM_DESA_B": [
+          "SUM_DESA_B"
+        ],
+        "SUM_DESA_C": [
+          "SUM_DESA_C"
+        ],
+        "SUM_EDECSA_A": [
+          "SUM_EDECSA_A"
+        ],
+        "SUM_EDECSA_B": [
+          "SUM_EDECSA_B"
+        ],
+        "SUM_EDECSA_C": [
+          "SUM_EDECSA_C"
+        ],
+        "SUM_EEPA_A": [
+          "SUM_EEPA_A"
+        ],
+        "SUM_EEPA_B": [
+          "SUM_EEPA_B"
+        ],
+        "SUM_EEPA_C": [
+          "SUM_EEPA_C"
+        ],
+        "SUM_ELECDA_A": [
+          "SUM_ELECDA_A"
+        ],
+        "SUM_ELECDA_B": [
+          "SUM_ELECDA_B"
+        ],
+        "SUM_ELECDA_C": [
+          "SUM_ELECDA_C"
+        ],
+        "SUM_ELECDA_SING_A": [
+          "SUM_ELECDA_SING_A"
+        ],
+        "SUM_ELECDA_SING_B": [
+          "SUM_ELECDA_SING_B"
+        ],
+        "SUM_ELECDA_SING_C": [
+          "SUM_ELECDA_SING_C"
+        ],
+        "SUM_ELIQSA_A": [
+          "SUM_ELIQSA_A"
+        ],
+        "SUM_ELIQSA_B": [
+          "SUM_ELIQSA_B"
+        ],
+        "SUM_ELIQSA_C": [
+          "SUM_ELIQSA_C"
+        ],
+        "SUM_EMELARI_A": [
+          "SUM_EMELARI_A"
+        ],
+        "SUM_EMELARI_B": [
+          "SUM_EMELARI_B"
+        ],
+        "SUM_EMELARI_C": [
+          "SUM_EMELARI_C"
+        ],
+        "SUM_EMELAT_A": [
+          "SUM_EMELAT_A"
+        ],
+        "SUM_EMELAT_B": [
+          "SUM_EMELAT_B"
+        ],
+        "SUM_EMELAT_C": [
+          "SUM_EMELAT_C"
+        ],
+        "SUM_EMELCA_A": [
+          "SUM_EMELCA_A"
+        ],
+        "SUM_EMELCA_B": [
+          "SUM_EMELCA_B"
+        ],
+        "SUM_EMELCA_C": [
+          "SUM_EMELCA_C"
+        ],
+        "SUM_FRONTEL_A": [
+          "SUM_FRONTEL_A"
+        ],
+        "SUM_FRONTEL_B": [
+          "SUM_FRONTEL_B"
+        ],
+        "SUM_FRONTEL_C": [
+          "SUM_FRONTEL_C"
+        ],
+        "SUM_LITORAL_A": [
+          "SUM_LITORAL_A"
+        ],
+        "SUM_LITORAL_B": [
+          "SUM_LITORAL_B"
+        ],
+        "SUM_LITORAL_C": [
+          "SUM_LITORAL_C"
+        ],
+        "SUM_LUZLINARES_A": [
+          "SUM_LUZLINARES_A"
+        ],
+        "SUM_LUZLINARES_B": [
+          "SUM_LUZLINARES_B"
+        ],
+        "SUM_LUZLINARES_C": [
+          "SUM_LUZLINARES_C"
+        ],
+        "SUM_LUZOSORNO_A": [
+          "SUM_LUZOSORNO_A"
+        ],
+        "SUM_LUZOSORNO_B": [
+          "SUM_LUZOSORNO_B"
+        ],
+        "SUM_LUZOSORNO_C": [
+          "SUM_LUZOSORNO_C"
+        ],
+        "SUM_LUZPARRAL_A": [
+          "SUM_LUZPARRAL_A"
+        ],
+        "SUM_LUZPARRAL_B": [
+          "SUM_LUZPARRAL_B"
+        ],
+        "SUM_LUZPARRAL_C": [
+          "SUM_LUZPARRAL_C"
+        ],
+        "SUM_MATAQUITO_A": [
+          "SUM_MATAQUITO_A"
+        ],
+        "SUM_MATAQUITO_B": [
+          "SUM_MATAQUITO_B"
+        ],
+        "SUM_MATAQUITO_C": [
+          "SUM_MATAQUITO_C"
+        ],
+        "SUM_SAESA_A": [
+          "SUM_SAESA_A"
+        ],
+        "SUM_SAESA_B": [
+          "SUM_SAESA_B"
+        ],
+        "SUM_SAESA_C": [
+          "SUM_SAESA_C"
+        ],
+        "SUM_SOCOEPA_A": [
+          "SUM_SOCOEPA_A"
+        ],
+        "SUM_SOCOEPA_B": [
+          "SUM_SOCOEPA_B"
+        ],
+        "SUM_SOCOEPA_C": [
+          "SUM_SOCOEPA_C"
+        ]
+      },
+      "contract_combinations": 57
+    },
+    "202604": {
+      "source_path": "inputs/monthly/202604/dvc/asignacion_dx/Asignacion DX 2604Def.csv",
+      "source_sha256": "2ffadc0da845f46a554b7ba110af29cde6587fd211f7c582d1036d343a631ca5",
+      "rows_total": 3480,
+      "rows_without_group": 0,
+      "target_rows": 57,
+      "target_rows_without_group": 0,
+      "direct_target_rows": 21,
+      "direct_target_groups_observed": [
+        "SUM_CGED_EX_EMELECTRIC_Z2_A",
+        "SUM_CGED_EX_EMELECTRIC_Z2_B",
+        "SUM_CGED_EX_EMELECTRIC_Z2_C",
+        "SUM_CGED_EX_EMELECTRIC_Z3_A",
+        "SUM_CGED_EX_EMELECTRIC_Z3_B",
+        "SUM_CGED_EX_EMELECTRIC_Z3_C",
+        "SUM_CGED_EX_EMETAL_Z2_A",
+        "SUM_CGED_EX_EMETAL_Z2_B",
+        "SUM_CGED_EX_EMETAL_Z2_C",
+        "SUM_CGED_EX_EMETAL_Z3_A",
+        "SUM_CGED_EX_EMETAL_Z3_B",
+        "SUM_CGED_EX_EMETAL_Z3_C",
+        "SUM_CGED_Z2_A",
+        "SUM_CGED_Z2_B",
+        "SUM_CGED_Z2_C",
+        "SUM_CGED_Z3_A",
+        "SUM_CGED_Z3_B",
+        "SUM_CGED_Z3_C",
+        "SUM_CONAFE_Z2_A",
+        "SUM_CONAFE_Z2_B",
+        "SUM_CONAFE_Z2_C"
+      ],
+      "direct_contract_with_unexpected_supplier_rows": 0,
+      "contract_code_with_unexpected_supplier_rows": 0,
+      "target_groups_observed": [
+        "SUM_COELCHA_A",
+        "SUM_COELCHA_B",
+        "SUM_COELCHA_C",
+        "SUM_COOPELAN_A",
+        "SUM_COOPELAN_B",
+        "SUM_COOPELAN_C",
+        "SUM_COPELEC_A",
+        "SUM_COPELEC_B",
+        "SUM_COPELEC_C",
+        "SUM_EMELCA_A",
+        "SUM_EMELCA_B",
+        "SUM_EMELCA_C",
+        "SUM_FRONTEL_A",
+        "SUM_FRONTEL_B",
+        "SUM_FRONTEL_C",
+        "SUM_LITORAL_A",
+        "SUM_LITORAL_B",
+        "SUM_LITORAL_C",
+        "SUM_LUZLINARES_A",
+        "SUM_LUZLINARES_B",
+        "SUM_LUZLINARES_C",
+        "SUM_LUZPARRAL_A",
+        "SUM_LUZPARRAL_B",
+        "SUM_LUZPARRAL_C",
+        "SUM_SOCOEPA_A",
+        "SUM_SOCOEPA_B",
+        "SUM_SOCOEPA_C"
+      ],
+      "target_groups_missing": [],
+      "unmatched_target_groups": [],
+      "contract_codes_exact": [
+        "2025/02_BS1A_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1A_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1B_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1B_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1C_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1C_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1Z2A_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2A_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2A_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2B_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2B_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2B_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2C_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2C_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2C_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3_BB_Coelcha_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BB_Copelec_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Coelcha_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Copelec_Enel Generación Chile S.A.",
+        "2025/02_BS1_Z3_BB_Frontel_Enel Generación Chile S.A.",
+        "2025/02_Z2_BS3_BB_CGE DISTRIBUCION",
+        "2025/02_Z2_BS3_BB_CONAFE",
+        "2025/02_Z2_BS3_BB_EMELECTRIC",
+        "2025/02_Z2_BS3_BB_EMETAL",
+        "2025/02_Z3_BS3_BB_CGE DISTRIBUCION",
+        "2025/02_Z3_BS3_BB_EMELECTRIC",
+        "2025/02_Z3_BS3_BB_EMETAL"
+      ],
+      "supplier_aliases": {
+        "ENEL_GENERACION": [
+          "ENEL_GENERACION"
+        ]
+      },
+      "group_aliases": {
+        "SUM_CEC_A": [
+          "SUM_CEC_A"
+        ],
+        "SUM_CEC_B": [
+          "SUM_CEC_B"
+        ],
+        "SUM_CEC_C": [
+          "SUM_CEC_C"
+        ],
+        "SUM_CGED_A": [
+          "SUM_CGED_A"
+        ],
+        "SUM_CGED_B": [
+          "SUM_CGED_B"
+        ],
+        "SUM_CGED_C": [
+          "SUM_CGED_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_A": [
+          "SUM_CGED_EX_EMELECTRIC_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_B": [
+          "SUM_CGED_EX_EMELECTRIC_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_C": [
+          "SUM_CGED_EX_EMELECTRIC_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_A": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_B": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_C": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_A": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_B": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_C": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_C"
+        ],
+        "SUM_CGED_EX_EMETAL_A": [
+          "SUM_CGED_EX_EMETAL_A"
+        ],
+        "SUM_CGED_EX_EMETAL_B": [
+          "SUM_CGED_EX_EMETAL_B"
+        ],
+        "SUM_CGED_EX_EMETAL_C": [
+          "SUM_CGED_EX_EMETAL_C"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_A": [
+          "SUM_CGED_EX_EMETAL_Z2_A"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_B": [
+          "SUM_CGED_EX_EMETAL_Z2_B"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_C": [
+          "SUM_CGED_EX_EMETAL_Z2_C"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_A": [
+          "SUM_CGED_EX_EMETAL_Z3_A"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_B": [
+          "SUM_CGED_EX_EMETAL_Z3_B"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_C": [
+          "SUM_CGED_EX_EMETAL_Z3_C"
+        ],
+        "SUM_CGED_Z2_A": [
+          "SUM_CGED_Z2_A"
+        ],
+        "SUM_CGED_Z2_B": [
+          "SUM_CGED_Z2_B"
+        ],
+        "SUM_CGED_Z2_C": [
+          "SUM_CGED_Z2_C"
+        ],
+        "SUM_CGED_Z3_A": [
+          "SUM_CGED_Z3_A"
+        ],
+        "SUM_CGED_Z3_B": [
+          "SUM_CGED_Z3_B"
+        ],
+        "SUM_CGED_Z3_C": [
+          "SUM_CGED_Z3_C"
+        ],
+        "SUM_CHILECTRA_L": [
+          "SUM_CHILECTRA_L"
+        ],
+        "SUM_CHILECTRA_R_A": [
+          "SUM_CHILECTRA_R_A"
+        ],
+        "SUM_CHILECTRA_R_B": [
+          "SUM_CHILECTRA_R_B"
+        ],
+        "SUM_CHILECTRA_R_C": [
+          "SUM_CHILECTRA_R_C"
+        ],
+        "SUM_CHILQUINTA_A": [
+          "SUM_CHILQUINTA_A"
+        ],
+        "SUM_CHILQUINTA_B": [
+          "SUM_CHILQUINTA_B"
+        ],
+        "SUM_CHILQUINTA_C": [
+          "SUM_CHILQUINTA_C"
+        ],
+        "SUM_CODINER_A": [
+          "SUM_CODINER_A"
+        ],
+        "SUM_CODINER_B": [
+          "SUM_CODINER_B"
+        ],
+        "SUM_CODINER_C": [
+          "SUM_CODINER_C"
+        ],
+        "SUM_COELCHA_A": [
+          "SUM_COELCHA_A"
+        ],
+        "SUM_COELCHA_B": [
+          "SUM_COELCHA_B"
+        ],
+        "SUM_COELCHA_C": [
+          "SUM_COELCHA_C"
+        ],
+        "SUM_CONAFE_A": [
+          "SUM_CONAFE_A"
+        ],
+        "SUM_CONAFE_B": [
+          "SUM_CONAFE_B"
+        ],
+        "SUM_CONAFE_C": [
+          "SUM_CONAFE_C"
+        ],
+        "SUM_CONAFE_EX_ENELSA_A": [
+          "SUM_CONAFE_EX_ENELSA_A"
+        ],
+        "SUM_CONAFE_EX_ENELSA_B": [
+          "SUM_CONAFE_EX_ENELSA_B"
+        ],
+        "SUM_CONAFE_EX_ENELSA_C": [
+          "SUM_CONAFE_EX_ENELSA_C"
+        ],
+        "SUM_CONAFE_Z2_A": [
+          "SUM_CONAFE_Z2_A"
+        ],
+        "SUM_CONAFE_Z2_B": [
+          "SUM_CONAFE_Z2_B"
+        ],
+        "SUM_CONAFE_Z2_C": [
+          "SUM_CONAFE_Z2_C"
+        ],
+        "SUM_COOPELAN_A": [
+          "SUM_COOPELAN_A"
+        ],
+        "SUM_COOPELAN_B": [
+          "SUM_COOPELAN_B"
+        ],
+        "SUM_COOPELAN_C": [
+          "SUM_COOPELAN_C"
+        ],
+        "SUM_COOPREL_A": [
+          "SUM_COOPREL_A"
+        ],
+        "SUM_COOPREL_B": [
+          "SUM_COOPREL_B"
+        ],
+        "SUM_COOPREL_C": [
+          "SUM_COOPREL_C"
+        ],
+        "SUM_COPELEC_A": [
+          "SUM_COPELEC_A"
+        ],
+        "SUM_COPELEC_B": [
+          "SUM_COPELEC_B"
+        ],
+        "SUM_COPELEC_C": [
+          "SUM_COPELEC_C"
+        ],
+        "SUM_CRELL_A": [
+          "SUM_CRELL_A"
+        ],
+        "SUM_CRELL_B": [
+          "SUM_CRELL_B"
+        ],
+        "SUM_CRELL_C": [
+          "SUM_CRELL_C"
+        ],
+        "SUM_DESA_A": [
+          "SUM_DESA_A"
+        ],
+        "SUM_DESA_B": [
+          "SUM_DESA_B"
+        ],
+        "SUM_DESA_C": [
+          "SUM_DESA_C"
+        ],
+        "SUM_EDECSA_A": [
+          "SUM_EDECSA_A"
+        ],
+        "SUM_EDECSA_B": [
+          "SUM_EDECSA_B"
+        ],
+        "SUM_EDECSA_C": [
+          "SUM_EDECSA_C"
+        ],
+        "SUM_EEPA_A": [
+          "SUM_EEPA_A"
+        ],
+        "SUM_EEPA_B": [
+          "SUM_EEPA_B"
+        ],
+        "SUM_EEPA_C": [
+          "SUM_EEPA_C"
+        ],
+        "SUM_ELECDA_A": [
+          "SUM_ELECDA_A"
+        ],
+        "SUM_ELECDA_B": [
+          "SUM_ELECDA_B"
+        ],
+        "SUM_ELECDA_C": [
+          "SUM_ELECDA_C"
+        ],
+        "SUM_ELECDA_SING_A": [
+          "SUM_ELECDA_SING_A"
+        ],
+        "SUM_ELECDA_SING_B": [
+          "SUM_ELECDA_SING_B"
+        ],
+        "SUM_ELECDA_SING_C": [
+          "SUM_ELECDA_SING_C"
+        ],
+        "SUM_ELIQSA_A": [
+          "SUM_ELIQSA_A"
+        ],
+        "SUM_ELIQSA_B": [
+          "SUM_ELIQSA_B"
+        ],
+        "SUM_ELIQSA_C": [
+          "SUM_ELIQSA_C"
+        ],
+        "SUM_EMELARI_A": [
+          "SUM_EMELARI_A"
+        ],
+        "SUM_EMELARI_B": [
+          "SUM_EMELARI_B"
+        ],
+        "SUM_EMELARI_C": [
+          "SUM_EMELARI_C"
+        ],
+        "SUM_EMELAT_A": [
+          "SUM_EMELAT_A"
+        ],
+        "SUM_EMELAT_B": [
+          "SUM_EMELAT_B"
+        ],
+        "SUM_EMELAT_C": [
+          "SUM_EMELAT_C"
+        ],
+        "SUM_EMELCA_A": [
+          "SUM_EMELCA_A"
+        ],
+        "SUM_EMELCA_B": [
+          "SUM_EMELCA_B"
+        ],
+        "SUM_EMELCA_C": [
+          "SUM_EMELCA_C"
+        ],
+        "SUM_FRONTEL_A": [
+          "SUM_FRONTEL_A"
+        ],
+        "SUM_FRONTEL_B": [
+          "SUM_FRONTEL_B"
+        ],
+        "SUM_FRONTEL_C": [
+          "SUM_FRONTEL_C"
+        ],
+        "SUM_LITORAL_A": [
+          "SUM_LITORAL_A"
+        ],
+        "SUM_LITORAL_B": [
+          "SUM_LITORAL_B"
+        ],
+        "SUM_LITORAL_C": [
+          "SUM_LITORAL_C"
+        ],
+        "SUM_LUZLINARES_A": [
+          "SUM_LUZLINARES_A"
+        ],
+        "SUM_LUZLINARES_B": [
+          "SUM_LUZLINARES_B"
+        ],
+        "SUM_LUZLINARES_C": [
+          "SUM_LUZLINARES_C"
+        ],
+        "SUM_LUZOSORNO_A": [
+          "SUM_LUZOSORNO_A"
+        ],
+        "SUM_LUZOSORNO_B": [
+          "SUM_LUZOSORNO_B"
+        ],
+        "SUM_LUZOSORNO_C": [
+          "SUM_LUZOSORNO_C"
+        ],
+        "SUM_LUZPARRAL_A": [
+          "SUM_LUZPARRAL_A"
+        ],
+        "SUM_LUZPARRAL_B": [
+          "SUM_LUZPARRAL_B"
+        ],
+        "SUM_LUZPARRAL_C": [
+          "SUM_LUZPARRAL_C"
+        ],
+        "SUM_MATAQUITO_A": [
+          "SUM_MATAQUITO_A"
+        ],
+        "SUM_MATAQUITO_B": [
+          "SUM_MATAQUITO_B"
+        ],
+        "SUM_MATAQUITO_C": [
+          "SUM_MATAQUITO_C"
+        ],
+        "SUM_SAESA_A": [
+          "SUM_SAESA_A"
+        ],
+        "SUM_SAESA_B": [
+          "SUM_SAESA_B"
+        ],
+        "SUM_SAESA_C": [
+          "SUM_SAESA_C"
+        ],
+        "SUM_SOCOEPA_A": [
+          "SUM_SOCOEPA_A"
+        ],
+        "SUM_SOCOEPA_B": [
+          "SUM_SOCOEPA_B"
+        ],
+        "SUM_SOCOEPA_C": [
+          "SUM_SOCOEPA_C"
+        ]
+      },
+      "contract_combinations": 57
+    },
+    "202605": {
+      "source_path": "inputs/monthly/202605/dvc/asignacion_dx/Asignacion DX 2605Def.csv",
+      "source_sha256": "7230c82fd6c872f89a27193f966b9e9beb4fd91b2b60ab10153e85aa746c3450",
+      "rows_total": 3480,
+      "rows_without_group": 0,
+      "target_rows": 57,
+      "target_rows_without_group": 0,
+      "direct_target_rows": 21,
+      "direct_target_groups_observed": [
+        "SUM_CGED_EX_EMELECTRIC_Z2_A",
+        "SUM_CGED_EX_EMELECTRIC_Z2_B",
+        "SUM_CGED_EX_EMELECTRIC_Z2_C",
+        "SUM_CGED_EX_EMELECTRIC_Z3_A",
+        "SUM_CGED_EX_EMELECTRIC_Z3_B",
+        "SUM_CGED_EX_EMELECTRIC_Z3_C",
+        "SUM_CGED_EX_EMETAL_Z2_A",
+        "SUM_CGED_EX_EMETAL_Z2_B",
+        "SUM_CGED_EX_EMETAL_Z2_C",
+        "SUM_CGED_EX_EMETAL_Z3_A",
+        "SUM_CGED_EX_EMETAL_Z3_B",
+        "SUM_CGED_EX_EMETAL_Z3_C",
+        "SUM_CGED_Z2_A",
+        "SUM_CGED_Z2_B",
+        "SUM_CGED_Z2_C",
+        "SUM_CGED_Z3_A",
+        "SUM_CGED_Z3_B",
+        "SUM_CGED_Z3_C",
+        "SUM_CONAFE_Z2_A",
+        "SUM_CONAFE_Z2_B",
+        "SUM_CONAFE_Z2_C"
+      ],
+      "direct_contract_with_unexpected_supplier_rows": 0,
+      "contract_code_with_unexpected_supplier_rows": 0,
+      "target_groups_observed": [
+        "SUM_COELCHA_A",
+        "SUM_COELCHA_B",
+        "SUM_COELCHA_C",
+        "SUM_COOPELAN_A",
+        "SUM_COOPELAN_B",
+        "SUM_COOPELAN_C",
+        "SUM_COPELEC_A",
+        "SUM_COPELEC_B",
+        "SUM_COPELEC_C",
+        "SUM_EMELCA_A",
+        "SUM_EMELCA_B",
+        "SUM_EMELCA_C",
+        "SUM_FRONTEL_A",
+        "SUM_FRONTEL_B",
+        "SUM_FRONTEL_C",
+        "SUM_LITORAL_A",
+        "SUM_LITORAL_B",
+        "SUM_LITORAL_C",
+        "SUM_LUZLINARES_A",
+        "SUM_LUZLINARES_B",
+        "SUM_LUZLINARES_C",
+        "SUM_LUZPARRAL_A",
+        "SUM_LUZPARRAL_B",
+        "SUM_LUZPARRAL_C",
+        "SUM_SOCOEPA_A",
+        "SUM_SOCOEPA_B",
+        "SUM_SOCOEPA_C"
+      ],
+      "target_groups_missing": [],
+      "unmatched_target_groups": [],
+      "contract_codes_exact": [
+        "2025/02_BS1A_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1A_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1B_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1B_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1C_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1C_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1Z2A_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2A_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2A_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2B_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2B_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2B_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2C_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2C_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2C_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3_BB_Coelcha_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BB_Copelec_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Coelcha_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Copelec_Enel Generación Chile S.A.",
+        "2025/02_BS1_Z3_BB_Frontel_Enel Generación Chile S.A.",
+        "2025/02_Z2_BS3_BB_CGE DISTRIBUCION",
+        "2025/02_Z2_BS3_BB_CONAFE",
+        "2025/02_Z2_BS3_BB_EMELECTRIC",
+        "2025/02_Z2_BS3_BB_EMETAL",
+        "2025/02_Z3_BS3_BB_CGE DISTRIBUCION",
+        "2025/02_Z3_BS3_BB_EMELECTRIC",
+        "2025/02_Z3_BS3_BB_EMETAL"
+      ],
+      "supplier_aliases": {
+        "ENEL_GENERACION": [
+          "ENEL_GENERACION"
+        ]
+      },
+      "group_aliases": {
+        "SUM_CEC_A": [
+          "SUM_CEC_A"
+        ],
+        "SUM_CEC_B": [
+          "SUM_CEC_B"
+        ],
+        "SUM_CEC_C": [
+          "SUM_CEC_C"
+        ],
+        "SUM_CGED_A": [
+          "SUM_CGED_A"
+        ],
+        "SUM_CGED_B": [
+          "SUM_CGED_B"
+        ],
+        "SUM_CGED_C": [
+          "SUM_CGED_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_A": [
+          "SUM_CGED_EX_EMELECTRIC_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_B": [
+          "SUM_CGED_EX_EMELECTRIC_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_C": [
+          "SUM_CGED_EX_EMELECTRIC_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_A": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_B": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_C": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_A": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_B": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_C": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_C"
+        ],
+        "SUM_CGED_EX_EMETAL_A": [
+          "SUM_CGED_EX_EMETAL_A"
+        ],
+        "SUM_CGED_EX_EMETAL_B": [
+          "SUM_CGED_EX_EMETAL_B"
+        ],
+        "SUM_CGED_EX_EMETAL_C": [
+          "SUM_CGED_EX_EMETAL_C"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_A": [
+          "SUM_CGED_EX_EMETAL_Z2_A"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_B": [
+          "SUM_CGED_EX_EMETAL_Z2_B"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_C": [
+          "SUM_CGED_EX_EMETAL_Z2_C"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_A": [
+          "SUM_CGED_EX_EMETAL_Z3_A"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_B": [
+          "SUM_CGED_EX_EMETAL_Z3_B"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_C": [
+          "SUM_CGED_EX_EMETAL_Z3_C"
+        ],
+        "SUM_CGED_Z2_A": [
+          "SUM_CGED_Z2_A"
+        ],
+        "SUM_CGED_Z2_B": [
+          "SUM_CGED_Z2_B"
+        ],
+        "SUM_CGED_Z2_C": [
+          "SUM_CGED_Z2_C"
+        ],
+        "SUM_CGED_Z3_A": [
+          "SUM_CGED_Z3_A"
+        ],
+        "SUM_CGED_Z3_B": [
+          "SUM_CGED_Z3_B"
+        ],
+        "SUM_CGED_Z3_C": [
+          "SUM_CGED_Z3_C"
+        ],
+        "SUM_CHILECTRA_L": [
+          "SUM_CHILECTRA_L"
+        ],
+        "SUM_CHILECTRA_R_A": [
+          "SUM_CHILECTRA_R_A"
+        ],
+        "SUM_CHILECTRA_R_B": [
+          "SUM_CHILECTRA_R_B"
+        ],
+        "SUM_CHILECTRA_R_C": [
+          "SUM_CHILECTRA_R_C"
+        ],
+        "SUM_CHILQUINTA_A": [
+          "SUM_CHILQUINTA_A"
+        ],
+        "SUM_CHILQUINTA_B": [
+          "SUM_CHILQUINTA_B"
+        ],
+        "SUM_CHILQUINTA_C": [
+          "SUM_CHILQUINTA_C"
+        ],
+        "SUM_CODINER_A": [
+          "SUM_CODINER_A"
+        ],
+        "SUM_CODINER_B": [
+          "SUM_CODINER_B"
+        ],
+        "SUM_CODINER_C": [
+          "SUM_CODINER_C"
+        ],
+        "SUM_COELCHA_A": [
+          "SUM_COELCHA_A"
+        ],
+        "SUM_COELCHA_B": [
+          "SUM_COELCHA_B"
+        ],
+        "SUM_COELCHA_C": [
+          "SUM_COELCHA_C"
+        ],
+        "SUM_CONAFE_A": [
+          "SUM_CONAFE_A"
+        ],
+        "SUM_CONAFE_B": [
+          "SUM_CONAFE_B"
+        ],
+        "SUM_CONAFE_C": [
+          "SUM_CONAFE_C"
+        ],
+        "SUM_CONAFE_EX_ENELSA_A": [
+          "SUM_CONAFE_EX_ENELSA_A"
+        ],
+        "SUM_CONAFE_EX_ENELSA_B": [
+          "SUM_CONAFE_EX_ENELSA_B"
+        ],
+        "SUM_CONAFE_EX_ENELSA_C": [
+          "SUM_CONAFE_EX_ENELSA_C"
+        ],
+        "SUM_CONAFE_Z2_A": [
+          "SUM_CONAFE_Z2_A"
+        ],
+        "SUM_CONAFE_Z2_B": [
+          "SUM_CONAFE_Z2_B"
+        ],
+        "SUM_CONAFE_Z2_C": [
+          "SUM_CONAFE_Z2_C"
+        ],
+        "SUM_COOPELAN_A": [
+          "SUM_COOPELAN_A"
+        ],
+        "SUM_COOPELAN_B": [
+          "SUM_COOPELAN_B"
+        ],
+        "SUM_COOPELAN_C": [
+          "SUM_COOPELAN_C"
+        ],
+        "SUM_COOPREL_A": [
+          "SUM_COOPREL_A"
+        ],
+        "SUM_COOPREL_B": [
+          "SUM_COOPREL_B"
+        ],
+        "SUM_COOPREL_C": [
+          "SUM_COOPREL_C"
+        ],
+        "SUM_COPELEC_A": [
+          "SUM_COPELEC_A"
+        ],
+        "SUM_COPELEC_B": [
+          "SUM_COPELEC_B"
+        ],
+        "SUM_COPELEC_C": [
+          "SUM_COPELEC_C"
+        ],
+        "SUM_CRELL_A": [
+          "SUM_CRELL_A"
+        ],
+        "SUM_CRELL_B": [
+          "SUM_CRELL_B"
+        ],
+        "SUM_CRELL_C": [
+          "SUM_CRELL_C"
+        ],
+        "SUM_DESA_A": [
+          "SUM_DESA_A"
+        ],
+        "SUM_DESA_B": [
+          "SUM_DESA_B"
+        ],
+        "SUM_DESA_C": [
+          "SUM_DESA_C"
+        ],
+        "SUM_EDECSA_A": [
+          "SUM_EDECSA_A"
+        ],
+        "SUM_EDECSA_B": [
+          "SUM_EDECSA_B"
+        ],
+        "SUM_EDECSA_C": [
+          "SUM_EDECSA_C"
+        ],
+        "SUM_EEPA_A": [
+          "SUM_EEPA_A"
+        ],
+        "SUM_EEPA_B": [
+          "SUM_EEPA_B"
+        ],
+        "SUM_EEPA_C": [
+          "SUM_EEPA_C"
+        ],
+        "SUM_ELECDA_A": [
+          "SUM_ELECDA_A"
+        ],
+        "SUM_ELECDA_B": [
+          "SUM_ELECDA_B"
+        ],
+        "SUM_ELECDA_C": [
+          "SUM_ELECDA_C"
+        ],
+        "SUM_ELECDA_SING_A": [
+          "SUM_ELECDA_SING_A"
+        ],
+        "SUM_ELECDA_SING_B": [
+          "SUM_ELECDA_SING_B"
+        ],
+        "SUM_ELECDA_SING_C": [
+          "SUM_ELECDA_SING_C"
+        ],
+        "SUM_ELIQSA_A": [
+          "SUM_ELIQSA_A"
+        ],
+        "SUM_ELIQSA_B": [
+          "SUM_ELIQSA_B"
+        ],
+        "SUM_ELIQSA_C": [
+          "SUM_ELIQSA_C"
+        ],
+        "SUM_EMELARI_A": [
+          "SUM_EMELARI_A"
+        ],
+        "SUM_EMELARI_B": [
+          "SUM_EMELARI_B"
+        ],
+        "SUM_EMELARI_C": [
+          "SUM_EMELARI_C"
+        ],
+        "SUM_EMELAT_A": [
+          "SUM_EMELAT_A"
+        ],
+        "SUM_EMELAT_B": [
+          "SUM_EMELAT_B"
+        ],
+        "SUM_EMELAT_C": [
+          "SUM_EMELAT_C"
+        ],
+        "SUM_EMELCA_A": [
+          "SUM_EMELCA_A"
+        ],
+        "SUM_EMELCA_B": [
+          "SUM_EMELCA_B"
+        ],
+        "SUM_EMELCA_C": [
+          "SUM_EMELCA_C"
+        ],
+        "SUM_FRONTEL_A": [
+          "SUM_FRONTEL_A"
+        ],
+        "SUM_FRONTEL_B": [
+          "SUM_FRONTEL_B"
+        ],
+        "SUM_FRONTEL_C": [
+          "SUM_FRONTEL_C"
+        ],
+        "SUM_LITORAL_A": [
+          "SUM_LITORAL_A"
+        ],
+        "SUM_LITORAL_B": [
+          "SUM_LITORAL_B"
+        ],
+        "SUM_LITORAL_C": [
+          "SUM_LITORAL_C"
+        ],
+        "SUM_LUZLINARES_A": [
+          "SUM_LUZLINARES_A"
+        ],
+        "SUM_LUZLINARES_B": [
+          "SUM_LUZLINARES_B"
+        ],
+        "SUM_LUZLINARES_C": [
+          "SUM_LUZLINARES_C"
+        ],
+        "SUM_LUZOSORNO_A": [
+          "SUM_LUZOSORNO_A"
+        ],
+        "SUM_LUZOSORNO_B": [
+          "SUM_LUZOSORNO_B"
+        ],
+        "SUM_LUZOSORNO_C": [
+          "SUM_LUZOSORNO_C"
+        ],
+        "SUM_LUZPARRAL_A": [
+          "SUM_LUZPARRAL_A"
+        ],
+        "SUM_LUZPARRAL_B": [
+          "SUM_LUZPARRAL_B"
+        ],
+        "SUM_LUZPARRAL_C": [
+          "SUM_LUZPARRAL_C"
+        ],
+        "SUM_MATAQUITO_A": [
+          "SUM_MATAQUITO_A"
+        ],
+        "SUM_MATAQUITO_B": [
+          "SUM_MATAQUITO_B"
+        ],
+        "SUM_MATAQUITO_C": [
+          "SUM_MATAQUITO_C"
+        ],
+        "SUM_SAESA_A": [
+          "SUM_SAESA_A"
+        ],
+        "SUM_SAESA_B": [
+          "SUM_SAESA_B"
+        ],
+        "SUM_SAESA_C": [
+          "SUM_SAESA_C"
+        ],
+        "SUM_SOCOEPA_A": [
+          "SUM_SOCOEPA_A"
+        ],
+        "SUM_SOCOEPA_B": [
+          "SUM_SOCOEPA_B"
+        ],
+        "SUM_SOCOEPA_C": [
+          "SUM_SOCOEPA_C"
+        ]
+      },
+      "contract_combinations": 57
+    },
+    "202606": {
+      "source_path": "inputs/monthly/202606/dvc/asignacion_dx/Asignacion DX 2606Def.csv",
+      "source_sha256": "c8ed467d33630621cbcbf28f77ea9e5bdac41ba8d82f4a02853c8980eade5f33",
+      "rows_total": 3480,
+      "rows_without_group": 0,
+      "target_rows": 57,
+      "target_rows_without_group": 0,
+      "direct_target_rows": 21,
+      "direct_target_groups_observed": [
+        "SUM_CGED_EX_EMELECTRIC_Z2_A",
+        "SUM_CGED_EX_EMELECTRIC_Z2_B",
+        "SUM_CGED_EX_EMELECTRIC_Z2_C",
+        "SUM_CGED_EX_EMELECTRIC_Z3_A",
+        "SUM_CGED_EX_EMELECTRIC_Z3_B",
+        "SUM_CGED_EX_EMELECTRIC_Z3_C",
+        "SUM_CGED_EX_EMETAL_Z2_A",
+        "SUM_CGED_EX_EMETAL_Z2_B",
+        "SUM_CGED_EX_EMETAL_Z2_C",
+        "SUM_CGED_EX_EMETAL_Z3_A",
+        "SUM_CGED_EX_EMETAL_Z3_B",
+        "SUM_CGED_EX_EMETAL_Z3_C",
+        "SUM_CGED_Z2_A",
+        "SUM_CGED_Z2_B",
+        "SUM_CGED_Z2_C",
+        "SUM_CGED_Z3_A",
+        "SUM_CGED_Z3_B",
+        "SUM_CGED_Z3_C",
+        "SUM_CONAFE_Z2_A",
+        "SUM_CONAFE_Z2_B",
+        "SUM_CONAFE_Z2_C"
+      ],
+      "direct_contract_with_unexpected_supplier_rows": 0,
+      "contract_code_with_unexpected_supplier_rows": 0,
+      "target_groups_observed": [
+        "SUM_COELCHA_A",
+        "SUM_COELCHA_B",
+        "SUM_COELCHA_C",
+        "SUM_COOPELAN_A",
+        "SUM_COOPELAN_B",
+        "SUM_COOPELAN_C",
+        "SUM_COPELEC_A",
+        "SUM_COPELEC_B",
+        "SUM_COPELEC_C",
+        "SUM_EMELCA_A",
+        "SUM_EMELCA_B",
+        "SUM_EMELCA_C",
+        "SUM_FRONTEL_A",
+        "SUM_FRONTEL_B",
+        "SUM_FRONTEL_C",
+        "SUM_LITORAL_A",
+        "SUM_LITORAL_B",
+        "SUM_LITORAL_C",
+        "SUM_LUZLINARES_A",
+        "SUM_LUZLINARES_B",
+        "SUM_LUZLINARES_C",
+        "SUM_LUZPARRAL_A",
+        "SUM_LUZPARRAL_B",
+        "SUM_LUZPARRAL_C",
+        "SUM_SOCOEPA_A",
+        "SUM_SOCOEPA_B",
+        "SUM_SOCOEPA_C"
+      ],
+      "target_groups_missing": [],
+      "unmatched_target_groups": [],
+      "contract_codes_exact": [
+        "2025/02_BS1A_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1A_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1B_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1B_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1C_BB_COOPELAN_Enel Generación Chile S.A.",
+        "2025/02_BS1C_BB_SOCOEPA_Enel Generación Chile S.A.",
+        "2025/02_BS1Z2A_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2A_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2A_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2B_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2B_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2B_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2C_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2C_BB_LITORAL_Enel Generación Chile",
+        "2025/02_BS1Z2C_BV_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3A_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3B_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_LUZLINARES_Enel Generación Chile",
+        "2025/02_BS1Z3C_BB_LUZPARRAL_Enel Generación Chile",
+        "2025/02_BS1Z3_BB_Coelcha_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BB_Copelec_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Coelcha_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Copelec_Enel Generación Chile S.A.",
+        "2025/02_BS1_Z3_BB_Frontel_Enel Generación Chile S.A.",
+        "2025/02_Z2_BS3_BB_CGE DISTRIBUCION",
+        "2025/02_Z2_BS3_BB_CONAFE",
+        "2025/02_Z2_BS3_BB_EMELECTRIC",
+        "2025/02_Z2_BS3_BB_EMETAL",
+        "2025/02_Z3_BS3_BB_CGE DISTRIBUCION",
+        "2025/02_Z3_BS3_BB_EMELECTRIC",
+        "2025/02_Z3_BS3_BB_EMETAL"
+      ],
+      "supplier_aliases": {
+        "ENEL_GENERACION": [
+          "ENEL_GENERACION"
+        ]
+      },
+      "group_aliases": {
+        "SUM_CEC_A": [
+          "SUM_CEC_A"
+        ],
+        "SUM_CEC_B": [
+          "SUM_CEC_B"
+        ],
+        "SUM_CEC_C": [
+          "SUM_CEC_C"
+        ],
+        "SUM_CGED_A": [
+          "SUM_CGED_A"
+        ],
+        "SUM_CGED_B": [
+          "SUM_CGED_B"
+        ],
+        "SUM_CGED_C": [
+          "SUM_CGED_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_A": [
+          "SUM_CGED_EX_EMELECTRIC_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_B": [
+          "SUM_CGED_EX_EMELECTRIC_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_C": [
+          "SUM_CGED_EX_EMELECTRIC_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_A": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_B": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z2_C": [
+          "SUM_CGED_EX_EMELECTRIC_Z2_C"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_A": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_A"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_B": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_B"
+        ],
+        "SUM_CGED_EX_EMELECTRIC_Z3_C": [
+          "SUM_CGED_EX_EMELECTRIC_Z3_C"
+        ],
+        "SUM_CGED_EX_EMETAL_A": [
+          "SUM_CGED_EX_EMETAL_A"
+        ],
+        "SUM_CGED_EX_EMETAL_B": [
+          "SUM_CGED_EX_EMETAL_B"
+        ],
+        "SUM_CGED_EX_EMETAL_C": [
+          "SUM_CGED_EX_EMETAL_C"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_A": [
+          "SUM_CGED_EX_EMETAL_Z2_A"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_B": [
+          "SUM_CGED_EX_EMETAL_Z2_B"
+        ],
+        "SUM_CGED_EX_EMETAL_Z2_C": [
+          "SUM_CGED_EX_EMETAL_Z2_C"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_A": [
+          "SUM_CGED_EX_EMETAL_Z3_A"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_B": [
+          "SUM_CGED_EX_EMETAL_Z3_B"
+        ],
+        "SUM_CGED_EX_EMETAL_Z3_C": [
+          "SUM_CGED_EX_EMETAL_Z3_C"
+        ],
+        "SUM_CGED_Z2_A": [
+          "SUM_CGED_Z2_A"
+        ],
+        "SUM_CGED_Z2_B": [
+          "SUM_CGED_Z2_B"
+        ],
+        "SUM_CGED_Z2_C": [
+          "SUM_CGED_Z2_C"
+        ],
+        "SUM_CGED_Z3_A": [
+          "SUM_CGED_Z3_A"
+        ],
+        "SUM_CGED_Z3_B": [
+          "SUM_CGED_Z3_B"
+        ],
+        "SUM_CGED_Z3_C": [
+          "SUM_CGED_Z3_C"
+        ],
+        "SUM_CHILECTRA_L": [
+          "SUM_CHILECTRA_L"
+        ],
+        "SUM_CHILECTRA_R_A": [
+          "SUM_CHILECTRA_R_A"
+        ],
+        "SUM_CHILECTRA_R_B": [
+          "SUM_CHILECTRA_R_B"
+        ],
+        "SUM_CHILECTRA_R_C": [
+          "SUM_CHILECTRA_R_C"
+        ],
+        "SUM_CHILQUINTA_A": [
+          "SUM_CHILQUINTA_A"
+        ],
+        "SUM_CHILQUINTA_B": [
+          "SUM_CHILQUINTA_B"
+        ],
+        "SUM_CHILQUINTA_C": [
+          "SUM_CHILQUINTA_C"
+        ],
+        "SUM_CODINER_A": [
+          "SUM_CODINER_A"
+        ],
+        "SUM_CODINER_B": [
+          "SUM_CODINER_B"
+        ],
+        "SUM_CODINER_C": [
+          "SUM_CODINER_C"
+        ],
+        "SUM_COELCHA_A": [
+          "SUM_COELCHA_A"
+        ],
+        "SUM_COELCHA_B": [
+          "SUM_COELCHA_B"
+        ],
+        "SUM_COELCHA_C": [
+          "SUM_COELCHA_C"
+        ],
+        "SUM_CONAFE_A": [
+          "SUM_CONAFE_A"
+        ],
+        "SUM_CONAFE_B": [
+          "SUM_CONAFE_B"
+        ],
+        "SUM_CONAFE_C": [
+          "SUM_CONAFE_C"
+        ],
+        "SUM_CONAFE_EX_ENELSA_A": [
+          "SUM_CONAFE_EX_ENELSA_A"
+        ],
+        "SUM_CONAFE_EX_ENELSA_B": [
+          "SUM_CONAFE_EX_ENELSA_B"
+        ],
+        "SUM_CONAFE_EX_ENELSA_C": [
+          "SUM_CONAFE_EX_ENELSA_C"
+        ],
+        "SUM_CONAFE_Z2_A": [
+          "SUM_CONAFE_Z2_A"
+        ],
+        "SUM_CONAFE_Z2_B": [
+          "SUM_CONAFE_Z2_B"
+        ],
+        "SUM_CONAFE_Z2_C": [
+          "SUM_CONAFE_Z2_C"
+        ],
+        "SUM_COOPELAN_A": [
+          "SUM_COOPELAN_A"
+        ],
+        "SUM_COOPELAN_B": [
+          "SUM_COOPELAN_B"
+        ],
+        "SUM_COOPELAN_C": [
+          "SUM_COOPELAN_C"
+        ],
+        "SUM_COOPREL_A": [
+          "SUM_COOPREL_A"
+        ],
+        "SUM_COOPREL_B": [
+          "SUM_COOPREL_B"
+        ],
+        "SUM_COOPREL_C": [
+          "SUM_COOPREL_C"
+        ],
+        "SUM_COPELEC_A": [
+          "SUM_COPELEC_A"
+        ],
+        "SUM_COPELEC_B": [
+          "SUM_COPELEC_B"
+        ],
+        "SUM_COPELEC_C": [
+          "SUM_COPELEC_C"
+        ],
+        "SUM_CRELL_A": [
+          "SUM_CRELL_A"
+        ],
+        "SUM_CRELL_B": [
+          "SUM_CRELL_B"
+        ],
+        "SUM_CRELL_C": [
+          "SUM_CRELL_C"
+        ],
+        "SUM_DESA_A": [
+          "SUM_DESA_A"
+        ],
+        "SUM_DESA_B": [
+          "SUM_DESA_B"
+        ],
+        "SUM_DESA_C": [
+          "SUM_DESA_C"
+        ],
+        "SUM_EDECSA_A": [
+          "SUM_EDECSA_A"
+        ],
+        "SUM_EDECSA_B": [
+          "SUM_EDECSA_B"
+        ],
+        "SUM_EDECSA_C": [
+          "SUM_EDECSA_C"
+        ],
+        "SUM_EEPA_A": [
+          "SUM_EEPA_A"
+        ],
+        "SUM_EEPA_B": [
+          "SUM_EEPA_B"
+        ],
+        "SUM_EEPA_C": [
+          "SUM_EEPA_C"
+        ],
+        "SUM_ELECDA_A": [
+          "SUM_ELECDA_A"
+        ],
+        "SUM_ELECDA_B": [
+          "SUM_ELECDA_B"
+        ],
+        "SUM_ELECDA_C": [
+          "SUM_ELECDA_C"
+        ],
+        "SUM_ELECDA_SING_A": [
+          "SUM_ELECDA_SING_A"
+        ],
+        "SUM_ELECDA_SING_B": [
+          "SUM_ELECDA_SING_B"
+        ],
+        "SUM_ELECDA_SING_C": [
+          "SUM_ELECDA_SING_C"
+        ],
+        "SUM_ELIQSA_A": [
+          "SUM_ELIQSA_A"
+        ],
+        "SUM_ELIQSA_B": [
+          "SUM_ELIQSA_B"
+        ],
+        "SUM_ELIQSA_C": [
+          "SUM_ELIQSA_C"
+        ],
+        "SUM_EMELARI_A": [
+          "SUM_EMELARI_A"
+        ],
+        "SUM_EMELARI_B": [
+          "SUM_EMELARI_B"
+        ],
+        "SUM_EMELARI_C": [
+          "SUM_EMELARI_C"
+        ],
+        "SUM_EMELAT_A": [
+          "SUM_EMELAT_A"
+        ],
+        "SUM_EMELAT_B": [
+          "SUM_EMELAT_B"
+        ],
+        "SUM_EMELAT_C": [
+          "SUM_EMELAT_C"
+        ],
+        "SUM_EMELCA_A": [
+          "SUM_EMELCA_A"
+        ],
+        "SUM_EMELCA_B": [
+          "SUM_EMELCA_B"
+        ],
+        "SUM_EMELCA_C": [
+          "SUM_EMELCA_C"
+        ],
+        "SUM_FRONTEL_A": [
+          "SUM_FRONTEL_A"
+        ],
+        "SUM_FRONTEL_B": [
+          "SUM_FRONTEL_B"
+        ],
+        "SUM_FRONTEL_C": [
+          "SUM_FRONTEL_C"
+        ],
+        "SUM_LITORAL_A": [
+          "SUM_LITORAL_A"
+        ],
+        "SUM_LITORAL_B": [
+          "SUM_LITORAL_B"
+        ],
+        "SUM_LITORAL_C": [
+          "SUM_LITORAL_C"
+        ],
+        "SUM_LUZLINARES_A": [
+          "SUM_LUZLINARES_A"
+        ],
+        "SUM_LUZLINARES_B": [
+          "SUM_LUZLINARES_B"
+        ],
+        "SUM_LUZLINARES_C": [
+          "SUM_LUZLINARES_C"
+        ],
+        "SUM_LUZOSORNO_A": [
+          "SUM_LUZOSORNO_A"
+        ],
+        "SUM_LUZOSORNO_B": [
+          "SUM_LUZOSORNO_B"
+        ],
+        "SUM_LUZOSORNO_C": [
+          "SUM_LUZOSORNO_C"
+        ],
+        "SUM_LUZPARRAL_A": [
+          "SUM_LUZPARRAL_A"
+        ],
+        "SUM_LUZPARRAL_B": [
+          "SUM_LUZPARRAL_B"
+        ],
+        "SUM_LUZPARRAL_C": [
+          "SUM_LUZPARRAL_C"
+        ],
+        "SUM_MATAQUITO_A": [
+          "SUM_MATAQUITO_A"
+        ],
+        "SUM_MATAQUITO_B": [
+          "SUM_MATAQUITO_B"
+        ],
+        "SUM_MATAQUITO_C": [
+          "SUM_MATAQUITO_C"
+        ],
+        "SUM_SAESA_A": [
+          "SUM_SAESA_A"
+        ],
+        "SUM_SAESA_B": [
+          "SUM_SAESA_B"
+        ],
+        "SUM_SAESA_C": [
+          "SUM_SAESA_C"
+        ],
+        "SUM_SOCOEPA_A": [
+          "SUM_SOCOEPA_A"
+        ],
+        "SUM_SOCOEPA_B": [
+          "SUM_SOCOEPA_B"
+        ],
+        "SUM_SOCOEPA_C": [
+          "SUM_SOCOEPA_C"
+        ]
+      },
+      "contract_combinations": 57
+    }
+  },
+  "cross_period": {
+    "target_groups_expected": [
+      "SUM_COELCHA_A",
+      "SUM_COELCHA_B",
+      "SUM_COELCHA_C",
+      "SUM_COOPELAN_A",
+      "SUM_COOPELAN_B",
+      "SUM_COOPELAN_C",
+      "SUM_COPELEC_A",
+      "SUM_COPELEC_B",
+      "SUM_COPELEC_C",
+      "SUM_EMELCA_A",
+      "SUM_EMELCA_B",
+      "SUM_EMELCA_C",
+      "SUM_FRONTEL_A",
+      "SUM_FRONTEL_B",
+      "SUM_FRONTEL_C",
+      "SUM_LITORAL_A",
+      "SUM_LITORAL_B",
+      "SUM_LITORAL_C",
+      "SUM_LUZLINARES_A",
+      "SUM_LUZLINARES_B",
+      "SUM_LUZLINARES_C",
+      "SUM_LUZPARRAL_A",
+      "SUM_LUZPARRAL_B",
+      "SUM_LUZPARRAL_C",
+      "SUM_SOCOEPA_A",
+      "SUM_SOCOEPA_B",
+      "SUM_SOCOEPA_C"
+    ],
+    "target_groups_observed": [
+      "SUM_COELCHA_A",
+      "SUM_COELCHA_B",
+      "SUM_COELCHA_C",
+      "SUM_COOPELAN_A",
+      "SUM_COOPELAN_B",
+      "SUM_COOPELAN_C",
+      "SUM_COPELEC_A",
+      "SUM_COPELEC_B",
+      "SUM_COPELEC_C",
+      "SUM_EMELCA_A",
+      "SUM_EMELCA_B",
+      "SUM_EMELCA_C",
+      "SUM_FRONTEL_A",
+      "SUM_FRONTEL_B",
+      "SUM_FRONTEL_C",
+      "SUM_LITORAL_A",
+      "SUM_LITORAL_B",
+      "SUM_LITORAL_C",
+      "SUM_LUZLINARES_A",
+      "SUM_LUZLINARES_B",
+      "SUM_LUZLINARES_C",
+      "SUM_LUZPARRAL_A",
+      "SUM_LUZPARRAL_B",
+      "SUM_LUZPARRAL_C",
+      "SUM_SOCOEPA_A",
+      "SUM_SOCOEPA_B",
+      "SUM_SOCOEPA_C"
+    ],
+    "target_groups_never_observed": [],
+    "contract_codes_exact": [
+      "2025/02_BS1A_BB_COOPELAN_Enel Generación Chile S.A.",
+      "2025/02_BS1A_BB_SOCOEPA_Enel Generación Chile S.A.",
+      "2025/02_BS1B_BB_COOPELAN_Enel Generación Chile S.A.",
+      "2025/02_BS1B_BB_SOCOEPA_Enel Generación Chile S.A.",
+      "2025/02_BS1C_BB_COOPELAN_Enel Generación Chile S.A.",
+      "2025/02_BS1C_BB_SOCOEPA_Enel Generación Chile S.A.",
+      "2025/02_BS1Z2A_BB_EMELCA_Enel Generación Chile",
+      "2025/02_BS1Z2A_BB_LITORAL_Enel Generación Chile",
+      "2025/02_BS1Z2A_BV_EMELCA_Enel Generación Chile",
+      "2025/02_BS1Z2B_BB_EMELCA_Enel Generación Chile",
+      "2025/02_BS1Z2B_BB_LITORAL_Enel Generación Chile",
+      "2025/02_BS1Z2B_BV_EMELCA_Enel Generación Chile",
+      "2025/02_BS1Z2C_BB_EMELCA_Enel Generación Chile",
+      "2025/02_BS1Z2C_BB_LITORAL_Enel Generación Chile",
+      "2025/02_BS1Z2C_BV_EMELCA_Enel Generación Chile",
+      "2025/02_BS1Z3A_BB_COELCHA_Enel Generación Chile",
+      "2025/02_BS1Z3A_BB_COPELEC_Enel Generación Chile",
+      "2025/02_BS1Z3A_BB_LUZLINARES_Enel Generación Chile",
+      "2025/02_BS1Z3A_BB_LUZPARRAL_Enel Generación Chile",
+      "2025/02_BS1Z3A_BV_COELCHA_Enel Generación Chile",
+      "2025/02_BS1Z3A_BV_COPELEC_Enel Generación Chile",
+      "2025/02_BS1Z3B_BB_COELCHA_Enel Generación Chile",
+      "2025/02_BS1Z3B_BB_COPELEC_Enel Generación Chile",
+      "2025/02_BS1Z3B_BB_LUZLINARES_Enel Generación Chile",
+      "2025/02_BS1Z3B_BB_LUZPARRAL_Enel Generación Chile",
+      "2025/02_BS1Z3B_BV_COELCHA_Enel Generación Chile",
+      "2025/02_BS1Z3B_BV_COPELEC_Enel Generación Chile",
+      "2025/02_BS1Z3C_BB_COELCHA_Enel Generación Chile",
+      "2025/02_BS1Z3C_BB_COPELEC_Enel Generación Chile",
+      "2025/02_BS1Z3C_BB_LUZLINARES_Enel Generación Chile",
+      "2025/02_BS1Z3C_BB_LUZPARRAL_Enel Generación Chile",
+      "2025/02_BS1Z3C_BV_COELCHA_Enel Generación Chile",
+      "2025/02_BS1Z3C_BV_COPELEC_Enel Generación Chile",
+      "2025/02_BS1Z3_BB_Coelcha_Enel Generación Chile S.A.",
+      "2025/02_BS1Z3_BB_Copelec_Enel Generación Chile S.A.",
+      "2025/02_BS1Z3_BV_Coelcha_Enel Generación Chile S.A.",
+      "2025/02_BS1Z3_BV_Copelec_Enel Generación Chile S.A.",
+      "2025/02_BS1_Z3_BB_Frontel_Enel Generación Chile S.A.",
+      "2025/02_Z2_BS3_BB_CGE DISTRIBUCION",
+      "2025/02_Z2_BS3_BB_CONAFE",
+      "2025/02_Z2_BS3_BB_EMELECTRIC",
+      "2025/02_Z2_BS3_BB_EMETAL",
+      "2025/02_Z3_BS3_BB_CGE DISTRIBUCION",
+      "2025/02_Z3_BS3_BB_EMELECTRIC",
+      "2025/02_Z3_BS3_BB_EMETAL"
+    ],
+    "supplier_aliases": {
+      "ENEL_GENERACION": [
+        "ENEL_GENERACION"
+      ]
+    },
+    "groups_with_multiple_contract_codes": {
+      "SUM_COELCHA_A": [
+        "2025/02_BS1Z3A_BB_COELCHA_Enel Generación Chile",
+        "2025/02_BS1Z3A_BV_COELCHA_Enel Generación Chile",
+        "2025/02_BS1Z3_BB_Coelcha_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Coelcha_Enel Generación Chile S.A."
+      ],
+      "SUM_COELCHA_B": [
+        "2025/02_BS1Z3B_BB_COELCHA_Enel Generación Chile",
+        "2025/02_BS1Z3B_BV_COELCHA_Enel Generación Chile",
+        "2025/02_BS1Z3_BB_Coelcha_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Coelcha_Enel Generación Chile S.A."
+      ],
+      "SUM_COELCHA_C": [
+        "2025/02_BS1Z3C_BB_COELCHA_Enel Generación Chile",
+        "2025/02_BS1Z3C_BV_COELCHA_Enel Generación Chile",
+        "2025/02_BS1Z3_BB_Coelcha_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Coelcha_Enel Generación Chile S.A."
+      ],
+      "SUM_COPELEC_A": [
+        "2025/02_BS1Z3A_BB_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3A_BV_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3_BB_Copelec_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Copelec_Enel Generación Chile S.A."
+      ],
+      "SUM_COPELEC_B": [
+        "2025/02_BS1Z3B_BB_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3B_BV_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3_BB_Copelec_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Copelec_Enel Generación Chile S.A."
+      ],
+      "SUM_COPELEC_C": [
+        "2025/02_BS1Z3C_BB_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3C_BV_COPELEC_Enel Generación Chile",
+        "2025/02_BS1Z3_BB_Copelec_Enel Generación Chile S.A.",
+        "2025/02_BS1Z3_BV_Copelec_Enel Generación Chile S.A."
+      ],
+      "SUM_EMELCA_A": [
+        "2025/02_BS1Z2A_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2A_BV_EMELCA_Enel Generación Chile"
+      ],
+      "SUM_EMELCA_B": [
+        "2025/02_BS1Z2B_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2B_BV_EMELCA_Enel Generación Chile"
+      ],
+      "SUM_EMELCA_C": [
+        "2025/02_BS1Z2C_BB_EMELCA_Enel Generación Chile",
+        "2025/02_BS1Z2C_BV_EMELCA_Enel Generación Chile"
+      ]
+    },
+    "contract_combinations": 342
+  },
+  "blocking_issues": [],
+  "limitations": [
+    "El perfil no versiona energía ni filas fuente; conserva estructura, códigos, aliases, conteos y hashes.",
+    "La propagación de estas dimensiones hacia energía y DVC se implementa en la Fase 3."
+  ]
+}
