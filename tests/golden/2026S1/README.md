@@ -59,3 +59,16 @@ Una modificación exige:
 6. conservar la evidencia anterior en el historial Git.
 
 “Validado” significa aceptado como referencia técnica interna de regresión. No implica pronunciamiento de la CNE.
+
+## Perfil contractual CNE v1
+
+`contractual_profile_v1.json` congela la estructura observada en los seis archivos mensuales de Asignación DX. Registra códigos CNE exactos, suministradores y aliases fuente, cobertura de los 27 `grupbalance` con prorrata, conteos y SHA-256 de cada archivo.
+
+No contiene energía ni filas operacionales. Se genera y verifica con:
+
+```cmd
+uv run --locked python -m tools.validation.profile_contractual_dimensions capture
+uv run --locked python -m tools.validation.profile_contractual_dimensions check
+```
+
+Una fila relevante para `2025/02` que no pueda vincularse al maestro bloquea la captura.

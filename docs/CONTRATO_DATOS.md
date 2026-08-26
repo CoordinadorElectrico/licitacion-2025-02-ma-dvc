@@ -88,7 +88,25 @@ inputs/monthly/<YYYYMM>/dvc/asignacion_dx/Asignacion DX <YYMM>Def.csv
 
 Define factores mensuales para distribuidoras con método `mcyf`. CGE usa asignación directa según la configuración de licitación.
 
-### 5.4 Referencias semestrales y anuales
+### 5.4 Dimensiones contractuales CNE
+
+```text
+inputs/master/dvc/dimensiones_contractuales_licitacion_2025_02.csv
+```
+
+El maestro identifica explícitamente cada `nombre_corto` mediante concesionaria, distribuidora, grupo de balance, zona, bloque A/B/C, método y vigencia. Las filas `DIRECTO` declaran código CNE y suministrador; las filas `ASIGNACION_DX` obtienen ambos valores de la fuente mensual sin perder el texto original.
+
+El bloque contractual no se deduce desde sufijos durante la operación. `grupo_balance_id` reúne A/B/C para trazabilidad y `concesionaria_id` representa la identidad que posteriormente utilizará el resumen solicitado por la CNE.
+
+El perfil estructural de enero-junio se conserva en:
+
+```text
+tests/golden/2026S1/contractual_profile_v1.json
+```
+
+Ese perfil contiene hashes, cobertura, códigos exactos, aliases y conteos; no versiona energía ni copia filas mensuales.
+
+### 5.5 Referencias semestrales y anuales
 
 Los catálogos de puntos de retiro/compra, FR, pérdidas y restricciones CGE se ubican bajo `inputs/semester/` e `inputs/annual/`. Su identidad forma parte del manifest de la corrida.
 
