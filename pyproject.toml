@@ -197,6 +197,7 @@ files = [
   "tools/ci",
   "tools/docs",
   "tools/baseline",
+  "tools/git",
 ]
 exclude = [
   "^src/licitacion_2025_02/pipelines/",
