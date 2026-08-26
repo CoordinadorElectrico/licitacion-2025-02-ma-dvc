@@ -119,3 +119,87 @@ def test_contract_portions_preserve_exact_codes_and_sum_one(tmp_path: Path) -> N
         "2025/02_DX_A_2",
     }
     assert by_owner["SUM_DIR_A"][0].codigo_contrato_cne == "2025/02_DIR_A"
+
+
+def test_contract_portions_accept_real_assignment_dx_headers(tmp_path: Path) -> None:
+    assignment = tmp_path / "Asignacion DX 2601Def.csv"
+    factors = tmp_path / "factors.csv"
+
+    with assignment.open("w", encoding="utf-8-sig", newline="") as file:
+        writer = csv.DictWriter(
+            file,
+            fieldnames=[
+                "grupbalance",
+                "Suministrador",
+                "RUT Suministrador",
+                "CODIGO_CNE",
+                "id Contrato",
+                "Energía_kwh",
+            ],
+            delimiter=";",
+        )
+        writer.writeheader()
+        for block in ContractBlock:
+            writer.writerow(
+                {
+                    "grupbalance": f"SUM_DX_{block.value}",
+                    "Suministrador": "ENEL_GENERACION",
+                    "RUT Suministrador": "",
+                    "CODIGO_CNE": f"2025/02_DX_{block.value}",
+                    "id Contrato": "",
+                    "Energía_kwh": "50",
+                }
+            )
+            writer.writerow(
+                {
+                    "grupbalance": f"SUM_DX_{block.value}",
+                    "Suministrador": "OTRO",
+                    "RUT Suministrador": "",
+                    "CODIGO_CNE": "OTRO",
+                    "id Contrato": "",
+                    "Energía_kwh": "50",
+                }
+            )
+            writer.writerow(
+                {
+                    "grupbalance": f"SUM_DIR_{block.value}",
+                    "Suministrador": "ENEL_GENERACION",
+                    "RUT Suministrador": "",
+                    "CODIGO_CNE": f"2025/02_DIR_{block.value}",
+                    "id Contrato": "",
+                    "Energía_kwh": "100",
+                }
+            )
+
+    with factors.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(
+            file,
+            fieldnames=["nombre_corto", "factor_licitacion_2025_02"],
+            delimiter=";",
+        )
+        writer.writeheader()
+        for block in ContractBlock:
+            writer.writerow(
+                {
+                    "nombre_corto": f"SUM_DX_{block.value}",
+                    "factor_licitacion_2025_02": "0.5",
+                }
+            )
+            writer.writerow(
+                {
+                    "nombre_corto": f"SUM_DIR_{block.value}",
+                    "factor_licitacion_2025_02": "1",
+                }
+            )
+
+    portions = build_contract_portions(
+        period="202601",
+        catalog=_catalog(),
+        assignment_dx_path=assignment,
+        factors_path=factors,
+    )
+
+    assert {item.codigo_contrato_cne for item in portions} >= {
+        "2025/02_DX_A",
+        "2025/02_DIR_A",
+    }

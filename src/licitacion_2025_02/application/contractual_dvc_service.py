@@ -31,7 +31,7 @@ from ..domain.errors import DataContractError
 from ..domain.period import Period, parse_period
 from ..domain.units import decimal_to_text
 from ..infrastructure.artifact_io import iter_artifact_csv
-from ..infrastructure.csv_io import csv_encoding, normalize_text
+from ..infrastructure.csv_io import csv_encoding, normalize_header, normalize_text
 from .contract_allocation_service import normalize_contract_identifier
 from .dvc_fast_path import CompiledModulation
 
@@ -142,15 +142,42 @@ def _decimal(value: Any, *, field: str) -> Decimal:
 
 
 def _read_dict_rows(
-    path: Path, *, delimiter: str = ";", encoding: str = "utf-8"
+    path: Path,
+    *,
+    delimiter: str = ";",
+    encoding: str = "utf-8",
 ) -> list[dict[str, str]]:
+    # Normaliza encabezados preservando los valores fuente.
     if not path.is_file():
         raise FileNotFoundError(f"No existe archivo: {path}")
-    with path.open("r", encoding=csv_encoding(encoding), errors="strict", newline="") as file:
+
+    with path.open(
+        "r",
+        encoding=csv_encoding(encoding),
+        errors="strict",
+        newline="",
+    ) as file:
         reader = csv.DictReader(file, delimiter=delimiter)
         if reader.fieldnames is None:
             raise DataContractError(f"CSV sin encabezado: {path}")
-        return [dict(row) for row in reader]
+
+        normalized_fields = [normalize_header(name) for name in reader.fieldnames]
+        if len(normalized_fields) != len(set(normalized_fields)):
+            raise DataContractError(
+                "Encabezados ambiguos después de normalización en "
+                f"{path}: originales={reader.fieldnames}, "
+                f"normalizados={normalized_fields}."
+            )
+
+        output: list[dict[str, str]] = []
+        for row in reader:
+            output.append(
+                {
+                    normalize_header(key): "" if value is None else str(value).strip()
+                    for key, value in row.items()
+                }
+            )
+        return output
 
 
 def _read_factors(
