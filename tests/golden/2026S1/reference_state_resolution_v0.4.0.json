@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0.0",
+  "status": "CLOSED_FOR_V0.4.0_SOFTWARE_REGRESSION",
+  "baseline_id": "ma_dvc_2026s1_released_v0.4.0",
+  "release_commit": "b8f9be75a58f9c6007941e202f001e7f74820c0e",
+  "scope": "Cierre técnico de huellas para regresión de software. No declara aprobación regulatoria ni sustituye evidencia institucional externa.",
+  "decision_basis": [
+    "La huella vigente debe coincidir con el archivo versionado en el commit liberado.",
+    "La misma huella debe estar inmovilizada en cada una de las seis corridas seleccionadas.",
+    "Los resultados liberados deben conservar el golden económico histórico dentro de sus tolerancias gobernadas."
+  ],
+  "institutional_provenance_status": "OUTSIDE_GIT_NOT_ASSERTED",
+  "files": [
+    {
+      "path": "inputs/semester/2026S1/dvc/diccionario_barras_retiro/diccionario_barras_retiro_fr__2026S1.csv",
+      "historical_classification": "line_endings_only_crlf_to_lf",
+      "historical_sha256": "cec884b9120fe8e966159c699d858f1c5aae55c1f64d007490cce562d2e19a00",
+      "released_v0.4.0_sha256": "fd9c2680bef82c47e6d6391d3f7e17b6ebf5c17beb1a8f7d7360b6f89ae0eaa3",
+      "resolution": "ACCEPTED_TECHNICAL_NORMALIZATION"
+    },
+    {
+      "path": "inputs/semester/2026S1/dvc/puntos_compra/puntos_compra_licitacion_2025_02__2026S1.csv",
+      "historical_classification": "content_drift_requires_governance_review",
+      "historical_sha256": "975d48c6a73b4fa0c78447261f4514c652268e94922cf86fd181bc353f4e6b4e",
+      "released_v0.4.0_sha256": "27b4e8a2691a562e07f5f6056956e6f0df77bb6a49699dcd1590222dd7ae994d",
+      "resolution": "ACCEPTED_AS_RELEASED_V0.4.0_REGRESSION_REFERENCE"
+    },
+    {
+      "path": "inputs/annual/2026/dvc/restricciones_cge/restricciones_puntos_compra_cge__2026.csv",
+      "historical_classification": "content_drift_requires_governance_review",
+      "historical_sha256": "91a42d55f86139a4af7b3be391f6b7ef44dae4905d8163f3d08499f9d6d076e7",
+      "released_v0.4.0_sha256": "ac09e7990da73bb927573663c67a82b882c3af7b3d096d29027dc35c07f4d364",
+      "resolution": "ACCEPTED_AS_RELEASED_V0.4.0_REGRESSION_REFERENCE"
+    },
+    {
+      "path": "inputs/master/dvc/propietarios_objetivo_licitacion_2025_02.csv",
+      "historical_classification": "content_drift_requires_governance_review",
+      "historical_sha256": "70c8e99aaa27b76e41868dd5e0150c4dbd206fc697af18486f4ce19d3fd193f0",
+      "released_v0.4.0_sha256": "fb1d02f9aee8930fa82a0e69fae989566f329f70c884f7f96a5e923df8613357",
+      "resolution": "ACCEPTED_AS_RELEASED_V0.4.0_REGRESSION_REFERENCE"
+    }
+  ]
+}
