@@ -141,6 +141,9 @@ class RunWorkspaceBuilder:
         performance_budget = (
             self.project.repo_root / "config" / "performance" / "budgets.toml"
         ).resolve()
+        contractual_cne_budget = (
+            self.project.repo_root / "config" / "performance" / "contractual_cne_v1.toml"
+        ).resolve()
         external_package_config = (
             self.project.repo_root / "config" / "external_package.toml"
         ).resolve()
@@ -161,6 +164,7 @@ class RunWorkspaceBuilder:
                     self.project.validation_path.resolve(),
                     *(path.resolve() for path in source_bundle.paths),
                     *((performance_budget,) if performance_budget.is_file() else ()),
+                    *((contractual_cne_budget,) if contractual_cne_budget.is_file() else ()),
                     *((external_package_config,) if external_package_config.is_file() else ()),
                     *(path.resolve() for path in schema_paths),
                 )
