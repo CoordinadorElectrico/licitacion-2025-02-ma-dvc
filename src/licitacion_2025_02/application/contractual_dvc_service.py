@@ -1,8 +1,8 @@
-"""Ruta contractual CNE paralela a los artefactos agregados v2.
+"""Servicios canónicos para conservar identidad CNE hasta el DVC final.
 
-La ruta reutiliza exactamente las energías asignadas y ruteadas por el motor
-productivo. Las dimensiones CNE se aplican mediante participaciones mensuales
-constantes por ``nombre_corto`` y se reconcilian antes de publicar resultados.
+La energía permanece separada por concesionaria, bloque, código CNE y
+suministrador durante asignación, ruteo, modulación y valorización. Los
+artefactos agregados v2 se derivan únicamente después del cálculo detallado.
 """
 
 from __future__ import annotations
@@ -12,13 +12,11 @@ import json
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 from ..domain.artifacts import DVCIntervalV2, RetiroAsignadoIntervalV2
-from ..domain.contract import ZoneId
 from ..domain.contractual_artifacts import (
     AssignedWithdrawalContractV1,
     ContractPortionV1,
@@ -40,6 +38,75 @@ from .dvc_fast_path import CompiledModulation
 TOLERANCE = Decimal("1e-9")
 ENERGY_TOLERANCE = Decimal("1e-6")
 DVC_TOLERANCE = Decimal("0.01")
+
+
+class DvcV2Accumulator:
+    """Agrega el DVC v2 únicamente después de valorizar cada identidad CNE."""
+
+    def __init__(self) -> None:
+        self._rows: dict[tuple[str, str, str], dict[str, Any]] = {}
+
+    def add(self, row: DVCContractIntervalV1) -> None:
+        key = (
+            row.zona.value,
+            row.intervalo_operacional,
+            normalize_text(row.barra_punto_compra),
+        )
+        item = self._rows.get(key)
+        if item is None:
+            self._rows[key] = {
+                "sample": row,
+                "energia_punto_compra_kwh": row.energia_punto_compra_kwh,
+                "energia_equivalente_mwh": row.energia_equivalente_mwh,
+                "dvc_usd": row.dvc_usd,
+                "source_rows_count": row.source_rows_count,
+            }
+            return
+
+        sample: DVCContractIntervalV1 = item["sample"]
+        if (
+            row.fm_punto_compra != sample.fm_punto_compra
+            or row.fm_punto_oferta != sample.fm_punto_oferta
+            or row.factor_modulacion != sample.factor_modulacion
+            or row.mai_usd_mwh != sample.mai_usd_mwh
+        ):
+            raise DataContractError(
+                f"Una llave DVC agregada recibió factores o MA incompatibles: {key}."
+            )
+        item["energia_punto_compra_kwh"] += row.energia_punto_compra_kwh
+        item["energia_equivalente_mwh"] += row.energia_equivalente_mwh
+        item["dvc_usd"] += row.dvc_usd
+        item["source_rows_count"] += row.source_rows_count
+
+    def rows(self) -> tuple[DVCIntervalV2, ...]:
+        output: list[DVCIntervalV2] = []
+        for key in sorted(self._rows):
+            item = self._rows[key]
+            sample: DVCContractIntervalV1 = item["sample"]
+            output.append(
+                DVCIntervalV2(
+                    periodo=sample.periodo,
+                    fecha_operacional=sample.fecha_operacional,
+                    hora_operacional=sample.hora_operacional,
+                    cuarto_hora=sample.cuarto_hora,
+                    hora_mes_operacional=sample.hora_mes_operacional,
+                    intervalo_operacional=sample.intervalo_operacional,
+                    timestamp_referencia=sample.timestamp_referencia,
+                    timestamp_referencia_ambigua=sample.timestamp_referencia_ambigua,
+                    zona=sample.zona,
+                    barra_punto_compra=sample.barra_punto_compra,
+                    energia_punto_compra_kwh=item["energia_punto_compra_kwh"],
+                    fm_punto_compra=sample.fm_punto_compra,
+                    fm_punto_oferta=sample.fm_punto_oferta,
+                    factor_modulacion=sample.factor_modulacion,
+                    energia_equivalente_mwh=item["energia_equivalente_mwh"],
+                    mai_usd_mwh=sample.mai_usd_mwh,
+                    dvc_usd=item["dvc_usd"],
+                    source_rows_count=item["source_rows_count"],
+                    metodologia_calculo=sample.metodologia_calculo,
+                )
+            )
+        return tuple(output)
 
 
 @dataclass(frozen=True, slots=True)
@@ -323,63 +390,58 @@ def split_assigned_withdrawals(
     return tuple(output)
 
 
-def split_purchase_audit(
-    rows: Iterable[Mapping[str, Any]],
-    portions: Sequence[ContractPortionV1],
+def value_contract_dvc_row(
+    row: PurchasePointContractEnergyV1,
     *,
-    period: str,
-) -> tuple[PurchasePointContractEnergyV1, ...]:
-    """Desagrega el detalle de ruteo productivo por identidad CNE."""
+    mai_by_zone_interval: Mapping[tuple[str, str], Decimal],
+    modulations_by_zone_bar: Mapping[tuple[str, str], CompiledModulation],
+    methodology: str,
+) -> DVCContractIntervalV1:
+    """Valoriza una contribución contractual sin perder su identidad CNE."""
 
-    by_owner = portions_by_owner(portions)
-    output: list[PurchasePointContractEnergyV1] = []
-    for source in rows:
-        owner = str(source.get("Nombre_Corto", source.get("nombre_corto", ""))).strip().upper()
-        owner_portions = by_owner.get(owner)
-        if not owner_portions:
-            raise DataContractError(f"Auditoría de punto de compra sin porciones CNE: {owner}.")
-        total = _decimal(source.get("energia_pto_compra_kwh", "0"), field="energia_pto_compra_kwh")
-        running = Decimal("0")
-        for index, portion in enumerate(owner_portions):
-            if index == len(owner_portions) - 1:
-                detail = total - running
-            else:
-                detail = total * portion.participacion_dentro_licitacion
-                running += detail
-            output.append(
-                PurchasePointContractEnergyV1(
-                    periodo=period,
-                    fecha_operacional=date.fromisoformat(str(source["fecha_operacional"])),
-                    hora_operacional=int(source["hora_operacional"]),
-                    cuarto_hora=int(source["cuarto_hora"]),
-                    hora_mes_operacional=int(source["hora_mes_operacional"]),
-                    intervalo_operacional=str(source["intervalo_operacional"]),
-                    timestamp_referencia=str(source.get("timestamp_referencia", "") or "") or None,
-                    timestamp_referencia_ambigua=str(source.get("timestamp_referencia_ambigua", ""))
-                    .strip()
-                    .upper()
-                    in {"SI", "TRUE", "1", "YES"},
-                    zona=ZoneId(str(source["zona"]).upper()),
-                    barra_punto_compra=str(
-                        source.get("barra_pto_compra", source.get("Barra_Pto_Compra", ""))
-                    ).strip(),
-                    nombre_corto=portion.nombre_corto,
-                    concesionaria_id=portion.concesionaria_id,
-                    concesionaria_nombre=portion.concesionaria_nombre,
-                    distribuidora_id=portion.distribuidora_id,
-                    grupo_balance_id=portion.grupo_balance_id,
-                    grupo_balance_fuente=portion.grupo_balance_fuente,
-                    bloque_id=portion.bloque_id,
-                    metodo_asignacion=portion.metodo_asignacion,
-                    codigo_contrato_cne=portion.codigo_contrato_cne,
-                    suministrador_id=portion.suministrador_id,
-                    suministrador_nombre_fuente=portion.suministrador_nombre_fuente,
-                    participacion_contractual=portion.participacion_dentro_licitacion,
-                    energia_punto_compra_kwh=detail,
-                    source_rows_count=1,
-                )
-            )
-    return tuple(output)
+    zone = row.zona.value
+    mai_key = (zone, row.intervalo_operacional)
+    if mai_key not in mai_by_zone_interval:
+        raise DataContractError(f"Sin MA para {mai_key}.")
+    bar_key = (zone, normalize_text(row.barra_punto_compra))
+    modulation = modulations_by_zone_bar.get(bar_key)
+    if modulation is None:
+        raise DataContractError(f"Sin modulación para {bar_key}.")
+    energy_eq = row.energia_punto_compra_kwh * modulation.equivalent_energy_multiplier
+    mai = mai_by_zone_interval[mai_key]
+    dvc = energy_eq * mai
+    return DVCContractIntervalV1(
+        periodo=row.periodo,
+        fecha_operacional=row.fecha_operacional,
+        hora_operacional=row.hora_operacional,
+        cuarto_hora=row.cuarto_hora,
+        hora_mes_operacional=row.hora_mes_operacional,
+        intervalo_operacional=row.intervalo_operacional,
+        timestamp_referencia=row.timestamp_referencia,
+        timestamp_referencia_ambigua=row.timestamp_referencia_ambigua,
+        zona=row.zona,
+        barra_punto_compra=modulation.display_name,
+        nombre_corto=row.nombre_corto,
+        concesionaria_id=row.concesionaria_id,
+        concesionaria_nombre=row.concesionaria_nombre,
+        distribuidora_id=row.distribuidora_id,
+        grupo_balance_id=row.grupo_balance_id,
+        grupo_balance_fuente=row.grupo_balance_fuente,
+        bloque_id=row.bloque_id,
+        metodo_asignacion=row.metodo_asignacion,
+        codigo_contrato_cne=row.codigo_contrato_cne,
+        suministrador_id=row.suministrador_id,
+        suministrador_nombre_fuente=row.suministrador_nombre_fuente,
+        energia_punto_compra_kwh=row.energia_punto_compra_kwh,
+        fm_punto_compra=modulation.purchase_factor,
+        fm_punto_oferta=modulation.offer_factor,
+        factor_modulacion=modulation.modulation_factor,
+        energia_equivalente_mwh=energy_eq,
+        mai_usd_mwh=mai,
+        dvc_usd=dvc,
+        source_rows_count=row.source_rows_count,
+        metodologia_calculo=methodology,
+    )
 
 
 def value_contract_dvc(
@@ -389,56 +451,17 @@ def value_contract_dvc(
     modulations_by_zone_bar: Mapping[tuple[str, str], CompiledModulation],
     methodology: str,
 ) -> tuple[DVCContractIntervalV1, ...]:
-    """Valoriza cada contribución contractual con el mismo MA y modulación productivos."""
+    """Valoriza todas las contribuciones contractuales con el MA de su intervalo."""
 
-    output: list[DVCContractIntervalV1] = []
-    for row in rows:
-        zone = row.zona.value
-        mai_key = (zone, row.intervalo_operacional)
-        if mai_key not in mai_by_zone_interval:
-            raise DataContractError(f"Sin MA para {mai_key}.")
-        bar_key = (zone, normalize_text(row.barra_punto_compra))
-        modulation = modulations_by_zone_bar.get(bar_key)
-        if modulation is None:
-            raise DataContractError(f"Sin modulación para {bar_key}.")
-        energy_eq = row.energia_punto_compra_kwh * modulation.equivalent_energy_multiplier
-        mai = mai_by_zone_interval[mai_key]
-        dvc = energy_eq * mai
-        output.append(
-            DVCContractIntervalV1(
-                periodo=row.periodo,
-                fecha_operacional=row.fecha_operacional,
-                hora_operacional=row.hora_operacional,
-                cuarto_hora=row.cuarto_hora,
-                hora_mes_operacional=row.hora_mes_operacional,
-                intervalo_operacional=row.intervalo_operacional,
-                timestamp_referencia=row.timestamp_referencia,
-                timestamp_referencia_ambigua=row.timestamp_referencia_ambigua,
-                zona=row.zona,
-                barra_punto_compra=modulation.display_name,
-                nombre_corto=row.nombre_corto,
-                concesionaria_id=row.concesionaria_id,
-                concesionaria_nombre=row.concesionaria_nombre,
-                distribuidora_id=row.distribuidora_id,
-                grupo_balance_id=row.grupo_balance_id,
-                grupo_balance_fuente=row.grupo_balance_fuente,
-                bloque_id=row.bloque_id,
-                metodo_asignacion=row.metodo_asignacion,
-                codigo_contrato_cne=row.codigo_contrato_cne,
-                suministrador_id=row.suministrador_id,
-                suministrador_nombre_fuente=row.suministrador_nombre_fuente,
-                energia_punto_compra_kwh=row.energia_punto_compra_kwh,
-                fm_punto_compra=modulation.purchase_factor,
-                fm_punto_oferta=modulation.offer_factor,
-                factor_modulacion=modulation.modulation_factor,
-                energia_equivalente_mwh=energy_eq,
-                mai_usd_mwh=mai,
-                dvc_usd=dvc,
-                source_rows_count=row.source_rows_count,
-                metodologia_calculo=methodology,
-            )
+    return tuple(
+        value_contract_dvc_row(
+            row,
+            mai_by_zone_interval=mai_by_zone_interval,
+            modulations_by_zone_bar=modulations_by_zone_bar,
+            methodology=methodology,
         )
-    return tuple(output)
+        for row in rows
+    )
 
 
 def reconcile_contract_dvc(
@@ -566,16 +589,6 @@ def read_portions(path: Path, *, delimiter: str = ";") -> tuple[ContractPortionV
     )
 
 
-def read_full_purchase_audit(path: Path, *, delimiter: str = ";") -> list[dict[str, str]]:
-    rows = _read_dict_rows(path, delimiter=delimiter, encoding="utf-8")
-    if rows and "intervalo_operacional" not in rows[0]:
-        raise DataContractError(
-            "La auditoría de punto de compra no contiene intervalo_operacional. "
-            "Configure performance.audit_mode='full'."
-        )
-    return rows
-
-
 def read_dvc_aggregate(path: Path, *, delimiter: str = ";") -> tuple[DVCIntervalV2, ...]:
     return tuple(iter_artifact_csv(path, DVCIntervalV2, delimiter=delimiter, encoding="utf-8"))
 
@@ -587,16 +600,16 @@ def write_summary_json(path: Path, payload: Mapping[str, Any]) -> None:
 
 __all__ = [
     "ContractualReconciliation",
+    "DvcV2Accumulator",
     "build_contract_portions",
     "build_contract_summary",
     "portions_by_owner",
     "read_dvc_aggregate",
-    "read_full_purchase_audit",
     "read_portions",
     "reconcile_contract_dvc",
     "split_assigned_withdrawals",
-    "split_purchase_audit",
     "value_contract_dvc",
+    "value_contract_dvc_row",
     "write_models",
     "write_summary_json",
 ]
