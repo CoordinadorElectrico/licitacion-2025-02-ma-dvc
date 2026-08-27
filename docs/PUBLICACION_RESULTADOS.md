@@ -105,7 +105,12 @@ Asignacion_DX
 Factores_FR
 Factores_Perdidas
 Modulacion
+MA_15min_Z2
+MA_15min_Z3
 MA_Horario
+DVC_CNE_Resumen
+DVC_CNE_Bloques
+DVC_CNE_Distrib
 DVC_Horario
 DVC_15min
 Energia_Equivalente
@@ -121,7 +126,8 @@ Características:
 - parámetros y fuentes visibles;
 - resultados por zona y total;
 - controles y hashes;
-- gráficos de presentación;
+- gráficos automáticos de CMg/PCi/precio y MA para Z2/Z3, más DVC CNE por bloque, código, suministrador y distribuidora;
+- zoom 80 %, cuadrícula desactivada, formatos oficiales y gate que impide empaquetar un workbook que requiera edición manual;
 - identidad de corrida/publicación/paquete.
 
 ## 9. Seguridad del paquete
@@ -147,10 +153,8 @@ ma-dvc verify "<paquete>.zip"
 
 También debe comprobarse el sidecar:
 
-```powershell
-$expected = (Get-Content '<paquete>.zip.sha256' -Raw).Split()[0]
-$actual = (Get-FileHash '<paquete>.zip' -Algorithm SHA256).Hash
-if ($expected.ToLower() -ne $actual.ToLower()) { throw 'SHA-256 incorrecto' }
+```bat
+uv run --locked python -c "import hashlib,pathlib; z=pathlib.Path(r'<paquete>.zip'); s=pathlib.Path(r'<paquete>.zip.sha256'); observed=hashlib.sha256(z.read_bytes()).hexdigest(); expected=s.read_text(encoding='utf-8').split()[0]; assert observed==expected,(observed,expected); print('PASS SHA-256 · '+observed)"
 ```
 
 ## 11. Reproducibilidad

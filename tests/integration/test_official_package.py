@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
+from collections.abc import Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -17,8 +18,15 @@ import pytest
 from openpyxl import load_workbook
 
 from licitacion_2025_02.application import official_package as official_package_module
+from licitacion_2025_02.application import official_report as official_report_module
 from licitacion_2025_02.application.official_package import build_official_package
 from licitacion_2025_02.application.project_configuration import ProjectConfiguration
+from licitacion_2025_02.application.reporting.official_workbook import (
+    CNE_BLOCK_SHEET,
+    CNE_DISTRIBUTOR_SHEET,
+    CNE_SUMMARY_SHEET,
+    MA_SHEET_BY_ZONE,
+)
 from licitacion_2025_02.application.run_workspace import combined_file_set_hash
 from licitacion_2025_02.domain.errors import DataContractError
 from licitacion_2025_02.domain.runs import (
@@ -50,7 +58,11 @@ _DIGEST = "a" * 64
 _COMMIT = "b" * 40
 
 
-def _write_csv(path: Path, headers: list[str], rows: list[list[object]]) -> None:
+def _write_csv(
+    path: Path,
+    headers: Sequence[str],
+    rows: Sequence[Sequence[object]],
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream, delimiter=";")
@@ -335,7 +347,12 @@ exclude = ["licitacion_2025_02.legacy*"]
         "contract_parameters": {
             "thresholds_usd_mwh": {"lower_cap": "25.8216", "upper_cap": "146.3224"}
         },
-        "operational_calendar": {"expected_month_profile": {"hours": 720}},
+        "operational_calendar": {
+            "expected_month_profile": {
+                "expected_operational_hours": 1,
+                "expected_15min_intervals_per_zone": 4,
+            }
+        },
     }
     write_json_atomic(
         intermediate
@@ -459,6 +476,8 @@ exclude = ["licitacion_2025_02.legacy*"]
             "energia_eq_z3_mwh": "2",
             "energia_eq_total_mwh": "3",
             "operational_hours_observed": 1,
+            "operational_intervals_z2": 4,
+            "operational_intervals_z3": 4,
             "fmPO_Z2": "1",
             "fmPO_Z3": "1",
         },
@@ -474,6 +493,135 @@ exclude = ["licitacion_2025_02.legacy*"]
         },
     }
     write_json_atomic(outputs / "dvc_resumen__202606.json", dvc_summary)
+
+    cne_headers = [
+        "concesionaria_id",
+        "concesionaria_nombre",
+        "distribuidora_id",
+        "grupo_balance_id",
+        "grupo_balance_fuente",
+        "nombre_corto",
+        "bloque_id",
+        "zona",
+        "metodo_asignacion",
+        "codigo_contrato_cne",
+        "suministrador_id",
+        "suministrador_nombre_fuente",
+        "energia_equivalente_mwh",
+        "dvc_usd",
+    ]
+    _write_csv(
+        outputs / "dvc_cne_15min__202606.csv",
+        cne_headers,
+        [
+            [
+                "DX",
+                "Distribuidora DX",
+                "DX",
+                "SUM_DX",
+                "SUM_DX_A",
+                "SUM_DX_A",
+                "A",
+                "Z2",
+                "ASIGNACION_DX",
+                "2025/02_X",
+                "ENEL",
+                "Enel Generación Chile",
+                "1",
+                "0.354",
+            ],
+            [
+                "DX",
+                "Distribuidora DX",
+                "DX",
+                "SUM_DX",
+                "SUM_DX_B",
+                "SUM_DX_B",
+                "B",
+                "Z3",
+                "ASIGNACION_DX",
+                "2025/02_X",
+                "ENEL",
+                "Enel Generación Chile",
+                "1",
+                "5.354",
+            ],
+            [
+                "DX",
+                "Distribuidora DX",
+                "DX",
+                "SUM_DX",
+                "SUM_DX_C",
+                "SUM_DX_C",
+                "C",
+                "Z3",
+                "ASIGNACION_DX",
+                "2025/02_X",
+                "ENEL",
+                "Enel Generación Chile",
+                "1",
+                "5.354",
+            ],
+        ],
+    )
+    cne_summary_headers = [
+        "concesionaria_id",
+        "concesionaria_nombre",
+        "codigo_contrato_cne",
+        "suministrador",
+        "energia_equivalente_z2_mwh",
+        "energia_equivalente_z3_mwh",
+        "energia_equivalente_total_mwh",
+        "dvc_z2_usd",
+        "dvc_z3_usd",
+        "dvc_total_usd",
+        "bloques_incluidos",
+        "nombres_cortos",
+    ]
+    cne_summary_row = [
+        "DX",
+        "Distribuidora DX",
+        "2025/02_X",
+        "Enel Generación Chile",
+        "1",
+        "2",
+        "3",
+        "0.354",
+        "10.708",
+        "11.062",
+        "A,B,C",
+        "SUM_DX_A,SUM_DX_B,SUM_DX_C",
+    ]
+    _write_csv(
+        outputs / "dvc_cne_resumen__202606.csv",
+        cne_summary_headers,
+        [cne_summary_row],
+    )
+    cne_summary_dict = dict(zip(cne_summary_headers, cne_summary_row, strict=True))
+    write_json_atomic(
+        outputs / "dvc_cne_resumen__202606.json",
+        {
+            "schema_version": "1.0.0",
+            "periodo": "202606",
+            "group_by": ["concesionaria", "codigo_contrato_cne", "suministrador"],
+            "blocks_aggregated_only_in_final_summary": True,
+            "rows": [cne_summary_dict],
+        },
+    )
+    write_json_atomic(
+        outputs / "dvc_cne_conciliacion__202606.json",
+        {
+            "schema_version": "1.0.0",
+            "status": "PASS",
+            "detail_energy_mwh": "3",
+            "aggregate_energy_mwh": "3",
+            "delta_energy_mwh": "0",
+            "detail_dvc_usd": "11.062",
+            "aggregate_dvc_usd": "11.062",
+            "delta_dvc_usd": "0",
+            "issues": [],
+        },
+    )
 
     check = ValidationCheck(
         check_id="integration.package",
@@ -700,11 +848,24 @@ def test_official_package_is_single_verifiable_and_deterministic(tmp_path: Path)
         assert "C:/Trabajo/" not in json.dumps(external_dvc_summary)
         assert "software/sbom.spdx.json" in names
         assert "metadata/expected_result.json" in names
+        assert "metadata/presentacion_excel__202606.json" in names
+        assert "datos/dvc_cne_15min__202606.csv" in names
+        assert "datos/dvc_cne_resumen__202606.csv" in names
+        assert "datos/dvc_cne_resumen__202606.json" in names
+        assert "datos/dvc_cne_conciliacion__202606.json" in names
+        assert "datos/dvc_cne_distribuidora__202606.csv" in names
         assert "config/external_package.toml" in names
+        presentation = json.loads(
+            archive.read("metadata/presentacion_excel__202606.json").decode("utf-8")
+        )
+        assert presentation["status"] == "PASS"
+        assert presentation["manual_edit_required"] is False
         package_manifest = json.loads(
             archive.read("manifest/package_manifest.json").decode("utf-8")
         )
         assert package_manifest["tender_id"] == "licitacion_2025_02"
+        assert package_manifest["validation_summary"]["workbook_presentation"] == "PASS"
+        assert package_manifest["validation_summary"]["manual_edit_required"] is False
         sbom = json.loads(archive.read("software/sbom.spdx.json").decode("utf-8"))
         assert len(sbom["documentDescribes"]) == 1
         root_spdx = sbom["documentDescribes"][0]
@@ -727,13 +888,36 @@ def test_official_package_is_single_verifiable_and_deterministic(tmp_path: Path)
         )
     workbook_path = tmp_path / "report.xlsx"
     workbook_path.write_bytes(workbook_bytes)
-    workbook = load_workbook(workbook_path, read_only=True, data_only=True)
+    workbook = load_workbook(workbook_path, read_only=False, data_only=False)
     assert workbook.sheetnames[:4] == ["Portada", "Resumen", "Metodologia", "Parametros"]
     assert "DVC_15min" in workbook.sheetnames
     assert "Asignacion_Energia" in workbook.sheetnames
     assert "Energia_Equivalente" in workbook.sheetnames
     assert "Fuentes" in workbook.sheetnames
     assert "Controles" in workbook.sheetnames
+    assert CNE_SUMMARY_SHEET in workbook.sheetnames
+    assert CNE_BLOCK_SHEET in workbook.sheetnames
+    assert CNE_DISTRIBUTOR_SHEET in workbook.sheetnames
+    for zone, sheet_name in MA_SHEET_BY_ZONE.items():
+        ma_sheet = workbook[sheet_name]
+        assert ma_sheet.max_row == 5, zone
+        assert len(getattr(ma_sheet, "_charts", [])) == 2, zone
+    for worksheet in workbook.worksheets:
+        assert worksheet.sheet_view.zoomScale == 80, worksheet.title
+        assert worksheet.sheet_view.showGridLines is False, worksheet.title
+    summary_sheet = workbook["Resumen"]
+    dvc_label = next(
+        cell
+        for row in summary_sheet.iter_rows(min_row=1, max_row=12)
+        for cell in row
+        if cell.value == "DVC total"
+    )
+    dvc_value = summary_sheet.cell(row=dvc_label.row + 1, column=dvc_label.column)
+    assert dvc_value.number_format == "#,##0;[Red]-#,##0"
+    assert dvc_value.font.color is not None
+    assert str(dvc_value.font.color.rgb).upper().endswith("C00000")
+    assert workbook[CNE_BLOCK_SHEET].max_row == 4
+    assert workbook[CNE_DISTRIBUTOR_SHEET].max_row == 2
     workbook.close()
 
 
@@ -803,6 +987,38 @@ def test_official_package_rejects_non_current_publication(tmp_path: Path) -> Non
     write_json_atomic(current, payload)
 
     with pytest.raises(DataContractError, match="publicación vigente"):
+        build_official_package(
+            _project(root),
+            "2026-06",
+            run_id,
+            runs_root=runs_root,
+            output_dir=tmp_path / "out",
+            wheel_path=wheel,
+        )
+
+
+def test_official_package_blocks_workbook_requiring_manual_edit(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tmp_path = _short_test_root(tmp_path)
+    root = tmp_path / "repo"
+    root.mkdir()
+    wheel = _write_project_files(root)
+    _, runs_root, run_id = _published_fixture(root)
+
+    def reject_workbook(*_args: object, **_kwargs: object) -> object:
+        raise DataContractError(
+            "El workbook oficial requiere edición manual o incumple la política visual."
+        )
+
+    monkeypatch.setattr(
+        official_report_module,
+        "require_official_workbook",
+        reject_workbook,
+    )
+
+    with pytest.raises(DataContractError, match="requiere edición manual"):
         build_official_package(
             _project(root),
             "2026-06",

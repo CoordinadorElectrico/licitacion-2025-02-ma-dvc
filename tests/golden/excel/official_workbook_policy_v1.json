@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0.0",
+  "zoom": 80,
+  "gridlines": false,
+  "ma_sheets": {
+    "MA_15min_Z2": {"charts": 2},
+    "MA_15min_Z3": {"charts": 2}
+  },
+  "cne_sheets": [
+    "DVC_CNE_Resumen",
+    "DVC_CNE_Bloques",
+    "DVC_CNE_Distrib"
+  ],
+  "summary_formats": {
+    "Precio energía indexado": "#,##0.000000",
+    "DVC total": "#,##0;[Red]-#,##0",
+    "Energía equivalente total": "#,##0",
+    "Horas operacionales": "0"
+  },
+  "dvc_total_font_rgb": "C00000"
+}

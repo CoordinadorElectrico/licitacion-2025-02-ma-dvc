@@ -14,8 +14,11 @@ git switch dev
 git fetch origin --prune --tags
 git pull --ff-only origin dev
 git status --short
+git config --local user.name "Alvaro Arteaga"
+git config --local user.email "arteaga.alvaro@outlook.com"
 uv sync --locked --extra dev
 call .venv\Scripts\activate.bat
+uv run --locked python -m tools.git.check_authorship check-local
 ```
 
 El working tree debe estar limpio.
@@ -75,6 +78,7 @@ uv run --locked python -m build
 Antes de push:
 
 ```bat
+uv run --locked python -m tools.git.check_authorship audit-outgoing --base-ref origin/dev
 uv run --locked pre-commit run --all-files
 uv run --locked pre-commit run --hook-stage pre-push --all-files
 ```
@@ -93,6 +97,8 @@ ci: automatiza ...
 ```
 
 No cree commits separados solo por formato cuando el cambio aún no ha sido publicado; enmiende el commit correspondiente.
+
+Los commits nuevos deben usar exclusivamente `Alvaro Arteaga <arteaga.alvaro@outlook.com>`. La IA puede asistir el trabajo, pero no aparece como author, committer ni `Co-authored-by`. Las identidades históricas no se reutilizan para nuevos commits.
 
 ## 8. Pull Request
 
@@ -124,7 +130,7 @@ observaciones críticas abiertas
 
 ## 10. Merge
 
-Se usa `Squash and merge` hacia `dev`, salvo decisión explícita para una rama de release.
+Se usa `Create a merge commit` hacia `dev`. No se usa squash ni rebase porque los commits temáticos ya fueron revisados y deben conservar su autoría individual.
 
 Después del merge:
 
@@ -132,7 +138,7 @@ Después del merge:
 git switch dev
 git fetch origin --prune
 git pull --ff-only origin dev
-git branch -D <rama>
+git branch -d <rama>
 ```
 
 Espere también CI verde sobre el commit de `dev`.

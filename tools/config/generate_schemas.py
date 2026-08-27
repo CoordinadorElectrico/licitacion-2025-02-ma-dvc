@@ -9,6 +9,7 @@ from typing import Any
 
 from licitacion_2025_02.domain.calendar_config import OperationalCalendarConfig
 from licitacion_2025_02.domain.contract import ContractConfig
+from licitacion_2025_02.domain.contractual_dimensions import ContractualDimensionEntry
 from licitacion_2025_02.domain.packages import ExternalPackageConfig
 from licitacion_2025_02.domain.reference_data import (
     CpiDatasetConfig,
@@ -22,6 +23,7 @@ from licitacion_2025_02.infrastructure.paths import find_project_root
 
 SCHEMAS: tuple[tuple[str, type[Any]], ...] = (
     ("contract.schema.json", ContractConfig),
+    ("contractual_dimension_entry.schema.json", ContractualDimensionEntry),
     ("external_package.schema.json", ExternalPackageConfig),
     ("calendar_exceptions.schema.json", OperationalCalendarConfig),
     ("cpi_dataset.schema.json", CpiDatasetConfig),
@@ -35,6 +37,11 @@ SCHEMAS: tuple[tuple[str, type[Any]], ...] = (
 
 def _payload(model: type[Any]) -> str:
     schema = model.model_json_schema(mode="validation")
+    csv_fields = getattr(model, "csv_fields", None)
+    schema_id = getattr(model, "schema_id", None)
+    if callable(csv_fields) and isinstance(schema_id, str):
+        schema["x-schema-id"] = schema_id
+        schema["x-csv-column-order"] = list(csv_fields())
     return json.dumps(schema, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
 

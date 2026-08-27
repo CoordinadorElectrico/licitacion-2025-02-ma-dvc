@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "licitacion-2025-02-ma-dvc"
-version = "0.4.0"
+version = "0.4.9"
 description = "Motor auditable para el cálculo mensual MA y DVC de la Licitación de Suministro 2025/02."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 authors = [
-  { name = "Álvaro Arteaga", email = "alvaro.arteaga@coordinador.cl" },
+  { name = "Alvaro Arteaga", email = "arteaga.alvaro@outlook.com" },
 ]
 maintainers = [
-  { name = "Álvaro Arteaga", email = "alvaro.arteaga@coordinador.cl" },
+  { name = "Alvaro Arteaga", email = "arteaga.alvaro@outlook.com" },
 ]
 keywords = [
   "mercado eléctrico",
@@ -138,7 +138,7 @@ extend-exclude = [
   # la aplicación, infraestructura y herramientas nuevas permanecen bajo Ruff.
   "src/licitacion_2025_02/pipelines",
   "src/licitacion_2025_02/steps",
-  "tools/baseline",
+  "tools/baseline/generar_baseline_2026s1.py",
 ]
 
 [tool.ruff.lint]
@@ -196,9 +196,11 @@ files = [
   "tools/schemas",
   "tools/ci",
   "tools/docs",
+  "tools/baseline",
+  "tools/git",
 ]
 exclude = [
   "^src/licitacion_2025_02/pipelines/",
   "^src/licitacion_2025_02/steps/",
-  "^tools/baseline/",
+  "^tools/baseline/generar_baseline_2026s1\\.py$",
 ]

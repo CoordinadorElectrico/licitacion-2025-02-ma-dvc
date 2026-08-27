@@ -192,6 +192,54 @@ def iter_artifact_csv[ArtifactT: ArtifactModel](
                 ) from exc
 
 
+def iter_artifact_rows_positional[ArtifactT: ArtifactModel](
+    path: Path,
+    model_type: type[ArtifactT],
+    *,
+    delimiter: str = ";",
+    encoding: str = "utf-8",
+    io_buffer_bytes: int = 8 * 1024 * 1024,
+    validate_first_rows: int = 32,
+    validate_every_rows: int = 250_000,
+) -> Iterator[tuple[str, ...]]:
+    """Lee filas posicionales validando schema y una muestra sistemática."""
+
+    if not path.is_file():
+        raise FileNotFoundError(f"No existe artefacto: {path.resolve()}")
+    fields = tuple(model_type.csv_fields())
+    with path.open(
+        "r",
+        encoding=encoding,
+        errors="strict",
+        newline="",
+        buffering=io_buffer_bytes,
+    ) as file:
+        reader = csv.reader(file, delimiter=delimiter)
+        try:
+            header = next(reader)
+        except StopIteration as exc:
+            raise DataContractError(f"Artefacto vacío: {path}.") from exc
+        validate_artifact_header(list(header), model_type, source=path)
+        for row_number, row in enumerate(reader, start=1):
+            if len(row) != len(fields):
+                raise DataContractError(
+                    f"Fila {row_number + 1} de {model_type.schema_id} tiene "
+                    f"{len(row)} columnas; se esperaban {len(fields)}."
+                )
+            should_validate = row_number <= validate_first_rows or (
+                validate_every_rows > 0 and row_number % validate_every_rows == 0
+            )
+            if should_validate:
+                try:
+                    model_type.model_validate(dict(zip(fields, row, strict=True)))
+                except ValidationError as exc:
+                    raise DataContractError(
+                        f"Fila {row_number + 1} inválida para {model_type.schema_id} "
+                        f"en {path}: {exc}"
+                    ) from exc
+            yield tuple(row)
+
+
 def read_artifact_csv[ArtifactT: ArtifactModel](
     path: Path,
     model_type: type[ArtifactT],
@@ -214,6 +262,7 @@ def read_artifact_csv[ArtifactT: ArtifactModel](
 __all__ = [
     "ArtifactWriteMetrics",
     "iter_artifact_csv",
+    "iter_artifact_rows_positional",
     "read_artifact_csv",
     "validate_artifact_header",
     "write_artifact_csv",

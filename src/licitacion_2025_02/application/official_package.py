@@ -627,6 +627,18 @@ def build_official_package(
             (sources.ma_z3, "MA canónico 15min Zona 3.", "ma_interval@2.0.0", None),
             (sources.dvc_interval, "DVC canónico 15min.", "dvc_interval@2.0.0", None),
             (sources.dvc_hour, "DVC canónico horario.", "dvc_hour@2.0.0", None),
+            (
+                sources.dvc_contract_interval,
+                "DVC CNE canónico 15min por identidad contractual.",
+                "dvc_contract_interval@1.0.0",
+                None,
+            ),
+            (
+                sources.dvc_contract_summary_csv,
+                "Resumen DVC CNE por concesionaria, código y suministrador.",
+                "dvc_contract_summary@1.0.0",
+                None,
+            ),
         ):
             destination = staging / "datos" / path.name
             _copy_file(path, destination)
@@ -648,6 +660,14 @@ def build_official_package(
             (
                 sources.dvc_summary,
                 "Proyección externa del resumen DVC; rutas locales sanitizadas.",
+            ),
+            (
+                sources.dvc_contract_summary_json,
+                "Resumen contractual CNE por concesionaria, código y suministrador.",
+            ),
+            (
+                sources.dvc_contract_reconciliation,
+                "Conciliación entre el detalle DVC CNE y los artefactos agregados.",
             ),
         ):
             destination = staging / "datos" / source.name
@@ -679,6 +699,12 @@ def build_official_package(
                 "Energía equivalente horaria por zona.",
                 "equivalent_energy_hourly@1.0.0",
                 report.row_counts.get("energia_equivalente_csv"),
+            ),
+            (
+                report.cne_distributor_csv,
+                "DVC final agregado por concesionaria/distribuidora después de valorizar.",
+                "dvc_cne_distributor_summary@1.0.0",
+                report.row_counts.get("dvc_cne_distribuidora_csv"),
             ),
         ):
             records.append(
@@ -738,6 +764,16 @@ def build_official_package(
                     role=PackageFileRole.VALIDATION,
                     description="Controles formales sanitizados para publicación externa.",
                     schema_id="validation_external@1.0.0",
+                ),
+                _file_record(
+                    staging,
+                    report.presentation_validation_json,
+                    role=PackageFileRole.VALIDATION,
+                    description=(
+                        "Gate de presentación Excel: hojas, gráficos, formatos y vistas "
+                        "listos para publicación sin edición manual."
+                    ),
+                    schema_id="official_workbook_validation@1.0.0",
                 ),
             )
         )
@@ -944,6 +980,8 @@ def build_official_package(
                 "status": "PASS",
                 "publishable": True,
                 "source": "validacion/controles",
+                "workbook_presentation": "PASS",
+                "manual_edit_required": False,
             },
             software={
                 "wheel": wheel.name,

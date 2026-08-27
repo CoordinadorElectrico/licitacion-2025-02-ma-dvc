@@ -16,6 +16,10 @@ from ..domain.period import Period
 from ..domain.reference_data import CpiObservation
 from ..infrastructure.hashing import sha256_file
 from .configuration_consistency import runtime_compatibility_check, tender_contract_checks
+from .contract_allocation_service import (
+    load_contractual_dimension_catalog,
+    validate_contractual_catalog,
+)
 from .project_configuration import load_project_configuration
 
 CheckStatus = Literal["PASS", "WARNING", "FAIL"]
@@ -284,6 +288,43 @@ def validate_project_configuration(
         )
     )
 
+    contractual_source = project.tender.data_source("contractual_dimensions")
+    owners_source = project.tender.data_source("owners_master")
+    contractual_dimensions_path = (project.repo_root / contractual_source.path).resolve()
+    legacy_owners_path = (project.repo_root / owners_source.path).resolve()
+    contractual_error: str | None = None
+    contractual_summary: dict[str, Any] | None = None
+    try:
+        catalog = load_contractual_dimension_catalog(
+            contractual_dimensions_path,
+            contract_id=contract.contract_id,
+        )
+        contractual_summary = validate_contractual_catalog(
+            catalog,
+            tender=project.tender,
+            contract=contract,
+            legacy_owners_path=legacy_owners_path,
+        ).to_dict()
+    except (OSError, ValidationError, ValueError) as exc:
+        contractual_error = str(exc)
+    checks.append(
+        ConfigurationCheck(
+            check_id="dvc.contractual_dimensions",
+            status="FAIL" if contractual_error else "PASS",
+            message=(
+                "El maestro contractual CNE cubre propietarios, bloques y métodos."
+                if contractual_error is None
+                else "El maestro contractual CNE es inválido o está incompleto."
+            ),
+            details={
+                "path": contractual_source.path,
+                "schema_id": contractual_source.schema_id,
+                "summary": contractual_summary,
+                "error": contractual_error,
+            },
+        )
+    )
+
     package_config_path = project.repo_root / "config" / "external_package.toml"
     package_error: str | None = None
     try:
@@ -317,6 +358,11 @@ def validate_project_configuration(
         "modulation_registry": sha256_file(project.modulation_registry_path),
         "tender_specification": sha256_file(project.tender_path),
         "validation_policy": sha256_file(project.validation_path),
+        **(
+            {"contractual_dimensions": sha256_file(contractual_dimensions_path)}
+            if contractual_dimensions_path.is_file()
+            else {}
+        ),
         **(
             {"external_package": sha256_file(package_config_path)}
             if package_config_path.is_file()

@@ -49,13 +49,32 @@ repos:
 
   - repo: local
     hooks:
+      - id: git-authorship-local
+        name: git · identidad humana autorizada
+        entry: >-
+          uv run --locked python -m tools.git.check_authorship
+          check-local
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: git-authorship-outgoing
+        name: git · autoría de commits salientes
+        entry: >-
+          uv run --locked python -m tools.git.check_authorship
+          audit-outgoing --base-ref origin/dev
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+
       - id: mypy-v040-bootstrap
         name: mypy · núcleo y fundaciones v0.4.0
         entry: uv run --locked --extra dev mypy
         language: system
         pass_filenames: false
         files: >-
-          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration|integration|performance)/.*\.py|tools/(config|validation|schemas|ci|docs)/.*\.py)$
+          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration|integration|performance)/.*\.py|tools/(config|validation|schemas|ci|docs|baseline|git)/.*\.py)$
 
       - id: documentation-governance
         name: documentación · estructura, enlaces y gobernanza
@@ -89,7 +108,7 @@ repos:
         language: system
         pass_filenames: false
         files: >-
-          ^(config/schemas/.*\.json|src/licitacion_2025_02/domain/(contract|calendar_config|packages|reference_data|tender|validation)\.py|tools/config/generate_schemas\.py)$
+          ^(config/schemas/.*\.json|src/licitacion_2025_02/domain/(contract|contractual_dimensions|calendar_config|packages|reference_data|tender|validation)\.py|tools/config/generate_schemas\.py)$
 
       - id: validation-schemas
         name: validación formal · JSON Schema sincronizado
@@ -106,6 +125,14 @@ repos:
         pass_filenames: false
         files: >-
           ^(config/schemas/artifacts/.*\.json|src/licitacion_2025_02/domain/artifacts\.py|tools/schemas/generate_artifact_schemas\.py)$
+
+      - id: contractual-artifact-schemas
+        name: artefactos CNE · JSON Schema sincronizados
+        entry: uv run --locked --extra dev python tools/schemas/generate_contractual_artifact_schemas.py --check
+        language: system
+        pass_filenames: false
+        files: >-
+          ^(config/schemas/artifacts/contractual/.*\.json|src/licitacion_2025_02/domain/contractual_artifacts\.py|tools/schemas/generate_contractual_artifact_schemas\.py)$
 
       - id: run-schemas
         name: corridas · JSON Schema sincronizados
