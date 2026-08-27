@@ -41,7 +41,12 @@
     "z3_filename_template": "retiros_asignados_1h__z3__{yyyymm}.csv",
     "incomplete_groups_filename_template": "retiros_asignados_1h__{yyyymm}__grupos_incompletos.csv",
     "assigned_summary_filename_template": "retiros_asignados_1h__{yyyymm}__resumen.json",
-    "assigned_manifest_filename_template": "retiros_asignados_1h__{yyyymm}__manifest.json"
+    "assigned_manifest_filename_template": "retiros_asignados_1h__{yyyymm}__manifest.json",
+    "contract_portions_filename_template": "porciones_contractuales_cne__{yyyymm}.csv",
+    "contract_portions_manifest_filename_template": "porciones_contractuales_cne__{yyyymm}__manifest.json",
+    "z2_contract_15min_filename_template": "retiros_asignados_cne_15min__z2__{yyyymm}.csv",
+    "z3_contract_15min_filename_template": "retiros_asignados_cne_15min__z3__{yyyymm}.csv",
+    "assigned_contract_manifest_filename_template": "retiros_asignados_cne_15min__{yyyymm}__manifest.json"
   },
   "legacy": {
     "enabled": true,
@@ -57,12 +62,10 @@
     "record_incomplete_groups": true
   },
   "performance": {
-    "engine": "streaming_positional_v2",
-    "io_buffer_bytes": 8388608,
-    "write_batch_rows": 8192,
-    "progress_every_rows": 250000,
-    "validate_first_rows": 32,
-    "validate_every_rows": 250000,
-    "notes": "La ruta productiva evita validacion Pydantic por fila. Los contratos estaticos y el calendario se validan completamente; el schema de fila se valida mediante muestra sistematica y controles agregados."
+    "contract_split_engine": "positional_contractual_split_parallel_v3",
+    "contract_split_workers": 2,
+    "io_buffer_bytes": 16777216,
+    "batch_rows": 16384,
+    "progress_every_rows": 250000
   }
 }

@@ -89,6 +89,10 @@ def test_workspace_snapshots_inputs_and_redirects_all_outputs(
     assert workspace.effective_configuration_set_sha256 != "0" * 64
     assert workspace.template_sha256 != "0" * 64
     assert any(record.role == FileRole.SOURCE for record in workspace.file_records)
+    assert any(
+        record.logical_path == "repository/config/performance/contractual_cne_v1.toml"
+        for record in workspace.file_records
+    )
     assert all(
         record.stored_path is not None
         for record in workspace.file_records

@@ -194,6 +194,40 @@ Invariantes:
 - `dvc_total_usd = dvc_z2_usd + dvc_z3_usd`;
 - MA equivalente nulo cuando la energía de la zona es cero.
 
+### 6.6 Artefactos contractuales CNE `@1.0.0`
+
+La ruta `v0.5.0` conserva la identidad contractual antes de FR/pérdidas y hasta la valorización DVC.
+
+| Artefacto | Grano | Unidad |
+|---|---|---|
+| `contract_portion@1.0.0` | propietario + código CNE + suministrador | factor mensual |
+| `assigned_withdrawal_contract_interval@1.0.0` | identidad CNE + retiro + intervalo | kWh |
+| `purchase_point_contract_energy_interval@1.0.0` | identidad CNE + punto de compra + intervalo | kWh |
+| `dvc_contract_interval@1.0.0` | identidad CNE + punto de compra + intervalo | MWh, US$/MWh, US$ |
+
+Schemas versionados:
+
+```text
+config/schemas/artifacts/contractual/
+```
+
+Dimensiones preservadas:
+
+```text
+concesionaria + distribuidora operacional + grupo de balance + bloque
++ código_contrato_cne exacto + suministrador exacto + zona + intervalo
+```
+
+Regla de agregación: el MA se aplica a cada identidad contractual antes de consolidar. Los bloques A/B/C y los distintos códigos no se suman para calcular el DVC detallado. El artefacto `dvc_interval@2.0.0` y el resumen mensual se proyectan desde el DVC contractual ya valorizado.
+
+El resumen CNE mensual agrupa finalmente por:
+
+```text
+concesionaria + código_contrato_cne + suministrador
+```
+
+y debe conciliar con los artefactos agregados dentro de las tolerancias gobernadas.
+
 ## 7. Resúmenes y reports
 
 Los JSON de resumen contienen métricas, parámetros, metodología, fuentes y calendario. Dentro de una corrida pueden incluir rutas locales relativas al workspace.

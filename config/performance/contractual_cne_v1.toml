@@ -1,0 +1,39 @@
+schema_version = "1.0.0"
+budget_id = "contractual_cne_202606_preimplementation_v1"
+description = "Presupuesto Fase 3 fijado antes de las corridas CNE productivas, usando evidencia v0.4.0 de 202606."
+baseline_period = "202606"
+baseline_commit = "b8f9be75a58f9c6007941e202f001e7f74820c0e"
+enforcement = "phase03_acceptance"
+
+[baseline]
+assigned_rows = 2928960
+purchase_rows_z2 = 28800
+purchase_rows_z3 = 46080
+purchase_logical_route_rows = 8752320
+purchase_seconds_z2 = 20.23573660000693
+purchase_seconds_z3 = 31.702256699994905
+purchase_rows_per_second_z2 = 56359.69782289069
+purchase_rows_per_second_z3 = 56414.911308199946
+purchase_output_bytes_z2 = 3962478
+purchase_output_bytes_z3 = 6292201
+dvc_15min_output_bytes = 17695861
+workflow_seconds = 277.20638899999904
+
+[limits]
+# La ruta CNE agrega trazabilidad material y puede expandir las filas; los límites
+# son absolutos y se fijan antes de observar la implementación sobre 202606.
+max_assigned_contract_expansion_factor = 4.0
+max_purchase_contract_expansion_factor_vs_legacy_logical_routes = 4.0
+max_purchase_contract_total_seconds = 600.0
+max_dvc_contract_total_seconds = 600.0
+max_workflow_seconds = 1800.0
+max_peak_memory_mib = 2048.0
+max_assigned_contract_output_mib = 4096.0
+max_purchase_contract_output_mib = 6144.0
+max_dvc_contract_output_mib = 6144.0
+min_purchase_contract_input_rows_per_second = 3000.0
+
+[acceptance]
+require_reconciliation_pass = true
+require_baseline_economic_parity = true
+require_deterministic_contract_summary = true

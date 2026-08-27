@@ -204,11 +204,15 @@ def _validate_inputs(
         paths.ma_manifest,
         paths.withdrawals_manifest,
         paths.allocation_manifest,
+        paths.contract_portions_manifest,
         paths.assigned_withdrawals_manifest,
+        paths.assigned_withdrawals_contract_manifest,
         paths.reference_factors_manifest,
         paths.losses_manifest,
         paths.purchase_energy_manifest,
+        paths.purchase_energy_contract_manifest,
         paths.dvc_manifest,
+        paths.dvc_contract_manifest,
     )
     invalid_manifests: list[str] = []
     for path in manifest_paths:
@@ -1123,6 +1127,58 @@ def _validate_dvc(
             root=project.repo_root,
         )
     )
+
+    contractual_errors: list[str] = []
+    contractual_observed: dict[str, Any] = {}
+    try:
+        reconciliation = _read_json(paths.dvc_contract_reconciliation)
+        contractual_observed = dict(reconciliation)
+        if str(reconciliation.get("status", "FAIL")).upper() != "PASS":
+            contractual_errors.append("status contractual distinto de PASS")
+        issues = reconciliation.get("issues", [])
+        if not isinstance(issues, list):
+            contractual_errors.append("issues contractual no es una lista")
+        elif issues:
+            contractual_errors.extend(str(item) for item in issues[: policy.scan.max_examples])
+        energy_delta = _decimal(
+            reconciliation.get("equivalent_energy_delta_mwh", "0"),
+            field="equivalent_energy_delta_mwh",
+        )
+        dvc_delta = _decimal(
+            reconciliation.get("dvc_delta_usd", "0"),
+            field="dvc_delta_usd",
+        )
+        if abs(energy_delta) > policy.tolerances.energy_mwh_abs:
+            contractual_errors.append(f"delta energía contractual={energy_delta} supera tolerancia")
+        if abs(dvc_delta) > policy.tolerances.dvc_usd_abs:
+            contractual_errors.append(f"delta DVC contractual={dvc_delta} supera tolerancia")
+    except (OSError, ValueError) as exc:
+        contractual_errors.append(str(exc))
+
+    checks.append(
+        _check(
+            "dvc.contractual_cne_reconciliation",
+            ValidationCategory.DVC,
+            ValidationStatus.PASS if not contractual_errors else ValidationStatus.FAIL,
+            "Conciliación contractual CNE",
+            (
+                "El detalle CNE concilia con los artefactos agregados v2."
+                if not contractual_errors
+                else "El detalle CNE no concilia con los artefactos agregados v2."
+            ),
+            observed={**contractual_observed, "validation_errors": contractual_errors},
+            expected={"status": "PASS", "issues": []},
+            tolerance=(
+                f"energía={policy.tolerances.energy_mwh_abs}; DVC={policy.tolerances.dvc_usd_abs}"
+            ),
+            sources=(
+                paths.dvc_contract_interval,
+                paths.dvc_contract_summary_json,
+                paths.dvc_contract_reconciliation,
+            ),
+            root=project.repo_root,
+        )
+    )
     return checks
 
 
@@ -1131,14 +1187,25 @@ def _artifact_set_sha256(paths: MonthlyPaths) -> str:
         *paths.ma_by_zone.values(),
         paths.ma_manifest,
         paths.allocation_factors,
+        paths.contract_portions,
+        paths.contract_portions_manifest,
         *paths.assigned_withdrawals_by_zone.values(),
+        *paths.assigned_withdrawals_contract_by_zone.values(),
+        paths.assigned_withdrawals_contract_manifest,
         paths.reference_factors,
         paths.losses,
         *paths.purchase_energy_by_zone.values(),
+        *paths.purchase_energy_contract_by_zone.values(),
+        paths.purchase_energy_contract_manifest,
         paths.dvc_interval,
         paths.dvc_hour,
         paths.dvc_summary,
         paths.dvc_manifest,
+        paths.dvc_contract_interval,
+        paths.dvc_contract_summary_csv,
+        paths.dvc_contract_summary_json,
+        paths.dvc_contract_reconciliation,
+        paths.dvc_contract_manifest,
     )
     rows = [
         f"{path.name}\0{path.stat().st_size}\0{sha256_file(path)}"

@@ -85,11 +85,18 @@ def _paths(tmp_path: Path, project_root: Path) -> MonthlyPaths:
         withdrawals_manifest=tmp_path / "withdrawals_manifest.json",
         allocation_factors=tmp_path / "allocation.csv",
         allocation_manifest=tmp_path / "allocation_manifest.json",
+        contract_portions=tmp_path / "contract_portions.csv",
+        contract_portions_manifest=tmp_path / "contract_portions_manifest.json",
         assigned_withdrawals_by_zone={
             ZoneId.Z2: tmp_path / "assigned_z2.csv",
             ZoneId.Z3: tmp_path / "assigned_z3.csv",
         },
         assigned_withdrawals_manifest=tmp_path / "assigned_manifest.json",
+        assigned_withdrawals_contract_by_zone={
+            ZoneId.Z2: tmp_path / "assigned_contract_z2.csv",
+            ZoneId.Z3: tmp_path / "assigned_contract_z3.csv",
+        },
+        assigned_withdrawals_contract_manifest=(tmp_path / "assigned_contract_manifest.json"),
         reference_factors=tmp_path / "fr.csv",
         reference_factors_manifest=tmp_path / "fr_manifest.json",
         losses=tmp_path / "losses.csv",
@@ -99,11 +106,21 @@ def _paths(tmp_path: Path, project_root: Path) -> MonthlyPaths:
             ZoneId.Z3: tmp_path / "purchase_z3.csv",
         },
         purchase_energy_manifest=tmp_path / "purchase_manifest.json",
+        purchase_energy_contract_by_zone={
+            ZoneId.Z2: tmp_path / "purchase_contract_z2.csv",
+            ZoneId.Z3: tmp_path / "purchase_contract_z3.csv",
+        },
+        purchase_energy_contract_manifest=tmp_path / "purchase_contract_manifest.json",
         dvc_interval=tmp_path / "dvc_interval.csv",
         dvc_hour=tmp_path / "dvc_hour.csv",
         dvc_summary=tmp_path / "dvc_summary.json",
         dvc_manifest=tmp_path / "dvc_manifest.json",
         dvc_workbook=tmp_path / "dvc.xlsx",
+        dvc_contract_interval=tmp_path / "dvc_contract_interval.csv",
+        dvc_contract_summary_csv=tmp_path / "dvc_contract_summary.csv",
+        dvc_contract_summary_json=tmp_path / "dvc_contract_summary.json",
+        dvc_contract_reconciliation=tmp_path / "dvc_contract_reconciliation.json",
+        dvc_contract_manifest=tmp_path / "dvc_contract_manifest.json",
         ma_workbook=tmp_path / "ma.xlsx",
         ma_workbook_manifest=tmp_path / "ma_workbook_manifest.json",
         controls_report=tmp_path / "validation_report.json",
@@ -114,13 +131,29 @@ def _paths(tmp_path: Path, project_root: Path) -> MonthlyPaths:
         paths.ma_manifest,
         paths.withdrawals_manifest,
         paths.allocation_manifest,
+        paths.contract_portions_manifest,
         paths.assigned_withdrawals_manifest,
+        paths.assigned_withdrawals_contract_manifest,
         paths.reference_factors_manifest,
         paths.losses_manifest,
         paths.purchase_energy_manifest,
+        paths.purchase_energy_contract_manifest,
         paths.dvc_manifest,
+        paths.dvc_contract_manifest,
     ):
         _write_text(manifest, '{"status":"OK"}\n')
+    _write_text(
+        paths.dvc_contract_reconciliation,
+        json.dumps(
+            {
+                "status": "PASS",
+                "equivalent_energy_delta_mwh": "0",
+                "dvc_delta_usd": "0",
+                "issues": [],
+            }
+        )
+        + "\n",
+    )
     return paths
 
 

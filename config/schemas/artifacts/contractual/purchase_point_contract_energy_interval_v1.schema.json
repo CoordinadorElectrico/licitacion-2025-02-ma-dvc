@@ -1,0 +1,245 @@
+{
+  "$defs": {
+    "AssignmentMethod": {
+      "description": "Método utilizado para atribuir retiros al contrato.",
+      "enum": [
+        "DIRECTO",
+        "ASIGNACION_DX"
+      ],
+      "title": "AssignmentMethod",
+      "type": "string"
+    },
+    "ContractBlock": {
+      "description": "Bloques contractuales vigentes para la Licitación 2025/02.",
+      "enum": [
+        "A",
+        "B",
+        "C"
+      ],
+      "title": "ContractBlock",
+      "type": "string"
+    },
+    "ZoneId": {
+      "description": "Zonas contractuales implementadas por la Licitación 2025/02.",
+      "enum": [
+        "Z2",
+        "Z3"
+      ],
+      "title": "ZoneId",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Energía en punto de compra preservando identidad CNE.",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "artifact_type": {
+      "const": "purchase_point_contract_energy_interval",
+      "default": "purchase_point_contract_energy_interval",
+      "title": "Artifact Type",
+      "type": "string"
+    },
+    "periodo": {
+      "pattern": "^\\d{6}$",
+      "title": "Periodo",
+      "type": "string"
+    },
+    "fecha_operacional": {
+      "format": "date",
+      "title": "Fecha Operacional",
+      "type": "string"
+    },
+    "hora_operacional": {
+      "maximum": 25,
+      "minimum": 1,
+      "title": "Hora Operacional",
+      "type": "integer"
+    },
+    "cuarto_hora": {
+      "maximum": 4,
+      "minimum": 1,
+      "title": "Cuarto Hora",
+      "type": "integer"
+    },
+    "hora_mes_operacional": {
+      "minimum": 1,
+      "title": "Hora Mes Operacional",
+      "type": "integer"
+    },
+    "intervalo_operacional": {
+      "pattern": "^\\d{8}_\\d{2}_[1-4]$",
+      "title": "Intervalo Operacional",
+      "type": "string"
+    },
+    "timestamp_referencia": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Timestamp Referencia"
+    },
+    "timestamp_referencia_ambigua": {
+      "default": false,
+      "title": "Timestamp Referencia Ambigua",
+      "type": "boolean"
+    },
+    "zona": {
+      "$ref": "#/$defs/ZoneId"
+    },
+    "barra_punto_compra": {
+      "minLength": 1,
+      "title": "Barra Punto Compra",
+      "type": "string"
+    },
+    "nombre_corto": {
+      "pattern": "^[A-Z0-9_]+$",
+      "title": "Nombre Corto",
+      "type": "string"
+    },
+    "concesionaria_id": {
+      "pattern": "^[A-Z0-9_]+$",
+      "title": "Concesionaria Id",
+      "type": "string"
+    },
+    "concesionaria_nombre": {
+      "minLength": 1,
+      "title": "Concesionaria Nombre",
+      "type": "string"
+    },
+    "distribuidora_id": {
+      "pattern": "^[A-Z0-9_]+$",
+      "title": "Distribuidora Id",
+      "type": "string"
+    },
+    "grupo_balance_id": {
+      "pattern": "^[A-Z0-9_]+$",
+      "title": "Grupo Balance Id",
+      "type": "string"
+    },
+    "grupo_balance_fuente": {
+      "minLength": 1,
+      "title": "Grupo Balance Fuente",
+      "type": "string"
+    },
+    "bloque_id": {
+      "$ref": "#/$defs/ContractBlock"
+    },
+    "metodo_asignacion": {
+      "$ref": "#/$defs/AssignmentMethod"
+    },
+    "codigo_contrato_cne": {
+      "minLength": 1,
+      "title": "Codigo Contrato Cne",
+      "type": "string"
+    },
+    "suministrador_id": {
+      "pattern": "^[A-Z0-9_]+$",
+      "title": "Suministrador Id",
+      "type": "string"
+    },
+    "suministrador_nombre_fuente": {
+      "minLength": 1,
+      "title": "Suministrador Nombre Fuente",
+      "type": "string"
+    },
+    "participacion_contractual": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Participacion Contractual"
+    },
+    "energia_punto_compra_kwh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Energia Punto Compra Kwh"
+    },
+    "source_rows_count": {
+      "exclusiveMinimum": 0,
+      "title": "Source Rows Count",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "periodo",
+    "fecha_operacional",
+    "hora_operacional",
+    "cuarto_hora",
+    "hora_mes_operacional",
+    "intervalo_operacional",
+    "zona",
+    "barra_punto_compra",
+    "nombre_corto",
+    "concesionaria_id",
+    "concesionaria_nombre",
+    "distribuidora_id",
+    "grupo_balance_id",
+    "grupo_balance_fuente",
+    "bloque_id",
+    "metodo_asignacion",
+    "codigo_contrato_cne",
+    "suministrador_id",
+    "suministrador_nombre_fuente",
+    "participacion_contractual",
+    "energia_punto_compra_kwh",
+    "source_rows_count"
+  ],
+  "title": "purchase_point_contract_energy_interval@1.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:purchase_point_contract_energy_interval@1.0.0",
+  "x-artifact-type": "purchase_point_contract_energy_interval",
+  "x-schema-version": "1.0.0",
+  "x-csv-column-order": [
+    "schema_version",
+    "artifact_type",
+    "periodo",
+    "fecha_operacional",
+    "hora_operacional",
+    "cuarto_hora",
+    "hora_mes_operacional",
+    "intervalo_operacional",
+    "timestamp_referencia",
+    "timestamp_referencia_ambigua",
+    "zona",
+    "barra_punto_compra",
+    "nombre_corto",
+    "concesionaria_id",
+    "concesionaria_nombre",
+    "distribuidora_id",
+    "grupo_balance_id",
+    "grupo_balance_fuente",
+    "bloque_id",
+    "metodo_asignacion",
+    "codigo_contrato_cne",
+    "suministrador_id",
+    "suministrador_nombre_fuente",
+    "participacion_contractual",
+    "energia_punto_compra_kwh",
+    "source_rows_count"
+  ]
+}

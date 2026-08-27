@@ -110,19 +110,30 @@ class MonthlyPaths:
     withdrawals_manifest: Path
     allocation_factors: Path
     allocation_manifest: Path
+    contract_portions: Path
+    contract_portions_manifest: Path
     assigned_withdrawals_by_zone: dict[ZoneId, Path]
     assigned_withdrawals_manifest: Path
+    assigned_withdrawals_contract_by_zone: dict[ZoneId, Path]
+    assigned_withdrawals_contract_manifest: Path
     reference_factors: Path
     reference_factors_manifest: Path
     losses: Path
     losses_manifest: Path
     purchase_energy_by_zone: dict[ZoneId, Path]
     purchase_energy_manifest: Path
+    purchase_energy_contract_by_zone: dict[ZoneId, Path]
+    purchase_energy_contract_manifest: Path
     dvc_interval: Path
     dvc_hour: Path
     dvc_summary: Path
     dvc_manifest: Path
     dvc_workbook: Path
+    dvc_contract_interval: Path
+    dvc_contract_summary_csv: Path
+    dvc_contract_summary_json: Path
+    dvc_contract_reconciliation: Path
+    dvc_contract_manifest: Path
     ma_workbook: Path
     ma_workbook_manifest: Path
     controls_report: Path
@@ -363,6 +374,18 @@ class MonthlyWorkflowBuilder:
                 "factores_asignacion_dx__{yyyymm}__manifest.json",
             )
         ).format(yyyymm=yyyymm)
+        contract_portions = allocation_dir / str(
+            transform_output.get(
+                "contract_portions_filename_template",
+                "porciones_contractuales_cne__{yyyymm}.csv",
+            )
+        ).format(yyyymm=yyyymm)
+        contract_portions_manifest = allocation_dir / str(
+            transform_output.get(
+                "contract_portions_manifest_filename_template",
+                "porciones_contractuales_cne__{yyyymm}__manifest.json",
+            )
+        ).format(yyyymm=yyyymm)
         assigned_dir = (
             processed_dir
             / yyyymm
@@ -388,6 +411,22 @@ class MonthlyWorkflowBuilder:
             transform_output.get(
                 "assigned_15min_manifest_filename_template",
                 "retiros_asignados_15min__{yyyymm}__manifest.json",
+            )
+        ).format(yyyymm=yyyymm)
+        assigned_contract_by_zone = {
+            zone: assigned_dir
+            / str(
+                transform_output.get(
+                    f"{zone.value.lower()}_contract_15min_filename_template",
+                    f"retiros_asignados_cne_15min__{zone.value.lower()}__{{yyyymm}}.csv",
+                )
+            ).format(yyyymm=yyyymm)
+            for zone in (ZoneId.Z2, ZoneId.Z3)
+        }
+        assigned_contract_manifest = assigned_dir / str(
+            transform_output.get(
+                "assigned_contract_manifest_filename_template",
+                "retiros_asignados_cne_15min__{yyyymm}__manifest.json",
             )
         ).format(yyyymm=yyyymm)
 
@@ -525,6 +564,22 @@ class MonthlyWorkflowBuilder:
                 "energia_pto_compra_15min__{yyyymm}__manifest.json",
             )
         ).format(yyyymm=yyyymm)
+        purchase_contract_by_zone = {
+            zone: purchase_dir
+            / str(
+                purchase_output.get(
+                    f"{zone.value.lower()}_contract_15min_filename_template",
+                    f"energia_pto_compra_cne_15min__{zone.value.lower()}__{{yyyymm}}.csv",
+                )
+            ).format(yyyymm=yyyymm)
+            for zone in (ZoneId.Z2, ZoneId.Z3)
+        }
+        purchase_contract_manifest = purchase_dir / str(
+            purchase_output.get(
+                "contract_energy_manifest_filename_template",
+                "energia_pto_compra_cne_15min__{yyyymm}__manifest.json",
+            )
+        ).format(yyyymm=yyyymm)
 
         report_paths = _mapping(self.config.dvc_report.get("paths"))
         report_output = _mapping(self.config.dvc_report.get("output"))
@@ -566,6 +621,36 @@ class MonthlyWorkflowBuilder:
                 "DVC_Licitacion2025_02__{yyyymm}__manifest.json",
             )
         ).format(yyyymm=yyyymm, yymm=yymm)
+        dvc_contract_interval = dvc_reports_dir / str(
+            report_output.get(
+                "dvc_contract_15min_filename_template",
+                "dvc_cne_15min__{yyyymm}.csv",
+            )
+        ).format(yyyymm=yyyymm)
+        dvc_contract_summary_csv = dvc_reports_dir / str(
+            report_output.get(
+                "dvc_contract_summary_csv_template",
+                "dvc_cne_resumen__{yyyymm}.csv",
+            )
+        ).format(yyyymm=yyyymm)
+        dvc_contract_summary_json = dvc_reports_dir / str(
+            report_output.get(
+                "dvc_contract_summary_json_template",
+                "dvc_cne_resumen__{yyyymm}.json",
+            )
+        ).format(yyyymm=yyyymm)
+        dvc_contract_reconciliation = dvc_reports_dir / str(
+            report_output.get(
+                "dvc_contract_reconciliation_template",
+                "dvc_cne_conciliacion__{yyyymm}.json",
+            )
+        ).format(yyyymm=yyyymm)
+        dvc_contract_manifest = dvc_reports_dir / str(
+            report_output.get(
+                "dvc_contract_manifest_template",
+                "dvc_cne__{yyyymm}__manifest.json",
+            )
+        ).format(yyyymm=yyyymm)
         validation_dir = reports_dir / "validation" / yyyymm
         controls_report = validation_dir / "validation_report.json"
         controls_report_csv = validation_dir / "validation_report.csv"
@@ -598,19 +683,30 @@ class MonthlyWorkflowBuilder:
             withdrawals_manifest=withdrawals_manifest,
             allocation_factors=allocation_factors,
             allocation_manifest=allocation_manifest,
+            contract_portions=contract_portions,
+            contract_portions_manifest=contract_portions_manifest,
             assigned_withdrawals_by_zone=assigned_by_zone,
             assigned_withdrawals_manifest=assigned_manifest,
+            assigned_withdrawals_contract_by_zone=assigned_contract_by_zone,
+            assigned_withdrawals_contract_manifest=assigned_contract_manifest,
             reference_factors=reference_factors,
             reference_factors_manifest=reference_factors_manifest,
             losses=losses,
             losses_manifest=losses_manifest,
             purchase_energy_by_zone=purchase_energy_by_zone,
             purchase_energy_manifest=purchase_energy_manifest,
+            purchase_energy_contract_by_zone=purchase_contract_by_zone,
+            purchase_energy_contract_manifest=purchase_contract_manifest,
             dvc_interval=dvc_interval,
             dvc_hour=dvc_hour,
             dvc_summary=dvc_summary,
             dvc_manifest=dvc_manifest,
             dvc_workbook=dvc_workbook,
+            dvc_contract_interval=dvc_contract_interval,
+            dvc_contract_summary_csv=dvc_contract_summary_csv,
+            dvc_contract_summary_json=dvc_contract_summary_json,
+            dvc_contract_reconciliation=dvc_contract_reconciliation,
+            dvc_contract_manifest=dvc_contract_manifest,
             ma_workbook=ma_workbook,
             ma_workbook_manifest=ma_workbook_manifest,
             controls_report=controls_report,
@@ -743,19 +839,34 @@ class MonthlyWorkflowBuilder:
                         str(self.config.dvc_transform_withdrawals_path),
                         *log_arg,
                     ),
+                    self._command(
+                        "generar_porciones_contractuales_cne",
+                        "generar_porciones_contractuales_cne.py",
+                        "Desagrega el factor mensual por código CNE y suministrador.",
+                        *period_arg,
+                        "--config",
+                        str(self.config.dvc_transform_withdrawals_path),
+                        *log_arg,
+                    ),
                 ),
                 inputs=(
                     self.paths.owners_master,
                     self.paths.contractual_dimensions,
                     self.paths.assignment_dx,
                 ),
-                outputs=(self.paths.allocation_factors, self.paths.allocation_manifest),
+                outputs=(
+                    self.paths.allocation_factors,
+                    self.paths.allocation_manifest,
+                    self.paths.contract_portions,
+                    self.paths.contract_portions_manifest,
+                ),
                 signature_inputs=(
                     *common_signature,
                     self.paths.owners_master,
                     self.paths.contractual_dimensions,
                     self.paths.assignment_dx,
                     scripts_dir / "calcular_factores_asignacion_dx.py",
+                    scripts_dir / "generar_porciones_contractuales_cne.py",
                 ),
             ),
             StageDefinition(
@@ -773,15 +884,27 @@ class MonthlyWorkflowBuilder:
                         *contract_arg,
                         *log_arg,
                     ),
+                    self._command(
+                        "construir_retiros_asignados_cne_15min",
+                        "construir_retiros_asignados_cne_15min.py",
+                        "Conserva código CNE y suministrador antes del routing FR.",
+                        *period_arg,
+                        "--config",
+                        str(self.config.dvc_transform_withdrawals_path),
+                        *log_arg,
+                    ),
                 ),
                 inputs=(
                     self.paths.withdrawals,
                     self.paths.allocation_factors,
                     self.paths.owners_master,
+                    self.paths.contract_portions,
                 ),
                 outputs=(
                     *self.paths.assigned_withdrawals_by_zone.values(),
                     self.paths.assigned_withdrawals_manifest,
+                    *self.paths.assigned_withdrawals_contract_by_zone.values(),
+                    self.paths.assigned_withdrawals_contract_manifest,
                 ),
                 signature_inputs=(
                     *common_signature,
@@ -789,6 +912,8 @@ class MonthlyWorkflowBuilder:
                     self.paths.allocation_factors,
                     self.paths.owners_master,
                     scripts_dir / "construir_retiros_asignados_15min.py",
+                    scripts_dir / "construir_retiros_asignados_cne_15min.py",
+                    self.paths.contract_portions,
                 ),
             ),
             StageDefinition(
@@ -843,19 +968,21 @@ class MonthlyWorkflowBuilder:
                 description="Aplica FR, restricciones y pérdidas por intervalo.",
                 commands=(
                     self._command(
-                        "construir_energia_punto_compra_15min",
-                        "construir_energia_punto_compra_15min.py",
-                        "Construye energía por punto de compra en 15min.",
+                        "construir_energia_punto_compra_cne_15min",
+                        "construir_energia_punto_compra_cne_15min.py",
+                        "Rutea FR y pérdidas conservando la identidad contractual CNE.",
                         *period_arg,
                         "--config",
                         str(self.config.dvc_purchase_point_path),
+                        "--transform-config",
+                        str(self.config.dvc_transform_withdrawals_path),
                         *contract_arg,
                         *log_arg,
                     ),
                 ),
                 inputs=(
-                    *self.paths.assigned_withdrawals_by_zone.values(),
-                    self.paths.allocation_factors,
+                    *self.paths.assigned_withdrawals_contract_by_zone.values(),
+                    self.paths.contract_portions,
                     self.paths.owners_master,
                     self.paths.withdrawal_bar_dictionary,
                     self.paths.purchase_points,
@@ -866,18 +993,19 @@ class MonthlyWorkflowBuilder:
                 outputs=(
                     *self.paths.purchase_energy_by_zone.values(),
                     self.paths.purchase_energy_manifest,
+                    *self.paths.purchase_energy_contract_by_zone.values(),
+                    self.paths.purchase_energy_contract_manifest,
                 ),
                 signature_inputs=(
                     *common_signature,
-                    *self.paths.assigned_withdrawals_by_zone.values(),
-                    self.paths.allocation_factors,
-                    self.paths.owners_master,
+                    *self.paths.assigned_withdrawals_contract_by_zone.values(),
+                    self.paths.contract_portions,
                     self.paths.withdrawal_bar_dictionary,
                     self.paths.purchase_points,
                     self.paths.cge_restrictions,
                     self.paths.reference_factors,
                     self.paths.losses,
-                    scripts_dir / "construir_energia_punto_compra_15min.py",
+                    scripts_dir / "construir_energia_punto_compra_cne_15min.py",
                 ),
             ),
             StageDefinition(
@@ -886,12 +1014,14 @@ class MonthlyWorkflowBuilder:
                 description="Valoriza DVC 15min y consolida por hora operacional.",
                 commands=(
                     self._command(
-                        "generar_reporte_dvc_excel",
-                        "generar_reporte_dvc_excel.py",
-                        "Calcula DVC y genera sus salidas técnicas.",
+                        "generar_dvc_cne",
+                        "generar_dvc_cne.py",
+                        "Valoriza cada identidad CNE y deriva las salidas DVC agregadas.",
                         *period_arg,
                         "--config",
                         str(self.config.dvc_report_path),
+                        "--purchase-config",
+                        str(self.config.dvc_purchase_point_path),
                         *contract_arg,
                         *log_arg,
                     ),
@@ -899,6 +1029,7 @@ class MonthlyWorkflowBuilder:
                 inputs=(
                     *self.paths.ma_by_zone.values(),
                     *self.paths.purchase_energy_by_zone.values(),
+                    *self.paths.purchase_energy_contract_by_zone.values(),
                     self.paths.modulation_dataset,
                 ),
                 outputs=(
@@ -907,13 +1038,19 @@ class MonthlyWorkflowBuilder:
                     self.paths.dvc_summary,
                     self.paths.dvc_manifest,
                     self.paths.dvc_workbook,
+                    self.paths.dvc_contract_interval,
+                    self.paths.dvc_contract_summary_csv,
+                    self.paths.dvc_contract_summary_json,
+                    self.paths.dvc_contract_reconciliation,
+                    self.paths.dvc_contract_manifest,
                 ),
                 signature_inputs=(
                     *common_signature,
                     *self.paths.ma_by_zone.values(),
                     *self.paths.purchase_energy_by_zone.values(),
+                    *self.paths.purchase_energy_contract_by_zone.values(),
                     self.paths.modulation_dataset,
-                    scripts_dir / "generar_reporte_dvc_excel.py",
+                    scripts_dir / "generar_dvc_cne.py",
                 ),
             ),
             StageDefinition(
@@ -928,8 +1065,11 @@ class MonthlyWorkflowBuilder:
                     *self.paths.ma_by_zone.values(),
                     *self.paths.assigned_withdrawals_by_zone.values(),
                     *self.paths.purchase_energy_by_zone.values(),
+                    *self.paths.purchase_energy_contract_by_zone.values(),
                     self.paths.dvc_interval,
                     self.paths.dvc_hour,
+                    self.paths.dvc_contract_interval,
+                    self.paths.dvc_contract_reconciliation,
                 ),
                 outputs=(),
                 signature_inputs=(
@@ -937,8 +1077,11 @@ class MonthlyWorkflowBuilder:
                     *self.paths.ma_by_zone.values(),
                     *self.paths.assigned_withdrawals_by_zone.values(),
                     *self.paths.purchase_energy_by_zone.values(),
+                    *self.paths.purchase_energy_contract_by_zone.values(),
                     self.paths.dvc_interval,
                     self.paths.dvc_hour,
+                    self.paths.dvc_contract_interval,
+                    self.paths.dvc_contract_reconciliation,
                 ),
                 internal_action=InternalAction.CONTROLS,
             ),
