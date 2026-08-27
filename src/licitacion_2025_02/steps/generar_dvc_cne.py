@@ -4,7 +4,8 @@
 from __future__ import annotations
 
 import argparse
-import tracemalloc
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from collections import defaultdict
 from decimal import Decimal
 from pathlib import Path
@@ -13,9 +14,14 @@ from typing import Any
 
 from openpyxl import Workbook
 
+from licitacion_2025_02.application.contractual_dvc_fast_path import (
+    ContractualDvcZoneResult,
+    ContractualDvcZoneTask,
+    run_contractual_dvc_zone,
+)
 from licitacion_2025_02.application.contractual_dvc_service import (
+    ContractSummaryAccumulator,
     DvcV2Accumulator,
-    value_contract_dvc_row,
 )
 from licitacion_2025_02.application.dvc_fast_path import (
     CompiledModulation,
@@ -43,14 +49,17 @@ from licitacion_2025_02.infrastructure.config import (
     load_json,
     write_json_atomic,
 )
-from licitacion_2025_02.infrastructure.contractual_artifact_io import (
-    iter_contractual_csv,
-    write_contractual_csv_atomic,
+from licitacion_2025_02.infrastructure.contractual_fast_io import (
+    concatenate_contractual_csv_atomic,
 )
 from licitacion_2025_02.infrastructure.csv_io import normalize_text, write_csv
 from licitacion_2025_02.infrastructure.hashing import sha256_file
 from licitacion_2025_02.infrastructure.logging import configure_logging
 from licitacion_2025_02.infrastructure.paths import find_project_root, resolve_path
+from licitacion_2025_02.infrastructure.process_memory import (
+    effective_worker_count,
+    peak_rss_bytes,
+)
 from licitacion_2025_02.infrastructure.workbook_io import save_workbook_atomic
 from licitacion_2025_02.steps.generar_reporte_dvc_excel import (
     CALENDAR_VALIDATION_FIELDS,
@@ -337,69 +346,74 @@ def main() -> None:
     detail_path = report_dir / str(
         out.get("dvc_contract_15min_filename_template", "dvc_cne_15min__{yyyymm}.csv")
     ).format(yyyymm=yyyymm)
-    reconciliation_acc: defaultdict[
-        tuple[str, str, str], tuple[Decimal, Decimal]
-    ] = defaultdict(lambda: (Decimal("0"), Decimal("0")))
     dvc_v2_accumulator = DvcV2Accumulator()
-    summary_acc: defaultdict[tuple[str, str, str, str], dict[str, Any]] = defaultdict(
-        lambda: {
-            "energy_z2": Decimal("0"),
-            "energy_z3": Decimal("0"),
-            "dvc_z2": Decimal("0"),
-            "dvc_z3": Decimal("0"),
-            "blocks": set(),
-            "owners": set(),
-        }
-    )
+    summary_accumulator = ContractSummaryAccumulator()
 
-    tracemalloc.start()
+    performance_cfg = cfg.get("performance") or {}
+    progress_every_rows = int(performance_cfg.get("progress_every_rows", 100_000))
+    validate_first_rows = int(performance_cfg.get("validate_first_rows", 32))
+    validate_every_rows = int(performance_cfg.get("validate_every_rows", 100_000))
+    io_buffer_bytes = int(performance_cfg.get("io_buffer_bytes", 16 * 1024 * 1024))
+    batch_rows = int(performance_cfg.get("batch_rows", 16_384))
+    requested_workers = int(performance_cfg.get("contractual_zone_workers", 2))
+    worker_count = effective_worker_count(requested_workers, upper_bound=2)
+
     started = perf_counter()
-
-    def detail_records():
-        for zone in (ZoneId.Z2, ZoneId.Z3):
-            for purchase_row in iter_contractual_csv(
-                contract_energy_paths[zone],
-                PurchasePointContractEnergyV1,
+    tasks: list[ContractualDvcZoneTask] = []
+    temporary_details: dict[str, Path] = {}
+    for zone in (ZoneId.Z2, ZoneId.Z3):
+        temporary = detail_path.with_name(
+            f".{detail_path.name}.{zone.value.lower()}.fragment.csv"
+        )
+        temporary.unlink(missing_ok=True)
+        temporary_details[zone.value] = temporary
+        tasks.append(
+            ContractualDvcZoneTask(
+                zone=zone.value,
+                input_path=str(contract_energy_paths[zone]),
+                detail_path=str(temporary),
                 delimiter=delimiter,
-            ):
-                dvc_row = value_contract_dvc_row(
-                    purchase_row,
-                    mai_by_zone_interval=mai_decimal,
-                    modulations_by_zone_bar=compiled,
-                    methodology=METHODOLOGY_ID,
-                )
-                reconciliation_key = (
-                    dvc_row.zona.value,
-                    dvc_row.intervalo_operacional,
-                    normalize_text(dvc_row.barra_punto_compra),
-                )
-                energy, dvc = reconciliation_acc[reconciliation_key]
-                reconciliation_acc[reconciliation_key] = (
-                    energy + dvc_row.energia_equivalente_mwh,
-                    dvc + dvc_row.dvc_usd,
-                )
-                dvc_v2_accumulator.add(dvc_row)
+                encoding=encoding,
+                methodology=METHODOLOGY_ID,
+                mai_by_zone_interval=mai_decimal,
+                modulations_by_zone_bar=compiled,
+                progress_every_rows=progress_every_rows,
+                validate_first_rows=validate_first_rows,
+                validate_every_rows=validate_every_rows,
+                io_buffer_bytes=io_buffer_bytes,
+                batch_rows=batch_rows,
+            )
+        )
 
-                summary_key = (
-                    dvc_row.concesionaria_id,
-                    dvc_row.concesionaria_nombre,
-                    dvc_row.codigo_contrato_cne,
-                    dvc_row.suministrador_nombre_fuente,
-                )
-                summary_item = summary_acc[summary_key]
-                suffix = dvc_row.zona.value.lower()
-                summary_item[f"energy_{suffix}"] += dvc_row.energia_equivalente_mwh
-                summary_item[f"dvc_{suffix}"] += dvc_row.dvc_usd
-                summary_item["blocks"].add(dvc_row.bloque_id.value)
-                summary_item["owners"].add(dvc_row.nombre_corto)
-                yield dvc_row
+    zone_results: list[ContractualDvcZoneResult] = []
+    try:
+        if worker_count == 1:
+            zone_results = [run_contractual_dvc_zone(task) for task in tasks]
+        else:
+            with ProcessPoolExecutor(
+                max_workers=worker_count,
+                mp_context=get_context("spawn"),
+            ) as executor:
+                futures = [executor.submit(run_contractual_dvc_zone, task) for task in tasks]
+                zone_results = [future.result() for future in futures]
 
-    detail_write = write_contractual_csv_atomic(
-        detail_path,
-        DVCContractIntervalV1,
-        detail_records(),
-        delimiter=delimiter,
-    )
+        result_by_zone = {result.zone: result for result in zone_results}
+        ordered_results = [result_by_zone[ZoneId.Z2.value], result_by_zone[ZoneId.Z3.value]]
+        detail_write = concatenate_contractual_csv_atomic(
+            detail_path,
+            DVCContractIntervalV1,
+            [Path(result.detail_path) for result in ordered_results],
+            row_counts=[result.write_metrics.rows for result in ordered_results],
+            delimiter=delimiter,
+            encoding=encoding,
+            io_buffer_bytes=io_buffer_bytes,
+        )
+        for result in ordered_results:
+            dvc_v2_accumulator.merge(result.dvc_accumulator)
+            summary_accumulator.merge(result.summary_accumulator)
+    finally:
+        for temporary in temporary_details.values():
+            temporary.unlink(missing_ok=True)
 
     aggregate_models = dvc_v2_accumulator.rows()
     aggregate_rows_by_zone: dict[ZoneId, list[dict[str, Any]]] = {
@@ -414,7 +428,7 @@ def main() -> None:
     ]
 
     reconciliation = _reconcile_detail(
-        detail=dict(reconciliation_acc),
+        detail=dvc_v2_accumulator.totals_by_key(),
         aggregate_rows=aggregate_rows,
     )
     reconciliation["periodo"] = yyyymm
@@ -451,7 +465,7 @@ def main() -> None:
         atomic=True,
     )
 
-    cne_summary = _summary_rows(dict(summary_acc))
+    cne_summary = summary_accumulator.rows()
     cne_summary_csv = report_dir / str(
         out.get("dvc_contract_summary_csv_template", "dvc_cne_resumen__{yyyymm}.csv")
     ).format(yyyymm=yyyymm)
@@ -586,9 +600,10 @@ def main() -> None:
             "contractual_identity_preserved_until_dvc": True,
             "aggregate_v2_derivation": "sum_after_contractual_dvc_valuation",
             "performance": {
-                "valuation_engine": "contractual_cne_decimal_stream_v1",
+                "valuation_engine": "contractual_cne_positional_decimal_parallel_v3",
                 "validate_first_rows": 32,
-                "validate_every_rows": 10_000,
+                "validate_every_rows": validate_every_rows,
+                "zone_workers": worker_count,
             },
             "sign_convention": {
                 **SIGN_CONVENTION,
@@ -760,8 +775,8 @@ def main() -> None:
     ).format(yyyymm=yyyymm, yymm=yymm)
     save_workbook_atomic(wb, workbook_path)
 
-    _current, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    child_peak = max((result.peak_rss_bytes for result in zone_results), default=0)
+    peak = max(peak_rss_bytes(), child_peak)
     elapsed = max(perf_counter() - started, 1e-9)
     contract_manifest_path = report_dir / str(
         out.get("dvc_contract_manifest_template", "dvc_cne__{yyyymm}__manifest.json")
@@ -813,8 +828,25 @@ def main() -> None:
         "metrics": {
             **summary["metrics"],
             "elapsed_seconds_contractual_dvc": elapsed,
-            "peak_memory_bytes_tracemalloc": peak,
+            "peak_memory_bytes_rss": peak,
+            "contractual_zone_workers": worker_count,
+            "contractual_zone_metrics": {
+                result.zone: {
+                    "rows": result.fast_metrics.rows_input,
+                    "elapsed_seconds": result.fast_metrics.elapsed_seconds,
+                    "rows_per_second": result.fast_metrics.rows_per_second,
+                    "detail_write_seconds": result.write_metrics.elapsed_seconds,
+                    "peak_rss_bytes": result.peak_rss_bytes,
+                }
+                for result in zone_results
+            },
             "contract_detail_size_bytes": detail_write.size_bytes,
+            "contract_detail_write_seconds": detail_write.elapsed_seconds,
+            "contract_detail_rows_per_second": detail_write.rows_per_second,
+            "contract_input_rows_z2": result_by_zone[ZoneId.Z2.value].fast_metrics.rows_input,
+            "contract_input_rows_z3": result_by_zone[ZoneId.Z3.value].fast_metrics.rows_input,
+            "contract_valuation_seconds_z2": result_by_zone[ZoneId.Z2.value].fast_metrics.elapsed_seconds,
+            "contract_valuation_seconds_z3": result_by_zone[ZoneId.Z3.value].fast_metrics.elapsed_seconds,
         },
         "operational_calendar": summary["operational_calendar"],
         "references": summary["references"],
@@ -836,7 +868,7 @@ def main() -> None:
     print(f"DVC CNE PASS · periodo={yyyymm}")
     print(f"DVC total US$: {hourly_metrics['dvc_total_usd']}")
     print(f"Energía equivalente MWh: {hourly_metrics['energia_eq_total_mwh']}")
-    print(f"Peak tracemalloc MiB: {peak / 1024 / 1024:.1f}")
+    print(f"Peak RSS MiB: {peak / 1024 / 1024:.1f}")
 
 
 if __name__ == "__main__":

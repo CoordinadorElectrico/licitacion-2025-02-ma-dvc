@@ -12,11 +12,13 @@ import json
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 from ..domain.artifacts import DVCIntervalV2, RetiroAsignadoIntervalV2
+from ..domain.contract import ZoneId
 from ..domain.contractual_artifacts import (
     AssignedWithdrawalContractV1,
     ContractPortionV1,
@@ -40,49 +42,172 @@ ENERGY_TOLERANCE = Decimal("1e-6")
 DVC_TOLERANCE = Decimal("0.01")
 
 
+@dataclass(frozen=True, slots=True)
+class _DvcAggregateSample:
+    periodo: str
+    fecha_operacional: date
+    hora_operacional: int
+    cuarto_hora: int
+    hora_mes_operacional: int
+    intervalo_operacional: str
+    timestamp_referencia: str | None
+    timestamp_referencia_ambigua: bool
+    zona: ZoneId
+    barra_punto_compra: str
+    fm_punto_compra: Decimal
+    fm_punto_oferta: Decimal
+    factor_modulacion: Decimal
+    mai_usd_mwh: Decimal
+    metodologia_calculo: str
+
+
 class DvcV2Accumulator:
-    """Agrega el DVC v2 únicamente después de valorizar cada identidad CNE."""
+    """Agrega DVC v2 después de valorizar cada identidad CNE."""
 
     def __init__(self) -> None:
         self._rows: dict[tuple[str, str, str], dict[str, Any]] = {}
 
-    def add(self, row: DVCContractIntervalV1) -> None:
+    def add_values(
+        self,
+        *,
+        periodo: str,
+        fecha_operacional: date | str,
+        hora_operacional: int,
+        cuarto_hora: int,
+        hora_mes_operacional: int,
+        intervalo_operacional: str,
+        timestamp_referencia: str | None,
+        timestamp_referencia_ambigua: bool,
+        zona: ZoneId | str,
+        barra_punto_compra: str,
+        energia_punto_compra_kwh: Decimal,
+        fm_punto_compra: Decimal,
+        fm_punto_oferta: Decimal,
+        factor_modulacion: Decimal,
+        energia_equivalente_mwh: Decimal,
+        mai_usd_mwh: Decimal,
+        dvc_usd: Decimal,
+        source_rows_count: int,
+        metodologia_calculo: str,
+    ) -> None:
+        zone_text = zona.value if isinstance(zona, ZoneId) else str(zona).upper()
         key = (
-            row.zona.value,
-            row.intervalo_operacional,
-            normalize_text(row.barra_punto_compra),
+            zone_text,
+            intervalo_operacional,
+            normalize_text(barra_punto_compra),
         )
         item = self._rows.get(key)
         if item is None:
             self._rows[key] = {
-                "sample": row,
-                "energia_punto_compra_kwh": row.energia_punto_compra_kwh,
-                "energia_equivalente_mwh": row.energia_equivalente_mwh,
-                "dvc_usd": row.dvc_usd,
-                "source_rows_count": row.source_rows_count,
+                "sample": _DvcAggregateSample(
+                    periodo=periodo,
+                    fecha_operacional=(
+                        fecha_operacional
+                        if isinstance(fecha_operacional, date)
+                        else date.fromisoformat(fecha_operacional)
+                    ),
+                    hora_operacional=hora_operacional,
+                    cuarto_hora=cuarto_hora,
+                    hora_mes_operacional=hora_mes_operacional,
+                    intervalo_operacional=intervalo_operacional,
+                    timestamp_referencia=timestamp_referencia,
+                    timestamp_referencia_ambigua=timestamp_referencia_ambigua,
+                    zona=zona if isinstance(zona, ZoneId) else ZoneId(zone_text),
+                    barra_punto_compra=barra_punto_compra,
+                    fm_punto_compra=fm_punto_compra,
+                    fm_punto_oferta=fm_punto_oferta,
+                    factor_modulacion=factor_modulacion,
+                    mai_usd_mwh=mai_usd_mwh,
+                    metodologia_calculo=metodologia_calculo,
+                ),
+                "energia_punto_compra_kwh": energia_punto_compra_kwh,
+                "energia_equivalente_mwh": energia_equivalente_mwh,
+                "dvc_usd": dvc_usd,
+                "source_rows_count": source_rows_count,
             }
             return
 
-        sample: DVCContractIntervalV1 = item["sample"]
+        sample: _DvcAggregateSample = item["sample"]
         if (
-            row.fm_punto_compra != sample.fm_punto_compra
-            or row.fm_punto_oferta != sample.fm_punto_oferta
-            or row.factor_modulacion != sample.factor_modulacion
-            or row.mai_usd_mwh != sample.mai_usd_mwh
+            fm_punto_compra != sample.fm_punto_compra
+            or fm_punto_oferta != sample.fm_punto_oferta
+            or factor_modulacion != sample.factor_modulacion
+            or mai_usd_mwh != sample.mai_usd_mwh
         ):
             raise DataContractError(
                 f"Una llave DVC agregada recibió factores o MA incompatibles: {key}."
             )
-        item["energia_punto_compra_kwh"] += row.energia_punto_compra_kwh
-        item["energia_equivalente_mwh"] += row.energia_equivalente_mwh
-        item["dvc_usd"] += row.dvc_usd
-        item["source_rows_count"] += row.source_rows_count
+        item["energia_punto_compra_kwh"] += energia_punto_compra_kwh
+        item["energia_equivalente_mwh"] += energia_equivalente_mwh
+        item["dvc_usd"] += dvc_usd
+        item["source_rows_count"] += source_rows_count
+
+    def add(self, row: DVCContractIntervalV1) -> None:
+        self.add_values(
+            periodo=row.periodo,
+            fecha_operacional=row.fecha_operacional,
+            hora_operacional=row.hora_operacional,
+            cuarto_hora=row.cuarto_hora,
+            hora_mes_operacional=row.hora_mes_operacional,
+            intervalo_operacional=row.intervalo_operacional,
+            timestamp_referencia=row.timestamp_referencia,
+            timestamp_referencia_ambigua=row.timestamp_referencia_ambigua,
+            zona=row.zona,
+            barra_punto_compra=row.barra_punto_compra,
+            energia_punto_compra_kwh=row.energia_punto_compra_kwh,
+            fm_punto_compra=row.fm_punto_compra,
+            fm_punto_oferta=row.fm_punto_oferta,
+            factor_modulacion=row.factor_modulacion,
+            energia_equivalente_mwh=row.energia_equivalente_mwh,
+            mai_usd_mwh=row.mai_usd_mwh,
+            dvc_usd=row.dvc_usd,
+            source_rows_count=row.source_rows_count,
+            metodologia_calculo=row.metodologia_calculo,
+        )
+
+    def totals_by_key(self) -> dict[tuple[str, str, str], tuple[Decimal, Decimal]]:
+        """Totales exactos ya acumulados, reutilizables para conciliación."""
+
+        return {
+            key: (item["energia_equivalente_mwh"], item["dvc_usd"])
+            for key, item in self._rows.items()
+        }
+
+    def merge(self, other: DvcV2Accumulator) -> None:
+        """Fusiona un acumulador de otra zona/proceso sin perder precisión."""
+
+        for key, incoming in other._rows.items():
+            current = self._rows.get(key)
+            if current is None:
+                self._rows[key] = {
+                    "sample": incoming["sample"],
+                    "energia_punto_compra_kwh": incoming["energia_punto_compra_kwh"],
+                    "energia_equivalente_mwh": incoming["energia_equivalente_mwh"],
+                    "dvc_usd": incoming["dvc_usd"],
+                    "source_rows_count": incoming["source_rows_count"],
+                }
+                continue
+            sample: _DvcAggregateSample = current["sample"]
+            incoming_sample: _DvcAggregateSample = incoming["sample"]
+            if (
+                incoming_sample.fm_punto_compra != sample.fm_punto_compra
+                or incoming_sample.fm_punto_oferta != sample.fm_punto_oferta
+                or incoming_sample.factor_modulacion != sample.factor_modulacion
+                or incoming_sample.mai_usd_mwh != sample.mai_usd_mwh
+            ):
+                raise DataContractError(
+                    f"Una llave DVC agregada recibió factores o MA incompatibles: {key}."
+                )
+            current["energia_punto_compra_kwh"] += incoming["energia_punto_compra_kwh"]
+            current["energia_equivalente_mwh"] += incoming["energia_equivalente_mwh"]
+            current["dvc_usd"] += incoming["dvc_usd"]
+            current["source_rows_count"] += incoming["source_rows_count"]
 
     def rows(self) -> tuple[DVCIntervalV2, ...]:
         output: list[DVCIntervalV2] = []
         for key in sorted(self._rows):
             item = self._rows[key]
-            sample: DVCContractIntervalV1 = item["sample"]
+            sample: _DvcAggregateSample = item["sample"]
             output.append(
                 DVCIntervalV2(
                     periodo=sample.periodo,
@@ -107,6 +232,105 @@ class DvcV2Accumulator:
                 )
             )
         return tuple(output)
+
+
+class ContractSummaryAccumulator:
+    """Acumula el resumen CNE sin materializar el detalle contractual."""
+
+    def __init__(self) -> None:
+        self._rows: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+
+    @staticmethod
+    def _empty_item() -> dict[str, Any]:
+        return {
+            "energy_z2": Decimal("0"),
+            "energy_z3": Decimal("0"),
+            "dvc_z2": Decimal("0"),
+            "dvc_z3": Decimal("0"),
+            "blocks": set(),
+            "owners": set(),
+        }
+
+    def add_values(
+        self,
+        *,
+        concesionaria_id: str,
+        concesionaria_nombre: str,
+        codigo_contrato_cne: str,
+        suministrador_nombre_fuente: str,
+        zona: ZoneId,
+        bloque_id: str,
+        nombre_corto: str,
+        energia_equivalente_mwh: Decimal,
+        dvc_usd: Decimal,
+    ) -> None:
+        key = (
+            concesionaria_id,
+            concesionaria_nombre,
+            codigo_contrato_cne,
+            suministrador_nombre_fuente,
+        )
+        item = self._rows.get(key)
+        if item is None:
+            item = self._empty_item()
+            self._rows[key] = item
+        suffix = zona.value.lower()
+        item[f"energy_{suffix}"] += energia_equivalente_mwh
+        item[f"dvc_{suffix}"] += dvc_usd
+        item["blocks"].add(bloque_id)
+        item["owners"].add(nombre_corto)
+
+    def add(self, row: DVCContractIntervalV1) -> None:
+        self.add_values(
+            concesionaria_id=row.concesionaria_id,
+            concesionaria_nombre=row.concesionaria_nombre,
+            codigo_contrato_cne=row.codigo_contrato_cne,
+            suministrador_nombre_fuente=row.suministrador_nombre_fuente,
+            zona=row.zona,
+            bloque_id=row.bloque_id.value,
+            nombre_corto=row.nombre_corto,
+            energia_equivalente_mwh=row.energia_equivalente_mwh,
+            dvc_usd=row.dvc_usd,
+        )
+
+    def merge(self, other: ContractSummaryAccumulator) -> None:
+        """Fusiona acumuladores de zonas/procesos independientes."""
+
+        for key, incoming in other._rows.items():
+            current = self._rows.get(key)
+            if current is None:
+                current = self._empty_item()
+                self._rows[key] = current
+            for field in ("energy_z2", "energy_z3", "dvc_z2", "dvc_z3"):
+                current[field] += incoming[field]
+            current["blocks"].update(incoming["blocks"])
+            current["owners"].update(incoming["owners"])
+
+    def rows(self) -> list[dict[str, Any]]:
+        output: list[dict[str, Any]] = []
+        for key, item in sorted(self._rows.items()):
+            concession_id, concession_name, code, supplier = key
+            energy_z2: Decimal = item["energy_z2"]
+            energy_z3: Decimal = item["energy_z3"]
+            dvc_z2: Decimal = item["dvc_z2"]
+            dvc_z3: Decimal = item["dvc_z3"]
+            output.append(
+                {
+                    "concesionaria_id": concession_id,
+                    "concesionaria_nombre": concession_name,
+                    "codigo_contrato_cne": code,
+                    "suministrador": supplier,
+                    "energia_equivalente_z2_mwh": decimal_to_text(energy_z2),
+                    "energia_equivalente_z3_mwh": decimal_to_text(energy_z3),
+                    "energia_equivalente_total_mwh": decimal_to_text(energy_z2 + energy_z3),
+                    "dvc_z2_usd": decimal_to_text(dvc_z2),
+                    "dvc_z3_usd": decimal_to_text(dvc_z3),
+                    "dvc_total_usd": decimal_to_text(dvc_z2 + dvc_z3),
+                    "bloques_incluidos": ",".join(sorted(item["blocks"])),
+                    "nombres_cortos": ",".join(sorted(item["owners"])),
+                }
+            )
+        return output
 
 
 @dataclass(frozen=True, slots=True)
@@ -626,6 +850,7 @@ def write_summary_json(path: Path, payload: Mapping[str, Any]) -> None:
 
 
 __all__ = [
+    "ContractSummaryAccumulator",
     "ContractualReconciliation",
     "DvcV2Accumulator",
     "build_contract_portions",
