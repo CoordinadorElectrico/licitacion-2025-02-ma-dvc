@@ -25,6 +25,22 @@ from ..domain.runs import PublicationRecord, RunManifest
 from ..domain.validation import ValidationReport
 from ..infrastructure.config import write_json_atomic
 from ..infrastructure.package_io import canonicalize_zip_container
+from .reporting import (
+    DVC_NUMBER_FORMAT,
+    ENERGY_NUMBER_FORMAT,
+    HOURS_NUMBER_FORMAT,
+    PRICE_NUMBER_FORMAT,
+    aggregate_cne_block_rows,
+    aggregate_distributor_rows,
+    configure_sheet_view,
+    configure_workbook_views,
+    expected_ma_intervals,
+    read_csv_rows,
+    validate_cne_totals,
+    write_cne_sheets,
+    write_ma_interval_sheet,
+)
+from .reporting.official_workbook_validation import require_official_workbook
 
 _DELIMITER = ";"
 _MAX_DETAIL_ROWS = 1_000_000
@@ -76,6 +92,10 @@ class OfficialReportSources:
     dvc_interval: Path
     dvc_hour: Path
     dvc_summary: Path
+    dvc_contract_interval: Path
+    dvc_contract_summary_csv: Path
+    dvc_contract_summary_json: Path
+    dvc_contract_reconciliation: Path
     validation_report: Path
     contract: Path
     tender: Path
@@ -89,8 +109,10 @@ class OfficialReportResult:
     ma_hourly_csv: Path
     regulated_energy_csv: Path
     equivalent_energy_csv: Path
+    cne_distributor_csv: Path
     parameters_json: Path
     controls_json: Path
+    presentation_validation_json: Path
     workbook_sheet_names: tuple[str, ...]
     row_counts: dict[str, int]
     economic_summary: dict[str, Any]
@@ -162,6 +184,10 @@ def discover_official_report_sources(
         dvc_interval=_single(root, f"dvc_15min__{yyyymm}.csv"),
         dvc_hour=_single(root, f"dvc_horario__{yyyymm}.csv"),
         dvc_summary=dvc_summary,
+        dvc_contract_interval=_single(root, f"dvc_cne_15min__{yyyymm}.csv"),
+        dvc_contract_summary_csv=_single(root, f"dvc_cne_resumen__{yyyymm}.csv"),
+        dvc_contract_summary_json=_single(root, f"dvc_cne_resumen__{yyyymm}.json"),
+        dvc_contract_reconciliation=_single(root, f"dvc_cne_conciliacion__{yyyymm}.json"),
         validation_report=_single(root, "validation_report.json"),
         contract=_published_path(
             root,
@@ -419,6 +445,9 @@ def _cell(
     elif style == "kpi_value":
         cell.font = Font(name="Aptos Display", size=16, bold=True, color=_BLUE)
         cell.fill = PatternFill("solid", fgColor="F7FAFC")
+    elif style == "kpi_dvc":
+        cell.font = Font(name="Aptos Display", size=16, bold=True, color="C00000")
+        cell.fill = PatternFill("solid", fgColor=_RED)
     elif style == "pass":
         cell.font = Font(name="Aptos", size=10, bold=True, color="375623")
         cell.fill = PatternFill("solid", fgColor=_GREEN)
@@ -459,6 +488,7 @@ def _write_table_sheet(
     widths: Mapping[int, float] | None = None,
 ) -> tuple[str, int]:
     sheet = workbook.create_sheet(name)
+    configure_sheet_view(sheet)
     sheet.freeze_panes = "A2"
     sheet.append(_styled_row(sheet, headers, style="header"))
     count = 0
@@ -486,6 +516,7 @@ def _stream_csv_detail(
         headers = list(reader.fieldnames)
         sheet_index = 1
         sheet = workbook.create_sheet(base_name)
+        configure_sheet_view(sheet)
         names = [base_name]
         sheet.freeze_panes = "A2"
         sheet.append(_styled_row(sheet, headers, style="header"))
@@ -498,6 +529,7 @@ def _stream_csv_detail(
                 name = f"{base_name}_{sheet_index}"
                 names.append(name)
                 sheet = workbook.create_sheet(name)
+                configure_sheet_view(sheet)
                 sheet.freeze_panes = "A2"
                 sheet.append(_styled_row(sheet, headers, style="header"))
                 current = 0
@@ -845,6 +877,11 @@ def _build_workbook(
     dvc_hour_rows: Sequence[dict[str, str]],
     equivalent_energy: Sequence[dict[str, object]],
     daily: Sequence[dict[str, object]],
+    ma_interval_rows: Mapping[str, Sequence[dict[str, str]]],
+    expected_ma_intervals_by_zone: Mapping[str, int],
+    cne_summary_rows: Sequence[dict[str, str]],
+    cne_block_rows: Sequence[dict[str, object]],
+    cne_distributor_rows: Sequence[dict[str, object]],
     package_id: str,
 ) -> tuple[tuple[str, ...], dict[str, int]]:
     workbook = Workbook(write_only=True)
@@ -863,6 +900,7 @@ def _build_workbook(
     row_counts: dict[str, int] = {}
 
     cover = workbook.create_sheet("Portada")
+    configure_sheet_view(cover)
     sheet_names.append("Portada")
     _set_widths(cover, {1: 30, 2: 70, 3: 22, 4: 22})
     cover.append(
@@ -929,6 +967,7 @@ def _build_workbook(
     )
 
     summary = workbook.create_sheet("Resumen")
+    configure_sheet_view(summary)
     sheet_names.append("Resumen")
     _set_widths(summary, {1: 18, 2: 18, 3: 18, 4: 18, 5: 4, 6: 22, 7: 16})
     summary.append(
@@ -958,17 +997,25 @@ def _build_workbook(
     for start in range(0, len(kpis), 4):
         subset = kpis[start : start + 4]
         summary.append([_cell(summary, label, style="kpi_label") for label, _, _ in subset])
-        summary.append(
-            [
+        value_cells: list[Any] = []
+        for label, value, _unit in subset:
+            if label == "Precio energía indexado":
+                number_format = PRICE_NUMBER_FORMAT
+            elif label.startswith("DVC"):
+                number_format = DVC_NUMBER_FORMAT
+            elif label.startswith("Energía"):
+                number_format = ENERGY_NUMBER_FORMAT
+            else:
+                number_format = HOURS_NUMBER_FORMAT
+            value_cells.append(
                 _cell(
                     summary,
                     _number(value),
-                    style="kpi_value",
-                    number_format="#,##0.000000",
+                    style="kpi_dvc" if label == "DVC total" else "kpi_value",
+                    number_format=number_format,
                 )
-                for _, value, _ in subset
-            ]
-        )
+            )
+        summary.append(value_cells)
         summary.append([_cell(summary, unit, style="body") for _, _, unit in subset])
     summary.append([])
     daily_header_row = ((len(kpis) + 3) // 4) * 3 + 3
@@ -1077,6 +1124,7 @@ def _build_workbook(
     summary.add_chart(band_chart, "I34")
 
     methodology_sheet = workbook.create_sheet("Metodologia")
+    configure_sheet_view(methodology_sheet)
     sheet_names.append("Metodologia")
     _set_widths(methodology_sheet, {1: 26, 2: 110})
     methodology_sheet.append(
@@ -1147,6 +1195,16 @@ def _build_workbook(
     sheet_names.append(name)
     row_counts[name] = count
 
+    for zone in ("Z2", "Z3"):
+        name, count = write_ma_interval_sheet(
+            workbook,
+            zone=zone,
+            rows=ma_interval_rows[zone],
+            expected_intervals=expected_ma_intervals_by_zone[zone],
+        )
+        sheet_names.append(name)
+        row_counts[name] = count
+
     dvc_headers = list(dvc_hour_rows[0]) if dvc_hour_rows else []
     name, count = _write_table_sheet(
         workbook,
@@ -1156,6 +1214,16 @@ def _build_workbook(
     )
     sheet_names.append(name)
     row_counts[name] = count
+
+    cne_counts = write_cne_sheets(
+        workbook,
+        summary_rows=cne_summary_rows,
+        block_rows=cne_block_rows,
+        distributor_rows=cne_distributor_rows,
+    )
+    for cne_name in ("DVC_CNE_Resumen", "DVC_CNE_Bloques", "DVC_CNE_Distrib"):
+        sheet_names.append(cne_name)
+        row_counts[cne_name] = cne_counts[cne_name]
 
     detail_names, detail_count = _stream_csv_detail(
         workbook,
@@ -1229,6 +1297,7 @@ def _build_workbook(
     row_counts[name] = count
 
     manifest_sheet = workbook.create_sheet("Manifiesto")
+    configure_sheet_view(manifest_sheet)
     sheet_names.append("Manifiesto")
     _set_widths(manifest_sheet, {1: 30, 2: 95, 3: 70})
     manifest_sheet.append(
@@ -1296,6 +1365,7 @@ def _build_workbook(
         if record.role.value in {"input", "configuration", "template"}:
             manifest_sheet.append([record.role.value, record.logical_path, record.sha256])
 
+    configure_workbook_views(workbook)
     destination.parent.mkdir(parents=True, exist_ok=True)
     workbook.save(destination)
     canonicalize_zip_container(destination)
@@ -1332,6 +1402,27 @@ def build_official_report(
     dvc_hour_rows = list(_read_csv(sources.dvc_hour))
     equivalent_energy = _equivalent_energy_rows(dvc_hour_rows)
     daily = _daily_summary(dvc_hour_rows)
+    ma_interval_rows = {
+        "Z2": list(read_csv_rows(sources.ma_z2)),
+        "Z3": list(read_csv_rows(sources.ma_z3)),
+    }
+    expected_ma_intervals_by_zone = {
+        zone: expected_ma_intervals(ma_summary, dvc_summary, zone) for zone in ("Z2", "Z3")
+    }
+    cne_summary_rows = list(read_csv_rows(sources.dvc_contract_summary_csv))
+    cne_summary_payload = _load_json(sources.dvc_contract_summary_json)
+    json_rows = cne_summary_payload.get("rows")
+    if not isinstance(json_rows, list) or json_rows != cne_summary_rows:
+        raise DataContractError(
+            "El resumen DVC CNE CSV no coincide exactamente con su proyección JSON."
+        )
+    cne_reconciliation = _load_json(sources.dvc_contract_reconciliation)
+    dvc_metrics = (
+        dvc_summary.get("metrics", {}) if isinstance(dvc_summary.get("metrics"), dict) else {}
+    )
+    validate_cne_totals(cne_summary_rows, dvc_metrics, cne_reconciliation)
+    cne_block_rows = aggregate_cne_block_rows(sources.dvc_contract_interval)
+    cne_distributor_rows = aggregate_distributor_rows(cne_block_rows)
 
     data_dir = output_root / "datos"
     report_dir = output_root / "reporte"
@@ -1342,10 +1433,15 @@ def build_official_report(
     ma_hourly_csv = data_dir / f"ma_horario__{run.period}.csv"
     regulated_csv = data_dir / f"energia_regulada__{run.period}.csv"
     equivalent_csv = data_dir / f"energia_equivalente_horaria__{run.period}.csv"
+    cne_distributor_csv = data_dir / f"dvc_cne_distribuidora__{run.period}.csv"
+    distributor_fields = tuple(cne_distributor_rows[0]) if cne_distributor_rows else ()
     row_counts = {
         "ma_horario_csv": _write_csv(ma_hourly_csv, ma_fields, ma_hourly),
         "energia_regulada_csv": _write_csv(regulated_csv, energy_fields, regulated_energy),
         "energia_equivalente_csv": _write_csv(equivalent_csv, equivalent_fields, equivalent_energy),
+        "dvc_cne_distribuidora_csv": _write_csv(
+            cne_distributor_csv, distributor_fields, cne_distributor_rows
+        ),
     }
     parameter_rows = _parameter_rows(contract, tender, methodology, ma_summary, dvc_summary)
     parameters_json = metadata_dir / f"parametros_calculo__{run.period}.json"
@@ -1426,9 +1522,20 @@ def build_official_report(
         dvc_hour_rows=dvc_hour_rows,
         equivalent_energy=equivalent_energy,
         daily=daily,
+        ma_interval_rows=ma_interval_rows,
+        expected_ma_intervals_by_zone=expected_ma_intervals_by_zone,
+        cne_summary_rows=cne_summary_rows,
+        cne_block_rows=cne_block_rows,
+        cne_distributor_rows=cne_distributor_rows,
         package_id=package_id,
     )
     row_counts.update(workbook_counts)
+    presentation = require_official_workbook(
+        workbook,
+        expected_ma_intervals=expected_ma_intervals_by_zone,
+    )
+    presentation_validation_json = metadata_dir / f"presentacion_excel__{run.period}.json"
+    presentation.write_json(presentation_validation_json)
     metrics = dvc_summary.get("metrics", {})
     economic_summary = {
         "price_energy_indexed_usd_mwh": ma_summary.get("price_calculation", {}).get(
@@ -1456,8 +1563,10 @@ def build_official_report(
         ma_hourly_csv=ma_hourly_csv,
         regulated_energy_csv=regulated_csv,
         equivalent_energy_csv=equivalent_csv,
+        cne_distributor_csv=cne_distributor_csv,
         parameters_json=parameters_json,
         controls_json=controls_json,
+        presentation_validation_json=presentation_validation_json,
         workbook_sheet_names=sheet_names,
         row_counts=row_counts,
         economic_summary=economic_summary,

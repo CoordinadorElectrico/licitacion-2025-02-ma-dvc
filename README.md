@@ -8,15 +8,15 @@ Motor Python auditable para calcular, validar, publicar y empaquetar mensualment
 
 | Elemento | Estado |
 |---|---|
-| Versión estable | `0.4.0` |
+| Versión estable | `0.4.9` |
 | Baseline de regresión | `0.3.1` |
 | Python | `3.12` |
 | CLI | `ma-dvc` |
 | Núcleo | Windows y Linux |
-| Excel | Presentación y control opcional; no es el motor económico |
+| Excel | Informe oficial publicable; no es el motor económico |
 | Resultado oficial | Corrida inmutable publicada + paquete mensual verificable |
 
-`v0.4.0` es la release estable para distribución controlada. El uso, la entrega y la redistribución permanecen sujetos a [NOTICE.md](NOTICE.md) y a las autorizaciones institucionales aplicables.
+`v0.4.9` es la release estable para distribución controlada. El uso, la entrega y la redistribución permanecen sujetos a [NOTICE.md](NOTICE.md) y a las autorizaciones institucionales aplicables.
 
 ## Alcance económico
 
