@@ -27,7 +27,9 @@ def _windows_peak_working_set_bytes() -> int:
 
     counters = ProcessMemoryCounters()
     counters.cb = ctypes.sizeof(counters)
-    windll: Any = ctypes.windll
+    windll: Any | None = vars(ctypes).get("windll")
+    if windll is None:
+        return 0
     process = windll.kernel32.GetCurrentProcess()
     success = windll.psapi.GetProcessMemoryInfo(
         process,
