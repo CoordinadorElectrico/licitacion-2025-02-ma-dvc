@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.application.withdrawal_extract_fast_path import extract_withdrawals_fast
 from licitacion_2025_02.domain.period import period_ids
 from licitacion_2025_02.infrastructure.config import load_json
 from licitacion_2025_02.infrastructure.csv_io import csv_encoding, write_csv
@@ -195,151 +196,36 @@ def extract_retiros_licitacion_15min(
     summary_json_path: Optional[Path] = None,
     manifest_path: Optional[Path] = None,
     log_every: int = 2_000_000,
+    source_workers: int = 2,
+    io_buffer_bytes: int = 16 * 1024 * 1024,
+    batch_rows: int = 16_384,
 ) -> Dict[str, Any]:
+    """Extrae Norte/Sur en paralelo y conserva exactamente el orden por fuente."""
+
     if not source_files:
         raise ValueError("No se informaron archivos fuente.")
+    resolved_tipo_values = tipo_values or {"R"}
+    resolved_required = required_columns or DEFAULT_REQUIRED_COLUMNS
 
-    if tipo_values is None:
-        tipo_values = {"R"}
-
-    if required_columns is None:
-        required_columns = DEFAULT_REQUIRED_COLUMNS
-
-    output_dataset_path.parent.mkdir(parents=True, exist_ok=True)
-
-    total_rows_read = 0
-    total_rows_extracted = 0
-    blank_key_rows = 0
-    blank_energy_rows = 0
-
-    unique_keys_total: Set[str] = set()
-    keys_records: Set[Tuple[str, str, str]] = set()
-
-    owner_stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"rows": 0, "keys": set()})
-    zone_stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"rows": 0, "keys": set()})
-    source_stats: Dict[str, Dict[str, Any]] = {}
-
-    owners_found: Set[str] = set()
-    quarter_counter: Counter[str] = Counter()
-    source_columns: Dict[str, Dict[str, str]] = {}
-
-    with output_dataset_path.open("w", encoding="utf-8", newline="") as file_out:
-        writer = csv.DictWriter(file_out, fieldnames=OUTPUT_FIELDS, delimiter=delimiter)
-        writer.writeheader()
-
-        for source_path in source_files:
-            if not source_path.exists():
-                raise FileNotFoundError(f"No existe archivo fuente: {source_path}")
-
-            LOGGER.info("Procesando fuente: %s", source_path)
-
-            rows_read_file = 0
-            rows_extracted_file = 0
-            rows_filtered_tipo = 0
-            rows_filtered_owner = 0
-
-            with source_path.open("r", encoding=csv_encoding(encoding), errors="replace", newline="") as file_in:
-                reader = csv.DictReader(file_in, delimiter=delimiter)
-
-                if reader.fieldnames is None:
-                    raise ValueError(f"No se pudo leer encabezado del CSV: {source_path}")
-
-                resolved_cols = resolve_columns(
-                    list(reader.fieldnames),
-                    required_columns,
-                    source_name=source_path.name,
-                )
-                source_columns[source_path.name] = resolved_cols
-
-                for row in reader:
-                    total_rows_read += 1
-                    rows_read_file += 1
-
-                    if log_every > 0 and total_rows_read % log_every == 0:
-                        LOGGER.info("Leídas %s filas acumuladas...", f"{total_rows_read:,}")
-
-                    tipo = normalize_str(get_value(row, resolved_cols, "tipo"))
-                    if tipo not in tipo_values:
-                        rows_filtered_tipo += 1
-                        continue
-
-                    owner = normalize_str(get_value(row, resolved_cols, "Nombre_Corto"))
-                    if owner not in target_owners:
-                        rows_filtered_owner += 1
-                        continue
-
-                    clave = get_value(row, resolved_cols, "clave")
-                    zona = get_value(row, resolved_cols, "Zona")
-                    nombre_corto_original = get_value(row, resolved_cols, "Nombre_Corto")
-                    cuarto_hora = get_value(row, resolved_cols, "Cuarto de Hora")
-                    medida_3 = get_value(row, resolved_cols, "medida_3")
-
-                    if not clave:
-                        blank_key_rows += 1
-
-                    if medida_3 == "":
-                        blank_energy_rows += 1
-
-                    qh_int = parse_int_like(cuarto_hora)
-                    if qh_int is not None:
-                        quarter_counter[str(qh_int)] += 1
-                    else:
-                        quarter_counter["sin_cuarto_hora"] += 1
-
-                    out_row = {
-                        "nombre_barra": get_value(row, resolved_cols, "nombre_barra"),
-                        "tension": get_value(row, resolved_cols, "tension"),
-                        "clave": clave,
-                        "Cuarto de Hora": cuarto_hora,
-                        "Fecha_Medicion": get_value(row, resolved_cols, "Fecha_Medicion"),
-                        "descripcion": get_value(row, resolved_cols, "descripcion"),
-                        "medida_3": medida_3,
-                        "Zona": zona,
-                        "Nombre_Corto": nombre_corto_original,
-                    }
-                    writer.writerow(out_row)
-
-                    total_rows_extracted += 1
-                    rows_extracted_file += 1
-
-                    if clave:
-                        unique_keys_total.add(clave)
-                        keys_records.add((clave, nombre_corto_original, zona))
-
-                    owners_found.add(owner)
-
-                    owner_stats[owner]["rows"] += 1
-                    if clave:
-                        owner_stats[owner]["keys"].add(clave)
-
-                    zone_stats[zona]["rows"] += 1
-                    if clave:
-                        zone_stats[zona]["keys"].add(clave)
-
-            source_stats[source_path.name] = {
-                "path": str(source_path),
-                "rows_read": rows_read_file,
-                "rows_extracted": rows_extracted_file,
-                "rows_filtered_by_tipo": rows_filtered_tipo,
-                "rows_filtered_by_owner": rows_filtered_owner,
-            }
-
-            LOGGER.info(
-                "Fuente terminada: %s | leídas=%s | extraídas=%s",
-                source_path.name,
-                f"{rows_read_file:,}",
-                f"{rows_extracted_file:,}",
-            )
+    fast = extract_withdrawals_fast(
+        input_paths=source_files,
+        output_path=output_dataset_path,
+        source_fields=resolved_required,
+        output_fields=OUTPUT_FIELDS,
+        target_owners=target_owners,
+        tipo_values=resolved_tipo_values,
+        delimiter=delimiter,
+        encoding=encoding,
+        progress_every_rows=log_every,
+        workers=source_workers,
+        io_buffer_bytes=io_buffer_bytes,
+        batch_rows=batch_rows,
+    )
 
     keys_rows = [
-        {
-            "clave": clave,
-            "Nombre_Corto": nombre_corto,
-            "Zona": zona,
-        }
-        for clave, nombre_corto, zona in sorted(keys_records, key=lambda item: (item[1], item[2], item[0]))
+        {"clave": clave, "Nombre_Corto": owner, "Zona": zone}
+        for clave, owner, zone in fast["key_records"]
     ]
-
     if keys_path is not None:
         write_csv(keys_path, ["clave", "Nombre_Corto", "Zona"], keys_rows, delimiter=delimiter)
 
@@ -347,11 +233,10 @@ def extract_retiros_licitacion_15min(
         {
             "Nombre_Corto": owner,
             "filas_extraidas": stats["rows"],
-            "retiros_unicos": len(stats["keys"]),
+            "retiros_unicos": stats["keys"],
         }
-        for owner, stats in sorted(owner_stats.items())
+        for owner, stats in sorted(fast["owners"].items())
     ]
-
     if summary_owner_path is not None:
         write_csv(
             summary_owner_path,
@@ -362,13 +247,12 @@ def extract_retiros_licitacion_15min(
 
     zone_rows = [
         {
-            "Zona": zona,
+            "Zona": zone,
             "filas_extraidas": stats["rows"],
-            "retiros_unicos": len(stats["keys"]),
+            "retiros_unicos": stats["keys"],
         }
-        for zona, stats in sorted(zone_stats.items())
+        for zone, stats in sorted(fast["zones"].items())
     ]
-
     if summary_zone_path is not None:
         write_csv(
             summary_zone_path,
@@ -377,44 +261,69 @@ def extract_retiros_licitacion_15min(
             delimiter=delimiter,
         )
 
+    owners_found = {normalize_str(owner) for owner in fast["owners"]}
     owners_not_found = sorted(target_owners - owners_found)
-
+    quarter = fast["quarter_hour"]
+    quarter_distribution = {
+        str(index): int(count)
+        for index, count in sorted(fast["quarter_counts"].items())
+    }
     methodology_payload = methodology or {}
     validation_payload = validation_config or {}
+    source_stats = {
+        Path(item["path"]).name: {
+            "path": item["path"],
+            "rows_read": item["rows_read"],
+            "rows_extracted": item["rows_extracted"],
+            "rows_filtered_by_tipo": item["rows_filtered_by_tipo"],
+            "rows_filtered_by_owner": item["rows_filtered_by_owner"],
+            "elapsed_seconds": item["elapsed_seconds"],
+        }
+        for item in fast["inputs"]
+    }
+    source_columns = {
+        Path(item["path"]).name: item["source_columns_resolved"]
+        for item in fast["inputs"]
+    }
 
     summary = {
         "created_at_utc": utc_now_iso(),
         "yyyymm": yyyymm,
         "methodology": {
             "source_granularity": methodology_payload.get("source_granularity", "15min"),
-            "productive_output_granularity": methodology_payload.get("productive_output_granularity", "15min"),
+            "productive_output_granularity": methodology_payload.get(
+                "productive_output_granularity", "15min"
+            ),
             "role": methodology_payload.get("role", "extraccion_fuente_dvc"),
             "is_legacy": methodology_payload.get("is_legacy", False),
             "aggregation": "none",
+            "engine": fast["engine"],
         },
         "schema": {
             "output_fields": OUTPUT_FIELDS,
-            "required_source_columns": required_columns,
+            "required_source_columns": resolved_required,
         },
         "metrics": {
-            "total_rows_read": total_rows_read,
-            "total_rows_extracted": total_rows_extracted,
-            "numero_retiros": len(unique_keys_total),
-            "blank_key_rows": blank_key_rows,
-            "blank_energy_rows": blank_energy_rows,
-            "quarter_hour_distribution": dict(sorted(quarter_counter.items())),
+            "total_rows_read": fast["rows_read"],
+            "total_rows_extracted": fast["rows_extracted"],
+            "numero_retiros": fast["unique_withdrawals"],
+            "blank_key_rows": fast["blank_key_rows"],
+            "blank_energy_rows": fast["blank_energy_rows"],
+            "quarter_hour_distribution": quarter_distribution,
+            "elapsed_seconds": fast["elapsed_seconds"],
+            "rows_per_second": fast["rows_per_second"],
+            "source_workers": fast["workers"],
         },
         "numero_retiros_por_zona": {
-            zona: len(stats["keys"]) for zona, stats in sorted(zone_stats.items())
+            zone: stats["keys"] for zone, stats in sorted(fast["zones"].items())
         },
         "numero_retiros_por_propietario": {
-            owner: len(stats["keys"]) for owner, stats in sorted(owner_stats.items())
+            owner: stats["keys"] for owner, stats in sorted(fast["owners"].items())
         },
         "listado_claves": [row["clave"] for row in keys_rows],
         "owners_not_found": owners_not_found,
         "source_files": source_stats,
     }
-
     if summary_json_path is not None:
         summary_json_path.write_text(
             json.dumps(summary, ensure_ascii=False, indent=2),
@@ -426,25 +335,33 @@ def extract_retiros_licitacion_15min(
         "yyyymm": yyyymm,
         "methodology": {
             "source_granularity": methodology_payload.get("source_granularity", "15min"),
-            "productive_output_granularity": methodology_payload.get("productive_output_granularity", "15min"),
+            "productive_output_granularity": methodology_payload.get(
+                "productive_output_granularity", "15min"
+            ),
             "role": methodology_payload.get("role", "extraccion_fuente_dvc"),
             "is_legacy": methodology_payload.get("is_legacy", False),
             "aggregation": "none",
+            "engine": fast["engine"],
             "note": (
-                "Este paso extrae retiros en granularidad 15min. "
-                "No agrega energía a hora y conserva Cuarto de Hora, Fecha_Medicion, clave, "
-                "barra, tensión, Zona y Nombre_Corto."
+                "Extracción posicional por archivo fuente; concatena Norte/Sur en el "
+                "orden contractual original sin agregar energía."
             ),
         },
         "validation": {
-            "expected_source_granularity": validation_payload.get("expected_source_granularity", "15min"),
-            "expected_output_granularity": validation_payload.get("expected_output_granularity", "15min"),
-            "expected_intervals_per_hour": validation_payload.get("expected_intervals_per_hour", 4),
-            "required_columns": required_columns,
+            "expected_source_granularity": validation_payload.get(
+                "expected_source_granularity", "15min"
+            ),
+            "expected_output_granularity": validation_payload.get(
+                "expected_output_granularity", "15min"
+            ),
+            "expected_intervals_per_hour": validation_payload.get(
+                "expected_intervals_per_hour", 4
+            ),
+            "required_columns": resolved_required,
             "output_fields": OUTPUT_FIELDS,
         },
         "filters": {
-            "tipo_values": sorted(tipo_values),
+            "tipo_values": sorted(resolved_tipo_values),
             "target_owners_count": len(target_owners),
         },
         "inputs": {
@@ -460,27 +377,27 @@ def extract_retiros_licitacion_15min(
             "manifest": str(manifest_path) if manifest_path else None,
         },
         "metrics": {
-            "total_rows_read": total_rows_read,
-            "total_rows_extracted": total_rows_extracted,
-            "unique_keys_total": len(unique_keys_total),
-            "blank_key_rows": blank_key_rows,
-            "blank_energy_rows": blank_energy_rows,
-            "quarter_hour_distribution": dict(sorted(quarter_counter.items())),
+            "total_rows_read": fast["rows_read"],
+            "total_rows_extracted": fast["rows_extracted"],
+            "unique_keys_total": fast["unique_withdrawals"],
+            "blank_key_rows": fast["blank_key_rows"],
+            "blank_energy_rows": fast["blank_energy_rows"],
+            "quarter_hour_distribution": quarter_distribution,
+            "quarter_hour_min": quarter["min"],
+            "quarter_hour_max": quarter["max"],
+            "quarter_hour_distinct": quarter["distinct"],
+            "elapsed_seconds": fast["elapsed_seconds"],
+            "rows_per_second": fast["rows_per_second"],
+            "source_workers": fast["workers"],
         },
         "source_files": source_stats,
     }
-
     if manifest_path is not None:
         manifest_path.write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
-
-    return {
-        "summary": summary,
-        "manifest": manifest,
-    }
-
+    return {"summary": summary, "manifest": manifest}
 
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -527,6 +444,7 @@ def main() -> None:
 
     methodology_cfg = cfg.get("methodology") or {}
     validation_cfg = cfg.get("validation") or {}
+    performance_cfg = cfg.get("performance") or {}
 
     paths_cfg = cfg.get("paths") or {}
     raw_dir = resolve_path(repo_root, str(paths_cfg.get("raw_dir", "data/raw")))
@@ -612,6 +530,10 @@ def main() -> None:
         keys_path=keys_path,
         summary_json_path=summary_json_path,
         manifest_path=manifest_path,
+        source_workers=int(performance_cfg.get("source_workers", 2)),
+        io_buffer_bytes=int(performance_cfg.get("io_buffer_bytes", 16 * 1024 * 1024)),
+        batch_rows=int(performance_cfg.get("batch_rows", 16_384)),
+        log_every=int(performance_cfg.get("progress_every_rows", 2_000_000)),
     )
 
     summary = result["summary"]

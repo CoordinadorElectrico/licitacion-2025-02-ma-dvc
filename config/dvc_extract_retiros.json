@@ -65,5 +65,12 @@
       "construir_retiros_asignados_15min",
       "construir_retiros_asignados_1h_legacy"
     ]
+  },
+  "performance": {
+    "engine": "positional_parallel_sources_v3",
+    "source_workers": 2,
+    "io_buffer_bytes": 16777216,
+    "batch_rows": 16384,
+    "progress_every_rows": 500000
   }
 }
