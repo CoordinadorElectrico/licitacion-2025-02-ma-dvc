@@ -3,8 +3,14 @@
 Todos los cambios relevantes del producto se documentan en este archivo. El proyecto utiliza versionado semántico para la aplicación y versionado independiente para sus schemas.
 
 ## [Unreleased]
-
 Sin cambios registrados.
+## [0.4.9] — 2026-08-27
+### Informe oficial
+- incorpora hojas `MA_15min_Z2/Z3` con gráficos automáticos, DVC CNE por bloque/código/suministrador y consolidado final por distribuidora;
+- aplica zoom 80 %, cuadrícula desactivada, formatos oficiales y DVC final rojo sin alterar la precisión subyacente;
+- incorpora un gate estructural/visual y bloquea packages que requieran edición manual.
+### Compatibilidad
+- no modifica precio indexado, CMg, PCi, MA, FR, pérdidas, modulación ni DVC; mantiene el baseline económico 2026S1.
 
 ## [0.4.0] — 2026-08-09
 

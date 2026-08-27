@@ -2,11 +2,11 @@
 
 ## Desarrollo técnico principal
 
-**Álvaro Arteaga**
+**Alvaro Arteaga**
 
 Coordinador Eléctrico Nacional
 
-Correo institucional: `alvaro.arteaga@coordinador.cl`
+Correo de mantenimiento: `arteaga.alvaro@outlook.com`
 
 Responsabilidades principales:
 
