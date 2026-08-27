@@ -14,6 +14,10 @@ from .official_workbook import (
     write_cne_sheets,
     write_ma_interval_sheet,
 )
+from .official_workbook_validation import (
+    OfficialWorkbookValidation,
+    validate_official_workbook,
+)
 from .workbook_style import (
     DVC_NUMBER_FORMAT,
     ENERGY_NUMBER_FORMAT,
@@ -35,6 +39,7 @@ __all__ = [
     "HOURS_NUMBER_FORMAT",
     "MA_SHEET_BY_ZONE",
     "PRICE_NUMBER_FORMAT",
+    "OfficialWorkbookValidation",
     "aggregate_cne_block_rows",
     "aggregate_distributor_rows",
     "cell",
@@ -45,6 +50,7 @@ __all__ = [
     "set_widths",
     "styled_row",
     "validate_cne_totals",
+    "validate_official_workbook",
     "write_cne_sheets",
     "write_ma_interval_sheet",
     "write_table_sheet",
