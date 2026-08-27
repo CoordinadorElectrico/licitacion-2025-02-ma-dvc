@@ -1,143 +1,142 @@
 # Licitación de Suministro 2025/02 — MA y DVC
 
-Motor Python auditable para calcular, validar, publicar y empaquetar mensualmente el **Mecanismo Especial de Ajuste de Precios (MA)** y la **Diferencia de Valorización del Contrato (DVC)** de la Licitación de Suministro 2025/02.
+<p align="center"><strong>Motor mensual auditable para transformar insumos definitivos del mercado eléctrico en resultados MA/DVC reproducibles, trazables y directamente publicables.</strong></p>
 
-> Repositorio institucional del Coordinador Eléctrico Nacional. El acceso al código no reemplaza las autorizaciones aplicables a datos, resultados o distribución externa.
+<p align="center"><a href="https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc/actions/workflows/ci.yml/badge.svg?branch=main"></a> <a href="https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc/releases/tag/v0.4.9"><img alt="Release v0.4.9" src="https://img.shields.io/badge/release-v0.4.9-0B7285?style=flat-square"></a> <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white"> <img alt="Windows y Linux" src="https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux-4C566A?style=flat-square"> <img alt="Distribución controlada" src="https://img.shields.io/badge/distribuci%C3%B3n-controlada-7A1F1F?style=flat-square"></p>
 
-## Estado del producto
+> [!IMPORTANT]
+> `v0.4.9` es una release de distribución controlada del Coordinador Eléctrico Nacional. El Excel oficial es una salida verificable del motor Python —no el motor económico— y el acceso al código no reemplaza las autorizaciones aplicables a datos, resultados o distribución externa.
 
-| Elemento | Estado |
+## Producto
+
+`licitacion-2025-02-ma-dvc` automatiza el **Mecanismo Especial de Ajuste de Precios (MA)** y la **Diferencia de Valorización del Contrato (DVC)** de la Licitación `2025/02`. Integra precio indexado, CMg quinceminutal, asignación de retiros, FR, pérdidas, modulación, energía equivalente, valorización contractual CNE, validación, publicación y packaging.
+
+| Dimensión | Estado en `v0.4.9` |
 |---|---|
-| Versión estable | `0.4.9` |
-| Baseline de regresión | `0.3.1` |
-| Python | `3.12` |
-| CLI | `ma-dvc` |
-| Núcleo | Windows y Linux |
-| Excel | Informe oficial publicable; no es el motor económico |
-| Resultado oficial | Corrida inmutable publicada + paquete mensual verificable |
+| Madurez | Producción estable / distribución controlada |
+| Runtime | Python `3.12`; CLI `ma-dvc`; Windows y Linux |
+| Granularidad | 15 minutos antes de cualquier agregación |
+| Baseline | Release `v0.4.0` + ventana de regresión `2026S1` |
+| Identidad CNE | Concesionaria, `SUM_..._A/B/C`, bloque, código CNE, suministrador y zona |
+| Informe oficial | Workbook values-only, validado y listo para publicación |
+| Resultado oficial | Corrida inmutable publicada + package mensual verificable |
 
-`v0.4.9` es la release estable para distribución controlada. El uso, la entrega y la redistribución permanecen sujetos a [NOTICE.md](NOTICE.md) y a las autorizaciones institucionales aplicables.
+## Capacidades
 
-## Alcance económico
+| Capacidad | Implementación |
+|---|---|
+| Cálculo económico | Política decimal explícita, calendario operacional y schemas versionados |
+| DVC CNE | Valorización por identidad contractual antes de consolidar |
+| Rendimiento | Fast paths posicionales, procesamiento por zona y agregación densa exacta |
+| Trazabilidad | Configuración efectiva, inputs inmovilizados, lineage, manifests y SHA-256 |
+| Publicación | Historial inmutable, `current.json` y package determinista |
+| Calidad | Ruff, Mypy estricto, pytest, cobertura, performance, build y smoke install |
+| Gobernanza | Allowlist Git y auditoría de author/committer en PR y release |
+
+## Flujo económico y contractual
 
 ```mermaid
 flowchart TD
-    A[CMg 15 min] --> B[Precio de energía indexado]
-    B --> C[PCi y MAi por zona e intervalo]
-    D[Retiros regulados] --> E[Asignación contractual]
-    E --> F[Referenciación y pérdidas]
-    F --> G[Modulación y energía equivalente]
-    C --> H[DVC por intervalo de 15 min]
-    G --> H
-    H --> I[Consolidación horaria operacional]
-    I --> J[DVC mensual]
+    A[Precio base + CPI] --> B[Precio indexado]
+    C[CMg 15 min Z2/Z3] --> D[PCi y MA por intervalo]
+    E[Retiros regulados] --> F[Asignación contractual]
+    F --> G[Concesionaria + SUM + bloque + código CNE + suministrador]
+    G --> H[FR + restricciones + pérdidas]
+    H --> I[Modulación + energía equivalente]
+    D --> J[DVC CNE quinceminutal]
+    I --> J
+    J --> K[Consolidación por contrato y distribuidora]
+    K --> L[Informe oficial + publicación + package]
 ```
 
-La regla central es **valorizar primero cada intervalo operacional de 15 minutos y consolidar después**. El timestamp es auxiliar; la identidad temporal productiva es `fecha_operacional + hora_operacional + cuarto_hora`.
+> [!NOTE]
+> La identidad contractual se conserva hasta el DVC. Cada intervalo se valoriza primero; los bloques A/B/C y los totales por distribuidora se agregan solamente después.
 
-## Perfil Licitación 2025/02
+## Perfil productivo
 
-| Parámetro | Configuración productiva |
+| Parámetro | Configuración |
 |---|---|
 | Contrato | `licitacion_2025_02` |
 | Adjudicatario | Enel Generación Chile S.A. |
 | Suministro | 1 de enero a 31 de diciembre de 2026 |
 | Precio base | `98.699 US$/MWh` |
-| Indexación | `a1 = 0`, `a2 = 1`, CPI de EE. UU. |
-| Ventana CPI | 6 meses, con rezago contractual de 3 meses |
+| Indexación | `a1 = 0`, `a2 = 1`, CPI de EE. UU.; ventana de 6 meses y rezago de 3 meses |
 | PMMe | `86.072 US$/MWh` |
-| Zona 2 | Alto Jahuel 220 kV |
-| Zona 3 | Charrúa 220 kV |
-| Granularidad productiva | 15 minutos |
+| Zona 2 / Zona 3 | Alto Jahuel 220 kV / Charrúa 220 kV |
+| Calendario | Operacional; admite días de 23, 24 y 25 horas |
 
-La fuente ejecutable de estos valores es `config/contracts/licitacion_2025_02.toml`; los valores derivados no deben duplicarse en scripts ni planillas.
+Las fuentes ejecutables son [el contrato](config/contracts/licitacion_2025_02.toml) y [el perfil de licitación](config/tenders/licitacion_2025_02.toml). Los parámetros críticos no se duplican en scripts ni planillas.
+
+## Informe oficial listo para publicación
+
+| Hoja | Propósito |
+|---|---|
+| `Resumen` | Precio, energía, horas, DVC Z2/Z3 y DVC total |
+| `MA_15min_Z2` / `MA_15min_Z3` | Un registro por intervalo; CMg, PCi, precio, MA y dos gráficos por zona |
+| `DVC_CNE_Bloques` | `SUM_..._A/B/C`, bloque, código CNE, suministrador y zona |
+| `DVC_CNE_Resumen` | Consolidado por concesionaria, código CNE y suministrador |
+| `DVC_CNE_Distrib` | Total por distribuidora, sumando A/B/C después de valorizar |
+| `Controles` / `Fuentes` / `Manifiesto` | Validaciones, provenance y hashes |
+
+El workbook aplica zoom `80 %`, cuadrícula desactivada, formatos oficiales y DVC final rojo; conserva la precisión subyacente, contiene solo valores y bloquea el package cuando `manual_edit_required = true`. El inventario completo está en [Publicación de resultados](docs/PUBLICACION_RESULTADOS.md).
 
 ## Inicio rápido
-
-Desde CMD de Windows:
 
 ```bat
 cd /d C:\Trabajo\licitacion-2025-02-ma-dvc
 uv sync --locked --extra dev
-call .venv\Scripts\activate.bat
-ma-dvc version
-ma-dvc config check --contract licitacion_2025_02
+uv run --locked ma-dvc version
+uv run --locked ma-dvc config check --contract licitacion_2025_02
+uv run --locked ma-dvc doctor 2026-06 --contract licitacion_2025_02
+uv run --locked ma-dvc plan 2026-06 --contract licitacion_2025_02
+uv run --locked ma-dvc run 2026-06 --contract licitacion_2025_02
+uv run --locked ma-dvc runs list 2026-06 --contract licitacion_2025_02
+uv run --locked ma-dvc validate run 2026-06 --contract licitacion_2025_02 --run <run_id>
+uv run --locked ma-dvc verify "runs\licitacion_2025_02\202606\<run_id>"
+uv run --locked ma-dvc publish 2026-06 --contract licitacion_2025_02 --run <run_id>
+uv run --locked ma-dvc package 2026-06 --contract licitacion_2025_02 --run <run_id>
+uv run --locked ma-dvc verify "packages\official\licitacion_2025_02\202606\<package>.zip"
 ```
-
-Preparar y ejecutar un mes:
-
-```bat
-ma-dvc doctor 2026-06 --contract licitacion_2025_02
-ma-dvc plan 2026-06 --contract licitacion_2025_02
-ma-dvc run 2026-06 --contract licitacion_2025_02
-```
-
-El comando `run` crea una corrida nueva e inmutable:
 
 ```text
-runs/<contract_id>/<YYYYMM>/<run_id>/
+run técnico → VALIDATED → publicación inmutable → current.json → package oficial
 ```
 
-Validar, verificar, publicar y empaquetar:
+`publish` y `package` rechazan corridas incompletas, no verificables, generadas con Git dirty, construidas desde inputs no inmovilizados o asociadas a un workbook que requiera edición manual.
 
-```bat
-ma-dvc validate run 2026-06 --contract licitacion_2025_02 --run <run_id>
-ma-dvc verify "runs\licitacion_2025_02\202606\<run_id>"
-ma-dvc publish 2026-06 --contract licitacion_2025_02 --run <run_id>
-ma-dvc package 2026-06 --contract licitacion_2025_02 --run <run_id>
-ma-dvc verify "packages\official\licitacion_2025_02\202606\<paquete>.zip"
+## Repositorio, seguridad y calidad
+
+```text
+config/  contratos, licitaciones, referencias, schemas y políticas
+src/     dominio, aplicación, infraestructura, pipelines y CLI
+tests/   unitarios, integración, golden, Excel, performance y smoke
+tools/   validación, CI, documentación, baseline y gobernanza Git
+docs/    operación, metodología, arquitectura, publicación y ADR
 ```
 
-`publish` y `package` rechazan corridas incompletas, no validadas, no verificables, producidas con Git dirty o construidas desde insumos no inmovilizados.
-
-## Entregables
-
-Una corrida aprobada conserva:
-
-- configuración efectiva y código que produjo el cálculo;
-- snapshots o referencias controladas de los insumos;
-- artefactos canónicos MA/DVC;
-- logs, métricas, controles y manifests SHA-256;
-- `run_manifest.json` y su sidecar;
-- publicación inmutable y puntero `current.json`.
-
-El paquete mensual oficial es único para todos los destinatarios autorizados. Incluye el informe Excel values-only, datos canónicos permitidos, parámetros, controles, configuración, schemas, wheel, fuente productiva, lockfile, SBOM y checksums. Excluye datos raw, rutas personales, `.git`, `.venv`, respaldos y código legacy.
+Inputs mensuales, raw data, `runs/` y `packages/` permanecen fuera del producto versionado. El package excluye rutas personales, `.git`, `.venv`, respaldos, caches y archivos no autorizados. La puerta `CI · gate` exige autoría, calidad estática, tests, cobertura, performance y build; la regresión se compara contra [el baseline liberado de `v0.4.0`](tests/golden/2026S1/released_v0.4.0.json).
 
 ## Documentación
 
 | Necesidad | Documento |
 |---|---|
-| Ejecutar, configurar y resolver incidencias | [Guía del operador](docs/GUIA_OPERADOR.md) |
-| Comprender las fórmulas MA/DVC | [Especificación metodológica](docs/ESPECIFICACION_METODOLOGICA.md) |
-| Consumir artefactos y schemas | [Contrato de datos](docs/CONTRATO_DATOS.md) |
-| Comprender componentes y fronteras | [Arquitectura](docs/ARQUITECTURA.md) |
-| Pruebas, validaciones, cobertura y rendimiento | [Validaciones y controles](docs/VALIDACIONES_Y_CONTROLES.md) |
-| Replicar el cálculo fuera del entorno original | [Replicabilidad externa](docs/REPLICABILIDAD_EXTERNA.md) |
-| Publicar y distribuir resultados | [Publicación de resultados](docs/PUBLICACION_RESULTADOS.md) |
-| Roles, cambios, soporte y decisiones institucionales | [Gobernanza](docs/GOBERNANZA.md) |
-| UAT, release y activos de distribución | [UAT y release](docs/UAT_Y_RELEASE.md) |
-| Estado e historial de v0.4.0 | [Roadmap v0.4.0](docs/ROADMAP_V0.4.0.md) |
-| Decisiones de arquitectura | [ADR](docs/adr/README.md) |
-| Cambios por versión | [CHANGELOG](CHANGELOG.md) |
-| Uso, titularidad y límites | [NOTICE](NOTICE.md) |
-| Reporte privado de vulnerabilidades | [SECURITY](SECURITY.md) |
-| Contribuciones | [CONTRIBUTING](CONTRIBUTING.md) |
+| Operación y metodología | [Guía del operador](docs/GUIA_OPERADOR.md) · [Especificación metodológica](docs/ESPECIFICACION_METODOLOGICA.md) |
+| Datos y arquitectura | [Contrato de datos](docs/CONTRATO_DATOS.md) · [Arquitectura](docs/ARQUITECTURA.md) |
+| Gates, regresión y rendimiento | [Validaciones y controles](docs/VALIDACIONES_Y_CONTROLES.md) |
+| Workbook, publicación y package | [Publicación de resultados](docs/PUBLICACION_RESULTADOS.md) |
+| Replicación y releases | [Replicabilidad externa](docs/REPLICABILIDAD_EXTERNA.md) · [UAT y release](docs/UAT_Y_RELEASE.md) |
+| Gobernanza e historial | [Gobernanza](docs/GOBERNANZA.md) · [CONTRIBUTING](CONTRIBUTING.md) · [ADR](docs/adr/README.md) · [CHANGELOG](CHANGELOG.md) |
 
 ## Principios no negociables
 
-1. La configuración contractual es la única fuente de parámetros críticos.
-2. El cálculo económico se realiza en Python con política numérica explícita.
-3. El DVC se valoriza a 15 minutos antes de agregarse.
-4. Una corrida sellada nunca se reabre ni se sobrescribe.
-5. Los resultados oficiales se construyen solo desde una publicación verificada.
-6. Los insumos mensuales y datos raw no se versionan ni se distribuyen por defecto.
-7. Una regresión económica no se resuelve cambiando el baseline o la tolerancia.
-8. Un cambio metodológico requiere especificación, pruebas, ADR y nueva versión.
+1. La configuración contractual es la fuente de verdad.
+2. El cálculo económico se ejecuta en Python con política numérica explícita.
+3. La identidad CNE se conserva hasta el DVC; la agregación ocurre después.
+4. Una corrida sellada no se reabre, modifica ni sobrescribe.
+5. El resultado oficial nace exclusivamente de una publicación verificada.
+6. Una regresión no se oculta cambiando el baseline o la tolerancia.
+7. La asistencia de IA no reemplaza revisión, autoría ni responsabilidad humana.
 
-## Calidad
+## Gobernanza y distribución
 
-La integración continua ejecuta Ruff, formato, Mypy estricto, validación de configuración y schemas, documentación canónica, pruebas Windows/Linux, cobertura global y de dominio, regresión económica, rendimiento sintético, build e instalación limpia. El resultado consolidado obligatorio es `CI · gate`.
-
-## Gobernanza
-
-La autoría técnica se registra en [AUTHORS.md](AUTHORS.md) y la revisión del repositorio en [.github/CODEOWNERS](.github/CODEOWNERS). La licencia, autorización de distribución, canal de soporte y contacto de seguridad para la entrega externa deben quedar aprobados institucionalmente antes de la release; la ausencia de un archivo `LICENSE` no concede derechos de uso o redistribución.
+La autoría se registra en [AUTHORS.md](AUTHORS.md), la revisión en [.github/CODEOWNERS](.github/CODEOWNERS), las vulnerabilidades en [SECURITY.md](SECURITY.md) y el alcance de uso en [NOTICE.md](NOTICE.md). La ausencia de un archivo `LICENSE` no concede derechos de uso o redistribución.
