@@ -5,8 +5,9 @@ from __future__ import annotations
 
 import argparse
 import json
-import tracemalloc
-from collections import defaultdict
+import multiprocessing
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 from time import perf_counter
@@ -27,19 +28,30 @@ from licitacion_2025_02.domain.contractual_artifacts import (
     AssignedWithdrawalContractV1,
     PurchasePointContractEnergyV1,
 )
+from licitacion_2025_02.domain.errors import DataContractError
 from licitacion_2025_02.domain.period import parse_period
 from licitacion_2025_02.infrastructure.artifact_io import write_artifact_rows_atomic
 from licitacion_2025_02.infrastructure.config import load_json
-from licitacion_2025_02.infrastructure.contractual_artifact_io import (
-    iter_contractual_csv,
-    write_contractual_csv_atomic,
+from licitacion_2025_02.infrastructure.contractual_fast_io import (
+    open_contractual_rows,
+    write_contractual_rows_atomic,
+)
+from licitacion_2025_02.infrastructure.contractual_dense_aggregate import (
+    DenseIntervalMeta,
+    DensePurchaseContractAggregator,
+    DensePurchaseStatic,
 )
 from licitacion_2025_02.infrastructure.contractual_sqlite_aggregate import (
-    PurchaseContractAggregator,
+    scaled_energy,
+    unscaled_energy,
 )
 from licitacion_2025_02.infrastructure.hashing import sha256_file
 from licitacion_2025_02.infrastructure.logging import configure_logging
 from licitacion_2025_02.infrastructure.paths import find_project_root, resolve_path
+from licitacion_2025_02.infrastructure.process_memory import (
+    effective_worker_count,
+    peak_rss_bytes,
+)
 from licitacion_2025_02.steps.construir_energia_punto_compra_15min import (
     cge_restriction_applies,
     load_barra_dict,
@@ -55,21 +67,41 @@ EPS = Decimal("1e-9")
 PROJECTION_TOLERANCE_KWH = Decimal("1e-6")
 
 
-def _source_key(row: AssignedWithdrawalContractV1) -> tuple[str, ...]:
-    """Identidad de la fila agregada v2 que fue subdividida en CNE."""
+@dataclass(frozen=True, slots=True)
+class _ZoneTask:
+    zone: ZoneId
+    input_path: Path
+    detail_path: Path
+    aggregate_path: Path
+    barra_dict: dict[tuple[str, str], str]
+    fr_map: dict[str, dict[str, Any]]
+    valid_purchase_points: set[str]
+    cge_restrictions: dict[str, set[str]]
+    losses: dict[str, float]
+    project: ProjectConfiguration
+    delimiter: str
+    encoding: str
+    progress_every_rows: int
+    validate_first_rows: int
+    validate_every_rows: int
+    io_buffer_bytes: int
+    batch_rows: int
 
-    return (
-        row.intervalo_operacional,
-        row.nombre_barra_retiro,
-        str(row.tension_retiro_kv),
-        row.clave,
-        row.nombre_corto,
-    )
+
+def _csv_bool_text(value: str) -> str:
+    normalized = value.strip().casefold()
+    if normalized in {"1", "true", "si", "sí", "yes"}:
+        return "true"
+    if normalized in {"", "0", "false", "no"}:
+        return "false"
+    raise DataContractError(f"Booleano contractual inválido: {value!r}.")
 
 
-def _route_for(
-    row: AssignedWithdrawalContractV1,
+def _route_for_values(
     *,
+    bar: str,
+    tension: str,
+    method: str,
     zone: ZoneId,
     barra_dict: dict[tuple[str, str], str],
     fr_map: dict[str, dict[str, Any]],
@@ -79,10 +111,12 @@ def _route_for(
     route_cache: dict[tuple[str, str, str], CompiledPurchaseRoute],
     project: ProjectConfiguration,
 ) -> CompiledPurchaseRoute:
-    dict_key = (
-        normalize_barra(row.nombre_barra_retiro),
-        normalize_tension(row.tension_retiro_kv),
-    )
+    raw_key = (bar, tension, method)
+    cached = route_cache.get(raw_key)
+    if cached is not None:
+        return cached
+
+    dict_key = (normalize_barra(bar), normalize_tension(tension))
     barra_fr = barra_dict.get(dict_key)
     if not barra_fr:
         raise ValueError(f"Sin diccionario barra→FR para {dict_key}.")
@@ -93,18 +127,14 @@ def _route_for(
     if sistema not in losses:
         raise ValueError(f"Sin factor de pérdidas para sistema {sistema}.")
 
-    method = row.metodo_asignacion.value
-    route_key = (barra_fr, method, zone.value)
-    cached = route_cache.get(route_key)
-    if cached is not None:
-        return cached
-
     entries = tuple(
         (str(point).strip(), str(factor))
         for point, factor in fr_record["entries"]
         if str(point).strip()
     )
-    invalid_points = sorted(point for point, _factor in entries if point not in valid_purchase_points)
+    invalid_points = sorted(
+        point for point, _factor in entries if point not in valid_purchase_points
+    )
     if invalid_points:
         raise ValueError(f"Puntos de compra fuera de catálogo: {invalid_points}.")
     if not entries:
@@ -122,7 +152,7 @@ def _route_for(
         allowed_purchase_points=allowed,
         dvc_config=project.contract.dvc,
     )
-    route_cache[route_key] = route
+    route_cache[raw_key] = route
     return route
 
 
@@ -139,166 +169,228 @@ def _run_zone(
     losses: dict[str, float],
     project: ProjectConfiguration,
     delimiter: str,
+    encoding: str,
+    progress_every_rows: int,
+    validate_first_rows: int,
+    validate_every_rows: int,
+    io_buffer_bytes: int,
+    batch_rows: int,
 ) -> dict[str, Any]:
     route_cache: dict[tuple[str, str, str], CompiledPurchaseRoute] = {}
-    source_count_acc: defaultdict[tuple[str, str], int] = defaultdict(int)
-    interval_meta: dict[str, AssignedWithdrawalContractV1] = {}
+    compiled_plan_cache: dict[tuple[str, ...], tuple[tuple[int, int, Decimal], ...]] = {}
+    interval_slot_cache: dict[str, int] = {}
     input_rows = 0
     input_energy = Decimal("0")
     routed_energy = Decimal("0")
     previous_source: tuple[str, ...] | None = None
+    last_plan_key: tuple[str, ...] | None = None
+    last_plan: tuple[tuple[int, int, Decimal], ...] = ()
     started = perf_counter()
-    database_path = detail_path.with_suffix(detail_path.suffix + ".aggregate.sqlite")
+    aggregator = DensePurchaseContractAggregator(zone=zone.value)
 
-    with PurchaseContractAggregator(database_path) as aggregator:
-        for row in iter_contractual_csv(
-            input_path,
-            AssignedWithdrawalContractV1,
-            delimiter=delimiter,
-        ):
-            if row.zona != zone:
-                raise ValueError(
-                    f"Fila {row.nombre_corto} en zona incorrecta: {row.zona.value}."
+    with open_contractual_rows(
+        input_path,
+        AssignedWithdrawalContractV1,
+        delimiter=delimiter,
+        encoding=encoding,
+        io_buffer_bytes=io_buffer_bytes,
+        validate_first_rows=validate_first_rows,
+        validate_every_rows=validate_every_rows,
+    ) as (layout, rows):
+        idx = layout.index
+        i_period = idx("periodo")
+        i_date = idx("fecha_operacional")
+        i_hour = idx("hora_operacional")
+        i_quarter = idx("cuarto_hora")
+        i_month_hour = idx("hora_mes_operacional")
+        i_interval = idx("intervalo_operacional")
+        i_timestamp = idx("timestamp_referencia")
+        i_ambiguous = idx("timestamp_referencia_ambigua")
+        i_zone = idx("zona")
+        i_bar = idx("nombre_barra_retiro")
+        i_tension = idx("tension_retiro_kv")
+        i_key = idx("clave")
+        i_owner = idx("nombre_corto")
+        i_method = idx("metodo_asignacion")
+        i_participation = idx("participacion_contractual")
+        i_energy = idx("energia_asignada_contractual_kwh")
+        i_concession = idx("concesionaria_id")
+        i_concession_name = idx("concesionaria_nombre")
+        i_distributor = idx("distribuidora_id")
+        i_group = idx("grupo_balance_id")
+        i_group_source = idx("grupo_balance_fuente")
+        i_block = idx("bloque_id")
+        i_code = idx("codigo_contrato_cne")
+        i_supplier = idx("suministrador_id")
+        i_supplier_name = idx("suministrador_nombre_fuente")
+
+        for row_number, row in enumerate(rows, start=2):
+            if row[i_zone].upper() != zone.value:
+                raise DataContractError(
+                    f"Fila {row_number} en zona incorrecta: {row[i_zone]!r}; "
+                    f"esperada={zone.value}."
                 )
-            input_rows += 1
-            input_energy += row.energia_asignada_contractual_kwh
-            interval_meta.setdefault(row.intervalo_operacional, row)
-            source_key = _source_key(row)
-            first_contract_for_source = source_key != previous_source
-            previous_source = source_key
-            route = _route_for(
-                row,
-                zone=zone,
-                barra_dict=barra_dict,
-                fr_map=fr_map,
-                valid_purchase_points=valid_purchase_points,
-                cge_restrictions=cge_restrictions,
-                losses=losses,
-                route_cache=route_cache,
-                project=project,
-            )
-            for point in route.points:
-                energy = row.energia_asignada_contractual_kwh * point.total_multiplier
-                routed_energy += energy
-                if first_contract_for_source:
-                    source_count_acc[(point.purchase_point, row.intervalo_operacional)] += 1
-                aggregator.add(
-                    PurchasePointContractEnergyV1(
-                        periodo=row.periodo,
-                        fecha_operacional=row.fecha_operacional,
-                        hora_operacional=row.hora_operacional,
-                        cuarto_hora=row.cuarto_hora,
-                        hora_mes_operacional=row.hora_mes_operacional,
-                        intervalo_operacional=row.intervalo_operacional,
-                        timestamp_referencia=row.timestamp_referencia,
-                        timestamp_referencia_ambigua=row.timestamp_referencia_ambigua,
-                        zona=row.zona,
-                        barra_punto_compra=point.purchase_point,
-                        nombre_corto=row.nombre_corto,
-                        concesionaria_id=row.concesionaria_id,
-                        concesionaria_nombre=row.concesionaria_nombre,
-                        distribuidora_id=row.distribuidora_id,
-                        grupo_balance_id=row.grupo_balance_id,
-                        grupo_balance_fuente=row.grupo_balance_fuente,
-                        bloque_id=row.bloque_id,
-                        metodo_asignacion=row.metodo_asignacion,
-                        codigo_contrato_cne=row.codigo_contrato_cne,
-                        suministrador_id=row.suministrador_id,
-                        suministrador_nombre_fuente=row.suministrador_nombre_fuente,
-                        participacion_contractual=row.participacion_contractual,
-                        energia_punto_compra_kwh=energy,
-                        source_rows_count=1,
+
+            interval = row[i_interval]
+            interval_slot = interval_slot_cache.get(interval)
+            if interval_slot is None:
+                interval_slot = aggregator.register_interval(
+                    DenseIntervalMeta(
+                        periodo=row[i_period],
+                        fecha_operacional=row[i_date],
+                        hora_operacional=int(row[i_hour]),
+                        cuarto_hora=int(row[i_quarter]),
+                        hora_mes_operacional=int(row[i_month_hour]),
+                        intervalo_operacional=interval,
+                        timestamp_referencia=row[i_timestamp],
+                        timestamp_referencia_ambigua=_csv_bool_text(row[i_ambiguous]),
                     )
                 )
+                interval_slot_cache[interval] = interval_slot
 
-        aggregation_metrics = aggregator.finish()
-        energy_acc: defaultdict[tuple[str, str], Decimal] = defaultdict(Decimal)
-        detail_purchase_total = Decimal("0")
+            bar = row[i_bar]
+            tension = row[i_tension]
+            owner = row[i_owner]
+            method = row[i_method]
+            source_key = (interval, bar, tension, row[i_key], owner)
+            first_contract_for_source = source_key != previous_source
+            previous_source = source_key
 
-        def aggregated_detail_records():
-            nonlocal detail_purchase_total
-            for record in aggregator.rows():
-                energy_acc[(record.barra_punto_compra, record.intervalo_operacional)] += (
-                    record.energia_punto_compra_kwh
+            static_values = (
+                owner,
+                row[i_concession],
+                row[i_concession_name],
+                row[i_distributor],
+                row[i_group],
+                row[i_group_source],
+                row[i_block],
+                method,
+                row[i_code],
+                row[i_supplier],
+                row[i_supplier_name],
+                row[i_participation],
+            )
+            plan_key = (bar, tension, *static_values)
+            if plan_key == last_plan_key:
+                compiled_plan = last_plan
+            else:
+                compiled_plan = compiled_plan_cache.get(plan_key, ())
+                if not compiled_plan:
+                    route = _route_for_values(
+                        bar=bar,
+                        tension=tension,
+                        method=method,
+                        zone=zone,
+                        barra_dict=barra_dict,
+                        fr_map=fr_map,
+                        valid_purchase_points=valid_purchase_points,
+                        cge_restrictions=cge_restrictions,
+                        losses=losses,
+                        route_cache=route_cache,
+                        project=project,
+                    )
+                    compiled_rows: list[tuple[int, int, Decimal]] = []
+                    for point in route.points:
+                        combo_id, purchase_id = aggregator.compile_destination(
+                            DensePurchaseStatic(
+                                barra_punto_compra=point.purchase_point,
+                                nombre_corto=static_values[0],
+                                concesionaria_id=static_values[1],
+                                concesionaria_nombre=static_values[2],
+                                distribuidora_id=static_values[3],
+                                grupo_balance_id=static_values[4],
+                                grupo_balance_fuente=static_values[5],
+                                bloque_id=static_values[6],
+                                metodo_asignacion=static_values[7],
+                                codigo_contrato_cne=static_values[8],
+                                suministrador_id=static_values[9],
+                                suministrador_nombre_fuente=static_values[10],
+                                participacion_contractual=static_values[11],
+                            )
+                        )
+                        compiled_rows.append(
+                            (combo_id, purchase_id, point.total_multiplier)
+                        )
+                    compiled_plan = tuple(compiled_rows)
+                    compiled_plan_cache[plan_key] = compiled_plan
+                last_plan_key = plan_key
+                last_plan = compiled_plan
+
+            try:
+                contractual_energy = Decimal(row[i_energy])
+            except Exception as exc:
+                raise DataContractError(
+                    f"energía contractual inválida en fila {row_number}: {row[i_energy]!r}."
+                ) from exc
+            input_rows += 1
+            input_energy += contractual_energy
+
+            for combination_id, purchase_id, multiplier in compiled_plan:
+                routed = contractual_energy * multiplier
+                routed_energy += routed
+                aggregator.add_scaled_contribution(
+                    interval_slot=interval_slot,
+                    combo_id=combination_id,
+                    purchase_id=purchase_id,
+                    scaled=scaled_energy(routed),
+                    first_contract_for_source=first_contract_for_source,
                 )
-                detail_purchase_total += record.energia_punto_compra_kwh
-                yield record
 
-        write_metrics = write_contractual_csv_atomic(
-            detail_path,
-            PurchasePointContractEnergyV1,
-            aggregated_detail_records(),
-            delimiter=delimiter,
-        )
-
-    purchase_points = sorted(
-        {
-            point
-            for (point, _interval), energy in energy_acc.items()
-            if abs(energy) > EPS
-        }
-    )
-    intervals = sorted(
-        interval_meta,
-        key=lambda interval: (
-            interval_meta[interval].fecha_operacional,
-            interval_meta[interval].hora_operacional,
-            interval_meta[interval].cuarto_hora,
-        ),
-    )
-    aggregate_total = Decimal("0")
-
-    def aggregate_records():
-        nonlocal aggregate_total
-        for purchase_point in purchase_points:
-            for interval in intervals:
-                source = interval_meta[interval]
-                energy = energy_acc.get((purchase_point, interval), Decimal("0"))
-                aggregate_total += energy
-                yield (
-                    "2.0.0",
-                    "purchase_point_energy_interval",
-                    source.periodo,
-                    source.fecha_operacional.isoformat(),
-                    source.hora_operacional,
-                    source.cuarto_hora,
-                    source.hora_mes_operacional,
-                    source.intervalo_operacional,
-                    source.timestamp_referencia or "",
-                    "true" if source.timestamp_referencia_ambigua else "false",
-                    zone.value,
-                    purchase_point,
-                    f"{energy:.12f}",
-                    source_count_acc.get((purchase_point, interval), 0),
+            if progress_every_rows > 0 and input_rows % progress_every_rows == 0:
+                elapsed = max(perf_counter() - started, 1e-9)
+                print(
+                    f"{zone.value} progreso punto compra CNE | "
+                    f"filas={input_rows:,} | velocidad={input_rows / elapsed:,.0f} filas/s | "
+                    f"transcurrido={elapsed / 60:.1f} min",
+                    flush=True,
                 )
 
+    aggregation_metrics = aggregator.metrics()
+    detail_write = write_contractual_rows_atomic(
+        detail_path,
+        PurchasePointContractEnergyV1,
+        aggregator.iter_detail_rows(),
+        delimiter=delimiter,
+        io_buffer_bytes=io_buffer_bytes,
+        batch_rows=batch_rows,
+        validate_first_rows=validate_first_rows,
+        validate_every_rows=validate_every_rows,
+    )
     aggregate_write = write_artifact_rows_atomic(
         aggregate_path,
         EnergiaPuntoCompraIntervalV2,
-        aggregate_records(),
+        aggregator.iter_aggregate_rows(),
         delimiter=delimiter,
-        validate_first_rows=32,
-        validate_every_rows=10_000,
+        io_buffer_bytes=io_buffer_bytes,
+        batch_rows=batch_rows,
+        validate_first_rows=validate_first_rows,
+        validate_every_rows=validate_every_rows,
     )
+
+    detail_purchase_total = unscaled_energy(aggregation_metrics.detail_energy_scaled)
+    aggregate_total = unscaled_energy(aggregator.aggregate_energy_scaled())
     delta = detail_purchase_total - aggregate_total
     if abs(delta) > PROJECTION_TOLERANCE_KWH:
         raise ValueError(
             f"Detalle CNE no concilia con proyección v2 {zone.value}: delta={delta} kWh."
         )
+
     elapsed = max(perf_counter() - started, 1e-9)
     return {
         "rows_input_contractual": input_rows,
         "raw_route_contributions": aggregation_metrics.raw_route_contributions,
-        "rows_output_contractual": write_metrics.rows,
+        "rows_output_contractual": detail_write.rows,
         "contractual_aggregation_ratio": (
-            aggregation_metrics.raw_route_contributions / write_metrics.rows
-            if write_metrics.rows
+            aggregation_metrics.raw_route_contributions / detail_write.rows
+            if detail_write.rows
             else 0.0
         ),
         "rows_output_v2": aggregate_write.rows,
         "compiled_routes": len(route_cache),
-        "purchase_points": len(purchase_points),
-        "operational_intervals": len(intervals),
+        "compiled_contract_routes": len(compiled_plan_cache),
+        "purchase_points": aggregation_metrics.purchase_points,
+        "operational_intervals": aggregation_metrics.operational_intervals,
+        "contractual_combinations": aggregation_metrics.static_combinations,
         "input_contract_energy_kwh": str(input_energy),
         "routed_contract_energy_before_aggregation_kwh": str(routed_energy),
         "purchase_contract_energy_kwh": str(detail_purchase_total),
@@ -306,11 +398,42 @@ def _run_zone(
         "projection_delta_kwh": str(delta),
         "segundos_procesamiento": elapsed,
         "filas_por_segundo": input_rows / elapsed if input_rows else 0.0,
-        "detail_write_seconds": write_metrics.elapsed_seconds,
-        "detail_size_bytes": write_metrics.size_bytes,
-        "temporary_database_peak_bytes": aggregation_metrics.database_size_bytes,
+        "detail_write_seconds": detail_write.elapsed_seconds,
+        "detail_size_bytes": detail_write.size_bytes,
+        "dense_energy_bytes": aggregation_metrics.dense_energy_bytes,
+        "dense_count_bytes": aggregation_metrics.dense_count_bytes,
         "aggregate_size_bytes": aggregate_path.stat().st_size,
     }
+
+def _run_zone_task(task: _ZoneTask) -> tuple[str, dict[str, Any], str, str]:
+    """Ejecuta una zona en proceso aislado; la salida conserva orden por zona."""
+
+    metrics = _run_zone(
+        zone=task.zone,
+        input_path=task.input_path,
+        detail_path=task.detail_path,
+        aggregate_path=task.aggregate_path,
+        barra_dict=task.barra_dict,
+        fr_map=task.fr_map,
+        valid_purchase_points=task.valid_purchase_points,
+        cge_restrictions=task.cge_restrictions,
+        losses=task.losses,
+        project=task.project,
+        delimiter=task.delimiter,
+        encoding=task.encoding,
+        progress_every_rows=task.progress_every_rows,
+        validate_first_rows=task.validate_first_rows,
+        validate_every_rows=task.validate_every_rows,
+        io_buffer_bytes=task.io_buffer_bytes,
+        batch_rows=task.batch_rows,
+    )
+    return (
+        task.zone.value,
+        metrics,
+        str(task.detail_path),
+        str(task.aggregate_path),
+    )
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -345,6 +468,7 @@ def main() -> None:
     paths = cfg.get("paths") or {}
     inp = cfg.get("input") or {}
     out = cfg.get("output") or {}
+    performance = cfg.get("performance") or {}
     transform_out = transform_cfg.get("output") or {}
     processed = resolve_path(root, str(paths.get("processed_dir", "data/processed")))
     staging = resolve_path(root, str(paths.get("staging_dir", "data/staging")))
@@ -426,10 +550,17 @@ def main() -> None:
     )
     losses = load_factor_perdidas(losses_path, delimiter=delimiter, encoding=encoding)
 
-    tracemalloc.start()
+    requested_zone_workers = int(performance.get("zone_workers", 2))
+    zone_workers = effective_worker_count(requested_zone_workers, upper_bound=2)
+    progress_every_rows = int(performance.get("progress_every_rows", 250_000))
+    validate_first_rows = int(performance.get("validate_first_rows", 32))
+    validate_every_rows = int(performance.get("validate_every_rows", 100_000))
+    io_buffer_bytes = int(performance.get("io_buffer_bytes", 16 * 1024 * 1024))
+    batch_rows = int(performance.get("batch_rows", 16_384))
     started = perf_counter()
     metrics: dict[str, dict[str, Any]] = {}
     outputs: dict[str, str] = {}
+    tasks: list[_ZoneTask] = []
     for zone in (ZoneId.Z2, ZoneId.Z3):
         zone_key = zone.value.lower()
         input_path = assigned_dir / str(
@@ -450,24 +581,55 @@ def main() -> None:
                 f"energia_pto_compra_15min__{zone_key}__{{yyyymm}}.csv",
             )
         ).format(yyyymm=yyyymm)
-        metrics[zone.value] = _run_zone(
-            zone=zone,
-            input_path=input_path,
-            detail_path=detail_path,
-            aggregate_path=aggregate_path,
-            barra_dict=barra_dict,
-            fr_map=fr_map,
-            valid_purchase_points=valid_points,
-            cge_restrictions=restrictions,
-            losses=losses,
-            project=project,
-            delimiter=delimiter,
+        tasks.append(
+            _ZoneTask(
+                zone=zone,
+                input_path=input_path,
+                detail_path=detail_path,
+                aggregate_path=aggregate_path,
+                barra_dict=barra_dict,
+                fr_map=fr_map,
+                valid_purchase_points=valid_points,
+                cge_restrictions=restrictions,
+                losses=losses,
+                project=project,
+                delimiter=delimiter,
+                encoding=encoding,
+                progress_every_rows=progress_every_rows,
+                validate_first_rows=validate_first_rows,
+                validate_every_rows=validate_every_rows,
+                io_buffer_bytes=io_buffer_bytes,
+                batch_rows=batch_rows,
+            )
         )
-        outputs[f"{zone.value}_contract"] = str(detail_path)
-        outputs[f"{zone.value}_v2"] = str(aggregate_path)
 
-    _current, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    if zone_workers == 1:
+        results = [_run_zone_task(task) for task in tasks]
+    else:
+        results = []
+        spawn_context = multiprocessing.get_context("spawn")
+        with ProcessPoolExecutor(
+            max_workers=zone_workers,
+            mp_context=spawn_context,
+        ) as executor:
+            futures = {executor.submit(_run_zone_task, task): task.zone for task in tasks}
+            for future in as_completed(futures):
+                zone = futures[future]
+                print(f"{zone.value} · proceso finalizado", flush=True)
+                results.append(future.result())
+
+    for zone_name, zone_metrics, detail_output, aggregate_output in sorted(results):
+        metrics[zone_name] = zone_metrics
+        outputs[f"{zone_name}_contract"] = detail_output
+        outputs[f"{zone_name}_v2"] = aggregate_output
+
+    peak = max(
+        peak_rss_bytes(),
+        *(int(item.get("peak_rss_bytes", 0)) for item in metrics.values()),
+    )
+    total_worker_peak = sum(
+        int(item.get("peak_rss_bytes", 0)) for item in metrics.values()
+    )
     elapsed = max(perf_counter() - started, 1e-9)
     manifest_metrics: dict[str, Any] = {
         "filas_por_segundo_z2": metrics["Z2"]["filas_por_segundo"],
@@ -476,6 +638,9 @@ def main() -> None:
         "segundos_procesamiento_z3": metrics["Z3"]["segundos_procesamiento"],
         "modo_auditoria": "contractual_cne",
         "peak_memory_bytes_tracemalloc": peak,
+        "peak_memory_bytes_rss_max_worker": peak,
+        "peak_memory_bytes_rss_workers_sum": total_worker_peak,
+        "zone_workers": zone_workers,
         "elapsed_seconds_total": elapsed,
         "detail_z2": metrics["Z2"],
         "detail_z3": metrics["Z3"],
@@ -491,7 +656,8 @@ def main() -> None:
             "methodology_id": "ma_dvc_15min_contractual_cne_v1",
             "source_granularity": "15min_contractual_cne",
             "output_granularity": "15min",
-            "routing_engine": "compiled_linear_routes_contractual_v1",
+            "routing_engine": "compiled_linear_routes_contractual_dense_exact_v5",
+            "zone_workers": zone_workers,
             "contractual_identity_preserved": True,
             "aggregate_v2_derivation": "sum_from_contractual_detail",
             "audit_mode": "contractual_cne",

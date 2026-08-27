@@ -81,6 +81,7 @@ def write_contractual_csv_atomic[ContractualT: ContractualArtifact](
                         f"Se esperaba {model_type.__name__} y se recibió {type(record).__name__}."
                     )
                 writer.writerow(record.to_csv_row())
+                row_count += 1
             file.flush()
             os.fsync(file.fileno())
         os.replace(temporary, destination)

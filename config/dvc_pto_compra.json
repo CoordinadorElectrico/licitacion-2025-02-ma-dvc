@@ -81,9 +81,12 @@
     "record_audit_detail": false
   },
   "performance": {
-    "routing_engine": "compiled_linear_routes_v1",
-    "audit_mode": "compact",
+    "engine": "compiled_linear_routes_contractual_dense_exact_v5",
+    "zone_workers": 2,
+    "io_buffer_bytes": 16777216,
+    "batch_rows": 16384,
     "progress_every_rows": 250000,
-    "notes": "El modo compact registra ruteos y reconciliaciones agregadas. El modo full conserva el detalle fila-punto para auditorías forenses, pero no se usa en la corrida mensual normal."
+    "validate_first_rows": 32,
+    "validate_every_rows": 100000
   }
 }
