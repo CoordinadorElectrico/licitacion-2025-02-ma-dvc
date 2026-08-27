@@ -95,6 +95,24 @@ def _require_close(
         errors.append(f"{label}: observed={observed}; expected={expected}; delta={delta}")
 
 
+def _memory_metric_bytes(
+    metrics: Mapping[str, Any],
+    *keys: str,
+) -> float:
+    # Compatibilidad entre motores legacy (tracemalloc) y ultra (RSS).
+    for key in keys:
+        if key not in metrics:
+            continue
+        value = float(metrics[key])
+        if value < 0:
+            raise ValueError(f"Métrica de memoria negativa {key}={value}.")
+        return value
+    raise ValueError(
+        "No existe métrica de memoria compatible; "
+        f"esperadas={list(keys)}; disponibles={sorted(str(key) for key in metrics)}"
+    )
+
+
 def _check_performance(
     *,
     root: Path,
@@ -161,14 +179,17 @@ def _check_performance(
     if dvc_seconds > float(limits["max_dvc_contract_total_seconds"]):
         errors.append(f"performance dvc seconds={dvc_seconds}")
 
-    peak_mib = (
-        max(
-            float(purchase_metrics["peak_memory_bytes_tracemalloc"]),
-            float(dvc_metrics["peak_memory_bytes_tracemalloc"]),
-        )
-        / 1024
-        / 1024
+    purchase_peak_bytes = _memory_metric_bytes(
+        purchase_metrics,
+        "peak_memory_bytes_rss_max_worker",
+        "peak_memory_bytes_tracemalloc",
     )
+    dvc_peak_bytes = _memory_metric_bytes(
+        dvc_metrics,
+        "peak_memory_bytes_rss",
+        "peak_memory_bytes_tracemalloc",
+    )
+    peak_mib = max(purchase_peak_bytes, dvc_peak_bytes) / 1024 / 1024
     if peak_mib > float(limits["max_peak_memory_mib"]):
         errors.append(f"performance peak MiB={peak_mib}")
 
