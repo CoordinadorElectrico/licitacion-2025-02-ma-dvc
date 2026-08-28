@@ -120,7 +120,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022]
+        include:
+          - os: ubuntu-24.04
+            shell: bash
+          - os: windows-2022
+            shell: cmd
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -138,9 +142,11 @@ jobs:
           cache-dependency-glob: uv.lock
 
       - name: Sincronizar entorno bloqueado
+        shell: ${{ matrix.shell }}
         run: uv sync --locked --extra dev
 
       - name: Ejecutar pruebas multiplataforma
+        shell: ${{ matrix.shell }}
         run: uv run --locked pytest -q -m "not performance and not excel_com"
 
   coverage:
@@ -230,7 +236,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022]
+        include:
+          - os: ubuntu-24.04
+            shell: bash
+          - os: windows-2022
+            shell: cmd
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -248,12 +258,15 @@ jobs:
           cache-dependency-glob: uv.lock
 
       - name: Sincronizar entorno bloqueado
+        shell: ${{ matrix.shell }}
         run: uv sync --locked --extra dev
 
       - name: Construir sdist y wheel
+        shell: ${{ matrix.shell }}
         run: uv run --locked python -m build
 
       - name: Instalar wheel en entorno limpio y verificar CLI
+        shell: ${{ matrix.shell }}
         run: >-
           uv run --locked python -m tools.ci.smoke_install
           --dist-dir dist

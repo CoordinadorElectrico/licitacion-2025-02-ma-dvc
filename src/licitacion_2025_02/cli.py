@@ -38,6 +38,12 @@ from .domain.runs import SnapshotMode
 from .domain.workflow import PlanStatus, StageDefinition, WorkflowStage
 from .infrastructure.run_repository import RunRepository
 from .infrastructure.runtime_encoding import bootstrap_runtime_encoding
+from .infrastructure.workspace import (
+    WORKSPACE_ENV,
+    default_package_root,
+    default_runs_root,
+    resolve_workspace,
+)
 
 APPLICATION_NAME = "ma-dvc"
 APPLICATION_TITLE = "MA/DVC · Licitaciones de Suministro"
@@ -96,6 +102,16 @@ runs_app = typer.Typer(
     pretty_exceptions_enable=False,
 )
 app.add_typer(runs_app, name="runs")
+
+workspace_app = typer.Typer(
+    name="workspace",
+    help="Muestra y prepara el workspace operacional externo al repositorio.",
+    no_args_is_help=True,
+    add_completion=False,
+    rich_markup_mode="rich",
+    pretty_exceptions_enable=False,
+)
+app.add_typer(workspace_app, name="workspace")
 
 
 def _root_version_callback(value: bool) -> None:
@@ -196,6 +212,29 @@ def _load_selected_project(
     catalog = ContractCatalog.discover(root or Path.cwd())
     contract_path = catalog.resolve(contract)
     return load_project_configuration(catalog.repo_root, contract_path=contract_path)
+
+
+def _resolved_runs_root(project: ProjectConfiguration, runs_dir: Path | None) -> Path:
+    return default_runs_root(project.repo_root, runs_dir)
+
+
+def _resolved_package_root(project: ProjectConfiguration, output_dir: Path | None) -> Path:
+    return default_package_root(project.repo_root, output_dir)
+
+
+def _resolved_export_root(
+    project: ProjectConfiguration,
+    period: str,
+    run_id: str | None,
+    output_dir: Path | None,
+) -> Path | None:
+    if output_dir is not None:
+        return output_dir
+    layout = resolve_workspace().prepare()
+    parsed = parse_period(period)
+    if run_id is None:
+        return layout.exports / "v0.3" / parsed.yyyymm
+    return layout.exports / "v0.3" / project.contract.contract_id / parsed.yyyymm / run_id
 
 
 def _render_plan(plan: WorkflowPlan) -> None:
@@ -510,7 +549,7 @@ def run_command(
         Path | None,
         typer.Option(
             "--runs-dir",
-            help="Raíz de corridas. Default: <repo>/runs.",
+            help="Raíz de corridas. Default: <workspace>/runs.",
             file_okay=False,
             dir_okay=True,
             resolve_path=True,
@@ -575,7 +614,7 @@ def run_command(
         service = ImmutableRunService(
             project,
             period,
-            runs_root=runs_dir,
+            runs_root=_resolved_runs_root(project, runs_dir),
             log_level=log_level,
             capture_output=json_output,
         )
@@ -640,7 +679,7 @@ def validate_run_command(
         Path | None,
         typer.Option(
             "--runs-dir",
-            help="Raíz de corridas. Default: <repo>/runs.",
+            help="Raíz de corridas. Default: <workspace>/runs.",
             file_okay=False,
             dir_okay=True,
             resolve_path=True,
@@ -669,7 +708,7 @@ def validate_run_command(
             project,
             period,
             run_id,
-            runs_root=runs_dir,
+            runs_root=_resolved_runs_root(project, runs_dir),
         )
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
@@ -854,7 +893,7 @@ def export_command(
         Path | None,
         typer.Option(
             "--runs-dir",
-            help="Raíz de corridas. Default: <repo>/runs.",
+            help="Raíz de corridas. Default: <workspace>/runs.",
             file_okay=False,
             dir_okay=True,
             resolve_path=True,
@@ -918,8 +957,8 @@ def export_command(
                 project,
                 period,
                 run_id,
-                runs_root=runs_dir,
-                output_dir=output_dir,
+                runs_root=_resolved_runs_root(project, runs_dir),
+                output_dir=_resolved_export_root(project, period, run_id, output_dir),
             )
             payload = result.model_dump(mode="json")
             if json_output:
@@ -947,7 +986,7 @@ def export_command(
         report = export_v03(
             project.repo_root,
             period,
-            output_dir=output_dir,
+            output_dir=_resolved_export_root(project, period, None, output_dir),
         )
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
@@ -1000,7 +1039,7 @@ def publish_command(
         Path | None,
         typer.Option(
             "--runs-dir",
-            help="Raíz de corridas. Default: <repo>/runs.",
+            help="Raíz de corridas. Default: <workspace>/runs.",
             file_okay=False,
             dir_okay=True,
             resolve_path=True,
@@ -1029,7 +1068,7 @@ def publish_command(
             project,
             period,
             run_id,
-            runs_root=runs_dir,
+            runs_root=_resolved_runs_root(project, runs_dir),
         )
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
@@ -1075,7 +1114,7 @@ def package_command(
         Path | None,
         typer.Option(
             "--runs-dir",
-            help="Raíz de corridas/publicaciones. Default: <repo>/runs.",
+            help="Raíz de corridas/publicaciones. Default: <workspace>/runs.",
             file_okay=False,
             dir_okay=True,
             resolve_path=True,
@@ -1085,7 +1124,7 @@ def package_command(
         Path | None,
         typer.Option(
             "--output-dir",
-            help="Destino del único paquete oficial. Default: <repo>/packages/official.",
+            help="Destino del único paquete oficial. Default: <workspace>/packages/official.",
             file_okay=False,
             dir_okay=True,
             resolve_path=True,
@@ -1114,8 +1153,8 @@ def package_command(
             project,
             period,
             run_id,
-            runs_root=runs_dir,
-            output_dir=output_dir,
+            runs_root=_resolved_runs_root(project, runs_dir),
+            output_dir=_resolved_package_root(project, output_dir),
         )
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
@@ -1228,7 +1267,7 @@ def doctor_command(
         Path | None,
         typer.Option(
             "--runs-dir",
-            help="Raíz de corridas. Default: <repo>/runs.",
+            help="Raíz de corridas. Default: <workspace>/runs.",
             file_okay=False,
             dir_okay=True,
             resolve_path=True,
@@ -1264,7 +1303,7 @@ def doctor_command(
         report = run_doctor(
             project,
             period,
-            runs_root=runs_dir,
+            runs_root=_resolved_runs_root(project, runs_dir),
             minimum_free_gib=minimum_free_gib,
         )
     except (MaDvcError, OSError, ValueError) as exc:
@@ -1331,7 +1370,7 @@ def runs_list_command(
 
     project = _load_selected_project(root, contract)
     parsed = parse_period(period)
-    repository = RunRepository(project.repo_root, runs_dir)
+    repository = RunRepository(project.repo_root, _resolved_runs_root(project, runs_dir))
     rows: list[dict[str, object]] = []
     for run_dir in repository.list_runs(
         project.contract.contract_id,
@@ -1422,7 +1461,7 @@ def runs_show_command(
 
     project = _load_selected_project(root, contract)
     parsed = parse_period(period)
-    repository = RunRepository(project.repo_root, runs_dir)
+    repository = RunRepository(project.repo_root, _resolved_runs_root(project, runs_dir))
     run_dir = repository.resolve_run(
         project.contract.contract_id,
         parsed.yyyymm,
@@ -1443,6 +1482,47 @@ def runs_show_command(
     table.add_row("Duración", f"{manifest.lifecycle.duration_seconds:.2f} s")
     table.add_row("Archivos", str(len(manifest.files)))
     table.add_row("Ruta", run_dir.as_posix())
+    console.print(table)
+
+
+@workspace_app.command("show")
+def workspace_show_command(
+    workspace_root: Annotated[
+        Path | None,
+        typer.Option(
+            "--path",
+            help=f"Raíz explícita; por defecto usa {WORKSPACE_ENV} o la convención del sistema.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    prepare: Annotated[
+        bool,
+        typer.Option("--prepare", help="Crea las carpetas y valida escritura atómica."),
+    ] = False,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Muestra el workspace que utilizarán las operaciones por defecto."""
+
+    layout = resolve_workspace(workspace_root)
+    if prepare:
+        layout = layout.prepare()
+    payload: dict[str, object] = {
+        "status": "PASS",
+        "environment_variable": WORKSPACE_ENV,
+        "prepared": prepare,
+        **layout.to_dict(),
+    }
+    if json_output:
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+    table = Table(title="Workspace operacional", show_header=False, box=None)
+    table.add_column("Campo", style="bold")
+    table.add_column("Ruta")
+    for key in ("root", "runs", "packages", "logs", "exports"):
+        table.add_row(key, str(payload[key]))
+    table.add_row("Variable", WORKSPACE_ENV)
     console.print(table)
 
 

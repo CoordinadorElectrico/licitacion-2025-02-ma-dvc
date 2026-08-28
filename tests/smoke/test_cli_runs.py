@@ -23,6 +23,7 @@ RUNNER = CliRunner()
         ["publish", "--help"],
         ["verify", "--help"],
         ["doctor", "--help"],
+        ["workspace", "show", "--help"],
         ["runs", "list", "--help"],
         ["runs", "show", "--help"],
     ],
@@ -67,3 +68,15 @@ def test_runs_list_empty_period_as_json(tmp_path: Path) -> None:
 
     assert result.exit_code == 0
     assert json.loads(result.stdout) == []
+
+
+@pytest.mark.smoke
+def test_workspace_show_json_uses_external_root(tmp_path: Path) -> None:
+    result = RUNNER.invoke(
+        app,
+        ["workspace", "show", "--path", str(tmp_path / "Operación á"), "--json"],
+    )
+    assert result.exit_code == 0
+    payload = json.loads(result.stdout)
+    assert payload["root"] == (tmp_path / "Operación á").resolve().as_posix()
+    assert payload["runs"].endswith("/runs")

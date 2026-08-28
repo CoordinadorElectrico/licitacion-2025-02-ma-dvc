@@ -54,6 +54,8 @@ def test_required_ci_gate_covers_quality_platforms_coverage_performance_and_buil
     )
     assert "AUTHORSHIP: ${{ needs.authorship.result }}" in workflow
     assert 'test "$AUTHORSHIP" = success' in workflow
+    assert "shell: cmd" in workflow
+    assert "shell: ${{ matrix.shell }}" in workflow
 
     # Las acciones externas quedan fijadas a SHA completo: evita tags inexistentes
     # o mutables y hace reproducible el bootstrap de la CI.
@@ -69,6 +71,8 @@ def test_excel_com_is_manual_and_requires_dedicated_windows_runner() -> None:
     assert "push:" not in workflow
     assert "[self-hosted, Windows, X64, excel]" in workflow
     assert 'RUN_EXCEL_COM_TESTS: "1"' in workflow
+    assert "shell: cmd" in workflow
+    assert "--extra excel-com" in workflow
     assert "pytest -q -m excel_com" in workflow
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in workflow
     assert "actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0" in workflow
