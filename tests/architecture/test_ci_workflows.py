@@ -54,8 +54,11 @@ def test_required_ci_gate_covers_quality_platforms_coverage_performance_and_buil
     )
     assert "AUTHORSHIP: ${{ needs.authorship.result }}" in workflow
     assert 'test "$AUTHORSHIP" = success' in workflow
-    assert "shell: cmd" in workflow
-    assert "shell: ${{ matrix.shell }}" in workflow
+    assert "shell: ${{ matrix.shell }}" not in workflow
+    assert workflow.count("if: runner.os == 'Windows'") >= 5
+    assert workflow.count("shell: cmd") >= 5
+    assert workflow.count("if: runner.os == 'Linux'") >= 5
+    assert workflow.count("shell: bash") >= 5
 
     # Las acciones externas quedan fijadas a SHA completo: evita tags inexistentes
     # o mutables y hace reproducible el bootstrap de la CI.
