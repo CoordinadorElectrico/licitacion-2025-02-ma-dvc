@@ -117,7 +117,6 @@ def stream_assigned_contract_rows(
                 source_row[index["energia_asignada_kwh"]],
                 decimal_to_text(detailed_energy),
                 portion.concesionaria_id,
-                portion.concesionaria_nombre,
                 portion.distribuidora_id,
                 portion.grupo_balance_id,
                 portion.grupo_balance_fuente,

@@ -629,13 +629,13 @@ def build_official_package(
             (sources.dvc_hour, "DVC canónico horario.", "dvc_hour@2.0.0", None),
             (
                 sources.dvc_contract_interval,
-                "DVC CNE canónico 15min por identidad contractual.",
+                "DVC contractual canónico 15min por identidad de contrato.",
                 "dvc_contract_interval@1.0.0",
                 None,
             ),
             (
                 sources.dvc_contract_summary_csv,
-                "Resumen DVC CNE por concesionaria, código y suministrador.",
+                "Resumen DVC por concesionaria, código de contrato y suministrador.",
                 "dvc_contract_summary@1.0.0",
                 None,
             ),
@@ -663,11 +663,15 @@ def build_official_package(
             ),
             (
                 sources.dvc_contract_summary_json,
-                "Resumen contractual CNE por concesionaria, código y suministrador.",
+                "Resumen contractual por concesionaria, código y suministrador.",
             ),
             (
                 sources.dvc_contract_reconciliation,
-                "Conciliación entre el detalle DVC CNE y los artefactos agregados.",
+                "Conciliación entre el detalle DVC contractual y los artefactos agregados.",
+            ),
+            (
+                sources.contract_portions_manifest,
+                "Evidencia de normalización y whitelist de códigos contractuales.",
             ),
         ):
             destination = staging / "datos" / source.name
@@ -764,6 +768,16 @@ def build_official_package(
                     role=PackageFileRole.VALIDATION,
                     description="Controles formales sanitizados para publicación externa.",
                     schema_id="validation_external@1.0.0",
+                ),
+                _file_record(
+                    staging,
+                    report.code_normalization_json,
+                    role=PackageFileRole.VALIDATION,
+                    description=(
+                        "Auditoría de códigos informados, códigos normalizados y "
+                        "pendientes de revisión."
+                    ),
+                    schema_id="contract_code_normalization@1.0.0",
                 ),
                 _file_record(
                     staging,

@@ -12,7 +12,14 @@ from licitacion_2025_02.application.reporting.official_workbook import (
     CNE_BLOCK_HEADERS,
     CNE_DISTRIBUTOR_HEADERS,
     CNE_SUMMARY_HEADERS,
-    write_cne_sheets,
+    CODE_NORMALIZATION_HEADERS,
+    CODE_NORMALIZATION_SHEET,
+    CONTRACT_BLOCK_SHEET,
+    CONTRACT_SUMMARY_SHEET,
+    DISTRIBUTOR_SUMMARY_SHEET,
+    write_code_normalization_sheet,
+    write_contract_summary_sheet,
+    write_contract_trace_sheets,
     write_ma_interval_sheet,
 )
 from licitacion_2025_02.application.reporting.official_workbook_validation import (
@@ -46,27 +53,39 @@ def _ma_rows(zone: str) -> list[dict[str, str]]:
             "mai_usd_mwh": "-9.645960",
             "banda_ma": "inferior",
             "pmme_usd_mwh": "86.072",
+            "limite_inferior_usd_mwh": "25.8216",
+            "limite_activacion_inferior_usd_mwh": "43.0360",
+            "limite_activacion_superior_usd_mwh": "129.1080",
+            "limite_superior_usd_mwh": "146.3224",
         }
         for quarter in range(1, 5)
     ]
 
 
 def _valid_workbook(path: Path) -> None:
+    note = (
+        "La Diferencia de Valorización del Contrato (DVC) corresponde al efecto "
+        "económico neto. En consecuencia, un DVC positivo representa una mayor "
+        "valorización neta del Contrato."
+    )
     workbook = Workbook(write_only=True)
-    for name in ("Portada", "Metodologia", "Parametros", "Controles", "Fuentes", "Manifiesto"):
-        sheet = workbook.create_sheet(name)
-        configure_sheet_view(sheet)
-        sheet.append([name])
+
+    cover = workbook.create_sheet("Portada")
+    configure_sheet_view(cover)
+    cover.append(["Portada"])
+    cover.append([note])
 
     summary = workbook.create_sheet("Resumen")
     configure_sheet_view(summary)
-    summary.append(["RESUMEN"])
+    summary.append(["RESUMEN", "", "", "", "", "Interpretación del DVC"])
     summary.append(
         [
             "Precio energía indexado",
             "DVC total",
             "Energía equivalente total",
             "Horas operacionales",
+            "",
+            note,
         ]
     )
     summary.append(
@@ -78,8 +97,9 @@ def _valid_workbook(path: Path) -> None:
         ]
     )
 
-    write_ma_interval_sheet(workbook, zone="Z2", rows=_ma_rows("Z2"), expected_intervals=4)
-    write_ma_interval_sheet(workbook, zone="Z3", rows=_ma_rows("Z3"), expected_intervals=4)
+    methodology = workbook.create_sheet("Metodologia")
+    configure_sheet_view(methodology)
+    methodology.append(["Metodologia"])
 
     summary_row = {header: "x" for header in CNE_SUMMARY_HEADERS}
     summary_row.update(
@@ -92,6 +112,16 @@ def _valid_workbook(path: Path) -> None:
             "dvc_total_usd": "9",
         }
     )
+    write_contract_summary_sheet(workbook, summary_rows=[summary_row])
+
+    write_ma_interval_sheet(workbook, zone="Z2", rows=_ma_rows("Z2"), expected_intervals=4)
+    write_ma_interval_sheet(workbook, zone="Z3", rows=_ma_rows("Z3"), expected_intervals=4)
+
+    for name in ("Parametros", "Controles", "Fuentes", "Manifiesto"):
+        sheet = workbook.create_sheet(name)
+        configure_sheet_view(sheet)
+        sheet.append([name])
+
     block_row = {header: "x" for header in CNE_BLOCK_HEADERS}
     block_row.update({"energia_equivalente_mwh": "3", "dvc_usd": "9", "filas_detalle": "4"})
     distributor_row = {header: "x" for header in CNE_DISTRIBUTOR_HEADERS}
@@ -105,12 +135,16 @@ def _valid_workbook(path: Path) -> None:
             "dvc_total_usd": "9",
         }
     )
-    write_cne_sheets(
+    write_contract_trace_sheets(
         workbook,
-        summary_rows=[summary_row],
         block_rows=[block_row],
         distributor_rows=[distributor_row],
     )
+    normalization_row = {header: "x" for header in CODE_NORMALIZATION_HEADERS}
+    normalization_row.update(
+        {"estado": "NORMALIZED", "filas_fuente": "1", "energia_fuente_kwh": "10"}
+    )
+    write_code_normalization_sheet(workbook, mappings=[normalization_row])
     workbook.save(path)
 
 
@@ -156,9 +190,23 @@ def test_excel_golden_policy_matches_runtime_contract() -> None:
     assert policy["zoom"] == 80
     assert policy["gridlines"] is False
     assert policy["ma_sheets"] == {
-        "MA_15min_Z2": {"charts": 2},
-        "MA_15min_Z3": {"charts": 2},
+        "MA_15min_Z2": {"charts": 2, "series": [7, 1], "hidden_columns": ["O", "P", "Q", "R"]},
+        "MA_15min_Z3": {"charts": 2, "series": [7, 1], "hidden_columns": ["O", "P", "Q", "R"]},
     }
+    assert policy["sheet_order_prefix"] == [
+        "Portada",
+        "Resumen",
+        "Metodologia",
+        CONTRACT_SUMMARY_SHEET,
+        "MA_15min_Z2",
+        "MA_15min_Z3",
+    ]
+    assert policy["contract_sheets"] == [
+        CONTRACT_SUMMARY_SHEET,
+        CONTRACT_BLOCK_SHEET,
+        DISTRIBUTOR_SUMMARY_SHEET,
+        CODE_NORMALIZATION_SHEET,
+    ]
     assert policy["summary_formats"] == {
         "Precio energía indexado": PRICE_NUMBER_FORMAT,
         "DVC total": DVC_NUMBER_FORMAT,

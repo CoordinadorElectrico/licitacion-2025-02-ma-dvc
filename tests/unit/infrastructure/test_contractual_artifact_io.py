@@ -26,7 +26,6 @@ def _row(code: str) -> PurchasePointContractEnergyV1:
         barra_punto_compra="P1",
         nombre_corto="SUM_EMELCA_A",
         concesionaria_id="EMELCA",
-        concesionaria_nombre="EMELCA",
         distribuidora_id="EMELCA",
         grupo_balance_id="SUM_EMELCA",
         grupo_balance_fuente="SUM_EMELCA_A",

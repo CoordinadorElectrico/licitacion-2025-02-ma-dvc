@@ -215,7 +215,6 @@ def _run_zone(
         i_participation = idx("participacion_contractual")
         i_energy = idx("energia_asignada_contractual_kwh")
         i_concession = idx("concesionaria_id")
-        i_concession_name = idx("concesionaria_nombre")
         i_distributor = idx("distribuidora_id")
         i_group = idx("grupo_balance_id")
         i_group_source = idx("grupo_balance_fuente")
@@ -259,7 +258,6 @@ def _run_zone(
             static_values = (
                 owner,
                 row[i_concession],
-                row[i_concession_name],
                 row[i_distributor],
                 row[i_group],
                 row[i_group_source],
@@ -296,16 +294,15 @@ def _run_zone(
                                 barra_punto_compra=point.purchase_point,
                                 nombre_corto=static_values[0],
                                 concesionaria_id=static_values[1],
-                                concesionaria_nombre=static_values[2],
-                                distribuidora_id=static_values[3],
-                                grupo_balance_id=static_values[4],
-                                grupo_balance_fuente=static_values[5],
-                                bloque_id=static_values[6],
-                                metodo_asignacion=static_values[7],
-                                codigo_contrato_cne=static_values[8],
-                                suministrador_id=static_values[9],
-                                suministrador_nombre_fuente=static_values[10],
-                                participacion_contractual=static_values[11],
+                                distribuidora_id=static_values[2],
+                                grupo_balance_id=static_values[3],
+                                grupo_balance_fuente=static_values[4],
+                                bloque_id=static_values[5],
+                                metodo_asignacion=static_values[6],
+                                codigo_contrato_cne=static_values[7],
+                                suministrador_id=static_values[8],
+                                suministrador_nombre_fuente=static_values[9],
+                                participacion_contractual=static_values[10],
                             )
                         )
                         compiled_rows.append(

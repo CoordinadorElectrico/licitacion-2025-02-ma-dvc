@@ -47,7 +47,6 @@ class ContractualDimensionEntry(StrictContractualModel):
 
     nombre_corto: str = Field(pattern=r"^[A-Z0-9_]+$")
     concesionaria_id: str = Field(pattern=r"^[A-Z0-9_]+$")
-    concesionaria_nombre: str = Field(min_length=1)
     distribuidora_id: str = Field(pattern=r"^[A-Z0-9_]+$")
     grupo_balance_id: str = Field(pattern=r"^[A-Z0-9_]+$")
     grupo_balance_esperado: str = Field(pattern=r"^[A-Z0-9_]+$")
@@ -146,7 +145,6 @@ class ContractualDimensionCatalog(StrictContractualModel):
         expected_blocks = {ContractBlock.A, ContractBlock.B, ContractBlock.C}
         stable_fields = (
             "concesionaria_id",
-            "concesionaria_nombre",
             "distribuidora_id",
             "zona",
             "metodo_asignacion",

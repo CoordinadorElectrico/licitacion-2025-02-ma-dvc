@@ -168,6 +168,8 @@ energía regulada total del grupo balance
 
 El factor es mensual por propietario/grupo, finito y auditable. CGE Z2/Z3 usa método directo; las demás distribuidoras configuradas usan asignación DX.
 
+Antes de dividir la energía por identidad contractual, el código recibido se normaliza y valida contra los 24 códigos permitidos de `2025/02`. El código fuente no se utiliza como llave productiva: se conserva en la auditoría junto con el código canónico, la regla aplicada y cualquier motivo de revisión. La whitelist literal y sus reglas de homologación están versionadas en `domain/canonical_contract_codes.py`.
+
 ```text
 E_asig(i,j) = E_retiro(i,j) × F_asig(j,m)
 ```

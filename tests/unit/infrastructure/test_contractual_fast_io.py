@@ -19,7 +19,6 @@ def _row(code: str) -> tuple[object, ...]:
         "202601",
         "SUM_TEST_A",
         "CGE",
-        "CGE Distribución S.A.",
         "CGE_Z2",
         "SUM_TEST",
         "SUM_TEST_A",

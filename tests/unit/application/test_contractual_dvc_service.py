@@ -18,16 +18,21 @@ from licitacion_2025_02.domain.contractual_dimensions import (
 def _catalog() -> ContractualDimensionCatalog:
     entries = []
     for method, group, concession, supplier_id, supplier_name in (
-        (AssignmentMethod.ASIGNACION_DX, "SUM_DX", "DX", None, None),
-        (AssignmentMethod.DIRECTO, "SUM_DIR", "DIR", "ENEL_GENERACION", "ENEL_GENERACION"),
+        (AssignmentMethod.ASIGNACION_DX, "SUM_EMELCA", "EMELCA", None, None),
+        (
+            AssignmentMethod.DIRECTO,
+            "SUM_CGED_Z2",
+            "CGE",
+            "ENEL_GENERACION",
+            "Enel Generación Chile S.A.",
+        ),
     ):
         for block in ContractBlock:
             entries.append(
                 ContractualDimensionEntry(
                     nombre_corto=f"{group}_{block.value}",
                     concesionaria_id=concession,
-                    concesionaria_nombre=concession,
-                    distribuidora_id=concession,
+                    distribuidora_id=f"{concession}_Z2",
                     grupo_balance_id=group,
                     grupo_balance_esperado=f"{group}_{block.value}",
                     zona=ZoneId.Z2,
@@ -60,23 +65,23 @@ def test_contract_portions_preserve_exact_codes_and_sum_one(tmp_path: Path) -> N
         for block in ContractBlock:
             writer.writerow(
                 {
-                    "grupbalance": f"SUM_DX_{block.value}",
-                    "suministrador": "ENEL_GENERACION",
-                    "codigo_cne": f"2025/02_DX_{block.value}_1",
+                    "grupbalance": f"SUM_EMELCA_{block.value}",
+                    "suministrador": "Enel Generación Chile",
+                    "codigo_cne": "2025/02_BS1Z2_BB_EMELCA_Enel Generación Chile",
                     "energia_kwh": "30",
                 }
             )
             writer.writerow(
                 {
-                    "grupbalance": f"SUM_DX_{block.value}",
-                    "suministrador": "ENEL_GENERACION",
-                    "codigo_cne": f"2025/02_DX_{block.value}_2",
+                    "grupbalance": f"SUM_EMELCA_{block.value}",
+                    "suministrador": "Enel Generación Chile",
+                    "codigo_cne": "2025-02_BS2Z2C_VARIABLE_EMELCA_ENEL",
                     "energia_kwh": "20",
                 }
             )
             writer.writerow(
                 {
-                    "grupbalance": f"SUM_DX_{block.value}",
+                    "grupbalance": f"SUM_EMELCA_{block.value}",
                     "suministrador": "OTRO",
                     "codigo_cne": "OTRO",
                     "energia_kwh": "50",
@@ -84,9 +89,9 @@ def test_contract_portions_preserve_exact_codes_and_sum_one(tmp_path: Path) -> N
             )
             writer.writerow(
                 {
-                    "grupbalance": f"SUM_DIR_{block.value}",
-                    "suministrador": "ENEL_GENERACION",
-                    "codigo_cne": f"2025/02_DIR_{block.value}",
+                    "grupbalance": f"SUM_CGED_Z2_{block.value}",
+                    "suministrador": "Enel Generación Chile",
+                    "codigo_cne": "2025/02_Z2_BS3_BB_CGE DISTRIBUCION",
                     "energia_kwh": "100",
                 }
             )
@@ -97,10 +102,10 @@ def test_contract_portions_preserve_exact_codes_and_sum_one(tmp_path: Path) -> N
         writer.writeheader()
         for block in ContractBlock:
             writer.writerow(
-                {"nombre_corto": f"SUM_DX_{block.value}", "factor_licitacion_2025_02": "0.5"}
+                {"nombre_corto": f"SUM_EMELCA_{block.value}", "factor_licitacion_2025_02": "0.5"}
             )
             writer.writerow(
-                {"nombre_corto": f"SUM_DIR_{block.value}", "factor_licitacion_2025_02": "1"}
+                {"nombre_corto": f"SUM_CGED_Z2_{block.value}", "factor_licitacion_2025_02": "1"}
             )
 
     portions = build_contract_portions(
@@ -113,12 +118,15 @@ def test_contract_portions_preserve_exact_codes_and_sum_one(tmp_path: Path) -> N
     for portion in portions:
         by_owner.setdefault(portion.nombre_corto, []).append(portion)
     assert len(by_owner) == 6
-    assert sum(item.participacion_dentro_licitacion for item in by_owner["SUM_DX_A"]) == 1
-    assert {item.codigo_contrato_cne for item in by_owner["SUM_DX_A"]} == {
-        "2025/02_DX_A_1",
-        "2025/02_DX_A_2",
+    assert sum(item.participacion_dentro_licitacion for item in by_owner["SUM_EMELCA_A"]) == 1
+    assert {item.codigo_contrato_cne for item in by_owner["SUM_EMELCA_A"]} == {
+        "2025/02_BS1Z2_BB_EMELCA_Enel Generacion Chile S.A.",
+        "2025/02_BS1Z2_BV_EMELCA_Enel Generacion Chile S.A.",
     }
-    assert by_owner["SUM_DIR_A"][0].codigo_contrato_cne == "2025/02_DIR_A"
+    assert (
+        by_owner["SUM_CGED_Z2_A"][0].codigo_contrato_cne
+        == "2025/02_BS1Z2_BB_CGE DISTRIBUCION_Enel Generacion Chile S.A."
+    )
 
 
 def test_contract_portions_accept_real_assignment_dx_headers(tmp_path: Path) -> None:
@@ -142,17 +150,17 @@ def test_contract_portions_accept_real_assignment_dx_headers(tmp_path: Path) -> 
         for block in ContractBlock:
             writer.writerow(
                 {
-                    "grupbalance": f"SUM_DX_{block.value}",
+                    "grupbalance": f"SUM_EMELCA_{block.value}",
                     "Suministrador": "ENEL_GENERACION",
                     "RUT Suministrador": "",
-                    "CODIGO_CNE": f"2025/02_DX_{block.value}",
+                    "CODIGO_CNE": "2025/02_BS1Z2_BB_EMELCA_Enel Generación Chile",
                     "id Contrato": "",
                     "Energía_kwh": "50",
                 }
             )
             writer.writerow(
                 {
-                    "grupbalance": f"SUM_DX_{block.value}",
+                    "grupbalance": f"SUM_EMELCA_{block.value}",
                     "Suministrador": "OTRO",
                     "RUT Suministrador": "",
                     "CODIGO_CNE": "OTRO",
@@ -162,10 +170,10 @@ def test_contract_portions_accept_real_assignment_dx_headers(tmp_path: Path) -> 
             )
             writer.writerow(
                 {
-                    "grupbalance": f"SUM_DIR_{block.value}",
+                    "grupbalance": f"SUM_CGED_Z2_{block.value}",
                     "Suministrador": "ENEL_GENERACION",
                     "RUT Suministrador": "",
-                    "CODIGO_CNE": f"2025/02_DIR_{block.value}",
+                    "CODIGO_CNE": "2025/02_Z2_BS3_BB_CGE DISTRIBUCION",
                     "id Contrato": "",
                     "Energía_kwh": "100",
                 }
@@ -181,13 +189,13 @@ def test_contract_portions_accept_real_assignment_dx_headers(tmp_path: Path) -> 
         for block in ContractBlock:
             writer.writerow(
                 {
-                    "nombre_corto": f"SUM_DX_{block.value}",
+                    "nombre_corto": f"SUM_EMELCA_{block.value}",
                     "factor_licitacion_2025_02": "0.5",
                 }
             )
             writer.writerow(
                 {
-                    "nombre_corto": f"SUM_DIR_{block.value}",
+                    "nombre_corto": f"SUM_CGED_Z2_{block.value}",
                     "factor_licitacion_2025_02": "1",
                 }
             )
@@ -200,6 +208,6 @@ def test_contract_portions_accept_real_assignment_dx_headers(tmp_path: Path) -> 
     )
 
     assert {item.codigo_contrato_cne for item in portions} >= {
-        "2025/02_DX_A",
-        "2025/02_DIR_A",
+        "2025/02_BS1Z2_BB_EMELCA_Enel Generacion Chile S.A.",
+        "2025/02_BS1Z2_BB_CGE DISTRIBUCION_Enel Generacion Chile S.A.",
     }

@@ -19,7 +19,7 @@ DEFAULT_BATCH_SIZE = 50_000
 
 _UPSERT_SQL = """
     INSERT INTO purchase_contract VALUES (
-        ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+        ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
     )
     ON CONFLICT (
         intervalo_operacional,
@@ -40,9 +40,9 @@ _UPSERT_SQL = """
         source_rows_count = source_rows_count + excluded.source_rows_count
 """
 
-_KEY_INDEXES = (5, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20)
-_ENERGY_INDEX = 22
-_SOURCE_COUNT_INDEX = 23
+_KEY_INDEXES = (5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19)
+_ENERGY_INDEX = 21
+_SOURCE_COUNT_INDEX = 22
 
 
 def scaled_energy(value: Decimal) -> int:
@@ -97,7 +97,6 @@ class PurchaseContractAggregator:
                 barra_punto_compra TEXT NOT NULL,
                 nombre_corto TEXT NOT NULL,
                 concesionaria_id TEXT NOT NULL,
-                concesionaria_nombre TEXT NOT NULL,
                 distribuidora_id TEXT NOT NULL,
                 grupo_balance_id TEXT NOT NULL,
                 grupo_balance_fuente TEXT NOT NULL,
@@ -149,7 +148,6 @@ class PurchaseContractAggregator:
             row.barra_punto_compra,
             row.nombre_corto,
             row.concesionaria_id,
-            row.concesionaria_nombre,
             row.distribuidora_id,
             row.grupo_balance_id,
             row.grupo_balance_fuente,
@@ -184,7 +182,6 @@ class PurchaseContractAggregator:
             purchase_point,
             row.nombre_corto,
             row.concesionaria_id,
-            row.concesionaria_nombre,
             row.distribuidora_id,
             row.grupo_balance_id,
             row.grupo_balance_fuente,
@@ -272,7 +269,7 @@ class PurchaseContractAggregator:
                 periodo, fecha_operacional, hora_operacional, cuarto_hora,
                 hora_mes_operacional, intervalo_operacional, timestamp_referencia,
                 timestamp_referencia_ambigua, zona, barra_punto_compra,
-                nombre_corto, concesionaria_id, concesionaria_nombre,
+                nombre_corto, concesionaria_id,
                 distribuidora_id, grupo_balance_id, grupo_balance_fuente,
                 bloque_id, metodo_asignacion, codigo_contrato_cne,
                 suministrador_id, suministrador_nombre_fuente,
@@ -298,18 +295,17 @@ class PurchaseContractAggregator:
                 barra_punto_compra=raw[9],
                 nombre_corto=raw[10],
                 concesionaria_id=raw[11],
-                concesionaria_nombre=raw[12],
-                distribuidora_id=raw[13],
-                grupo_balance_id=raw[14],
-                grupo_balance_fuente=raw[15],
-                bloque_id=raw[16],
-                metodo_asignacion=raw[17],
-                codigo_contrato_cne=raw[18],
-                suministrador_id=raw[19],
-                suministrador_nombre_fuente=raw[20],
-                participacion_contractual=raw[21],
-                energia_punto_compra_kwh=unscaled_energy(int(raw[22])),
-                source_rows_count=raw[23],
+                distribuidora_id=raw[12],
+                grupo_balance_id=raw[13],
+                grupo_balance_fuente=raw[14],
+                bloque_id=raw[15],
+                metodo_asignacion=raw[16],
+                codigo_contrato_cne=raw[17],
+                suministrador_id=raw[18],
+                suministrador_nombre_fuente=raw[19],
+                participacion_contractual=raw[20],
+                energia_punto_compra_kwh=unscaled_energy(int(raw[21])),
+                source_rows_count=raw[22],
             )
 
     def close(self) -> None:

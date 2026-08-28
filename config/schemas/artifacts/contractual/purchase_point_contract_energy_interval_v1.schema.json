@@ -111,11 +111,6 @@
       "title": "Concesionaria Id",
       "type": "string"
     },
-    "concesionaria_nombre": {
-      "minLength": 1,
-      "title": "Concesionaria Nombre",
-      "type": "string"
-    },
     "distribuidora_id": {
       "pattern": "^[A-Z0-9_]+$",
       "title": "Distribuidora Id",
@@ -195,7 +190,6 @@
     "barra_punto_compra",
     "nombre_corto",
     "concesionaria_id",
-    "concesionaria_nombre",
     "distribuidora_id",
     "grupo_balance_id",
     "grupo_balance_fuente",
@@ -229,7 +223,6 @@
     "barra_punto_compra",
     "nombre_corto",
     "concesionaria_id",
-    "concesionaria_nombre",
     "distribuidora_id",
     "grupo_balance_id",
     "grupo_balance_fuente",

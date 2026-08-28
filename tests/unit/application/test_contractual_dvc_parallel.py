@@ -37,7 +37,6 @@ def _row(zone: ZoneId) -> PurchasePointContractEnergyV1:
         barra_punto_compra="P1",
         nombre_corto=f"SUM_X_{zone.value[-1]}",
         concesionaria_id="DX",
-        concesionaria_nombre="Distribuidora X",
         distribuidora_id="DX",
         grupo_balance_id="SUM_X",
         grupo_balance_fuente=f"SUM_X_{zone.value[-1]}",

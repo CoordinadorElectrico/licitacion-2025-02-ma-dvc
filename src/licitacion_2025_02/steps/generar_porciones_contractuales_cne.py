@@ -8,7 +8,8 @@ import json
 from pathlib import Path
 
 from licitacion_2025_02.application.contractual_dvc_service import (
-    build_contract_portions,
+    ContractCodeReviewRequired,
+    build_contract_portions_with_audit,
     write_models,
 )
 from licitacion_2025_02.application.run_context import utc_now_iso
@@ -89,19 +90,8 @@ def main() -> None:
     ).format(yyyymm=yyyymm)
 
     catalog = load_contractual_dimension_catalog(dimensions_path, contract_id="licitacion_2025_02")
-    portions = build_contract_portions(
-        period=yyyymm,
-        catalog=catalog,
-        assignment_dx_path=assignment_path,
-        factors_path=factors,
-        target_supplier_id=str(input_cfg.get("suministrador_objetivo", "ENEL_GENERACION")),
-        contract_code_prefix=str(input_cfg.get("codigo_cne_prefix", "2025/02")),
-        delimiter=str(input_cfg.get("delimiter", ";")),
-        encoding=str(input_cfg.get("encoding", "utf-8")),
-    )
-    row_count = write_models(portions_path, ContractPortionV1, portions)
-    manifest = {
-        "schema_version": "1.0.0",
+    common_manifest = {
+        "schema_version": "1.1.0",
         "created_at_utc": utc_now_iso(),
         "periodo": yyyymm,
         "contract_id": "licitacion_2025_02",
@@ -110,13 +100,49 @@ def main() -> None:
             "assignment_dx": str(assignment_path),
             "allocation_factors": str(factors),
         },
-        "outputs": {"contract_portions": str(portions_path)},
         "hashes": {
             "contractual_dimensions": sha256_file(dimensions_path),
             "assignment_dx": sha256_file(assignment_path),
             "allocation_factors": sha256_file(factors),
+        },
+    }
+    try:
+        result = build_contract_portions_with_audit(
+            period=yyyymm,
+            catalog=catalog,
+            assignment_dx_path=assignment_path,
+            factors_path=factors,
+            target_supplier_id=str(input_cfg.get("suministrador_objetivo", "ENEL_GENERACION")),
+            contract_code_prefix=str(input_cfg.get("codigo_cne_prefix", "2025/02")),
+            delimiter=str(input_cfg.get("delimiter", ";")),
+            encoding=str(input_cfg.get("encoding", "utf-8")),
+        )
+    except ContractCodeReviewRequired as exc:
+        failure_manifest = {
+            **common_manifest,
+            "status": "FAIL",
+            "outputs": {},
+            "normalization": exc.audit,
+            "metrics": {"rows": 0, "owners": 0, "codes": 0},
+        }
+        manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        manifest_path.write_text(
+            json.dumps(failure_manifest, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        raise
+
+    portions = result.portions
+    row_count = write_models(portions_path, ContractPortionV1, portions)
+    manifest = {
+        **common_manifest,
+        "status": "PASS",
+        "outputs": {"contract_portions": str(portions_path)},
+        "hashes": {
+            **common_manifest["hashes"],
             "contract_portions": sha256_file(portions_path),
         },
+        "normalization": result.normalization,
         "metrics": {
             "rows": row_count,
             "owners": len({item.nombre_corto for item in portions}),
@@ -124,7 +150,7 @@ def main() -> None:
         },
     }
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Porciones contractuales CNE PASS · filas={row_count}")
+    print(f"Porciones contractuales PASS · filas={row_count}")
     print(portions_path)
 
 

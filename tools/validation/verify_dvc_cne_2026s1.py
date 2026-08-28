@@ -13,6 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from licitacion_2025_02.domain.canonical_contract_codes import CANONICAL_CONTRACT_CODES
 from licitacion_2025_02.infrastructure.paths import find_project_root
 
 PERIODS = ("202601", "202602", "202603", "202604", "202605", "202606")
@@ -81,6 +82,11 @@ def _summary_totals(rows: object) -> tuple[Decimal, Decimal, set[str]]:
         dvc += _decimal(item["dvc_total_usd"])
         codes.add(str(item["codigo_contrato_cne"]))
     return energy, dvc, codes
+
+
+def _codes_outside_canonical_whitelist(codes: set[str]) -> list[str]:
+    # Los códigos de salida se validan contra la whitelist productiva, no contra aliases raw.
+    return sorted(codes - CANONICAL_CONTRACT_CODES)
 
 
 def _require_close(
@@ -232,14 +238,18 @@ def _check_performance(
     }
 
 
-def verify(root: Path, output: Path) -> dict[str, Any]:
+def verify(
+    root: Path,
+    output: Path,
+    *,
+    calculation_commit: str | None = None,
+) -> dict[str, Any]:
     baseline = _read_json(root / "tests/golden/2026S1/released_v0.4.0.json")
-    profile = _read_json(root / "tests/golden/2026S1/contractual_profile_v1.json")
     tolerances = baseline["tolerances"]
     energy_tolerance = _decimal(tolerances["energy_mwh_abs"])
     dvc_tolerance = _decimal(tolerances["dvc_usd_abs"])
-    expected_codes = set(profile["cross_period"]["contract_codes_exact"])
-    commit = _git_head(root)
+    verification_commit = _git_head(root)
+    commit = calculation_commit or verification_commit
     errors: list[str] = []
     periods_payload: dict[str, Any] = {}
     semester_energy = Decimal("0")
@@ -301,9 +311,9 @@ def verify(root: Path, output: Path) -> dict[str, Any]:
             cne_energy, aggregate_energy, energy_tolerance, f"{period}:CNE energy total", errors
         )
         _require_close(cne_dvc, aggregate_dvc, dvc_tolerance, f"{period}:CNE DVC total", errors)
-        unknown_codes = sorted(observed_codes - expected_codes)
+        unknown_codes = _codes_outside_canonical_whitelist(observed_codes)
         if unknown_codes:
-            errors.append(f"{period}:unknown CNE codes={unknown_codes}")
+            errors.append(f"{period}:codes outside canonical whitelist={unknown_codes}")
         semester_energy += aggregate_energy
         semester_dvc += aggregate_dvc
         periods_payload[period] = {
@@ -344,6 +354,8 @@ def verify(root: Path, output: Path) -> dict[str, Any]:
         "status": "PASS" if not errors else "FAIL",
         "contract_id": CONTRACT_ID,
         "git_commit": commit,
+        "verification_git_commit": verification_commit,
+        "canonical_contract_code_count": len(CANONICAL_CONTRACT_CODES),
         "periods": periods_payload,
         "semester": {
             "energy_mwh": str(semester_energy),
@@ -362,6 +374,11 @@ def verify(root: Path, output: Path) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default=None)
+    parser.add_argument(
+        "--run-commit",
+        default=None,
+        help="Commit exacto de las corridas a conciliar; por defecto HEAD.",
+    )
     args = parser.parse_args()
     root = find_project_root(Path(__file__).resolve().parent)
     output = (
@@ -369,7 +386,7 @@ def main() -> None:
         if args.output
         else (root / "_ci/phase03-reconciliation/2026S1.json").resolve()
     )
-    payload = verify(root, output)
+    payload = verify(root, output, calculation_commit=args.run_commit)
     print(f"DVC CNE 2026S1 {payload['status']}")
     print(f"Energía 2026S1 [MWh]: {payload['semester']['energy_mwh']}")
     print(f"DVC 2026S1 [US$]: {payload['semester']['dvc_usd']}")

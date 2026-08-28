@@ -1,11 +1,9 @@
 # Publicación de resultados
 
 ## 1. Propósito
-
 Este documento define cómo una corrida validada se convierte en publicación vigente y en un paquete oficial verificable. Publicar no significa copiar manualmente archivos desde `reports/`: el proceso se origina siempre en una corrida inmutable.
 
 ## 2. Estados y artefactos
-
 ```text
 corrida en ejecución
   → corrida sellada VALIDATED
@@ -13,7 +11,6 @@ corrida en ejecución
   → current.json
   → paquete oficial ZIP + SHA-256
 ```
-
 | Elemento | Ubicación |
 |---|---|
 | corrida | `runs/<contract>/<YYYYMM>/<run_id>/` |
@@ -22,9 +19,7 @@ corrida en ejecución
 | paquete | `packages/official/<contract>/<YYYYMM>/` |
 
 ## 3. Criterios de publicación
-
 Una corrida es elegible cuando:
-
 - terminó completa;
 - `status = VALIDATED`;
 - `publishable = true` en el manifest sellado;
@@ -34,26 +29,20 @@ Una corrida es elegible cuando:
 - inputs inmovilizados;
 - presupuesto de rendimiento aprobado;
 - contrato, tender y período coherentes.
-
 La decisión pre-sellado del `validation_report` y la publicabilidad final son ámbitos distintos. El manifest sellado y `validate run` determinan el gate final.
 
 ## 4. Verificación previa
-
 ```bat
 ma-dvc verify "runs\<contract>\<YYYYMM>\<run_id>"
 ma-dvc validate run <periodo> --contract <contract> --run <run_id>
 ```
-
 No publique si cualquiera devuelve FAIL.
 
 ## 5. Publicar
-
 ```bat
 ma-dvc publish <periodo> --contract <contract> --run <run_id>
 ```
-
 Efectos:
-
 1. verifica nuevamente la corrida;
 2. crea una copia inmutable bajo `_published`;
 3. genera `publication_manifest.json`;
@@ -62,7 +51,6 @@ Efectos:
 6. no modifica ni elimina publicaciones anteriores.
 
 ## 6. Reemplazo de una publicación
-
 Para reliquidar o corregir un período:
 
 1. registrar el `run_id` vigente;
@@ -99,18 +87,19 @@ El Excel se construye desde resultados existentes. Hojas:
 Portada
 Resumen
 Metodologia
+DVC_Contratos
+MA_15min_Z2
+MA_15min_Z3
 Parametros
 Asignacion_Energia
 Asignacion_DX
 Factores_FR
 Factores_Perdidas
 Modulacion
-MA_15min_Z2
-MA_15min_Z3
 MA_Horario
-DVC_CNE_Resumen
-DVC_CNE_Bloques
-DVC_CNE_Distrib
+DVC_Bloques
+DVC_Distribuidoras
+Normalizacion_Codigos
 DVC_Horario
 DVC_15min
 Energia_Equivalente
@@ -126,7 +115,7 @@ Características:
 - parámetros y fuentes visibles;
 - resultados por zona y total;
 - controles y hashes;
-- gráficos automáticos de CMg/PCi/precio y MA para Z2/Z3, más DVC CNE por bloque, código, suministrador y distribuidora;
+- gráficos automáticos de CMg/PCi/precio y MA para Z2/Z3, más DVC contractual por bloque, código, suministrador y distribuidora;
 - zoom 80 %, cuadrícula desactivada, formatos oficiales y gate que impide empaquetar un workbook que requiera edición manual;
 - identidad de corrida/publicación/paquete.
 

@@ -2,7 +2,11 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from licitacion_2025_02.domain.canonical_contract_codes import (
+    CANONICAL_CONTRACT_CODES,
+)
 from tools.validation.verify_dvc_cne_2026s1 import (
+    _codes_outside_canonical_whitelist,
     _memory_metric_bytes,
     _require_close,
     _summary_totals,
@@ -73,3 +77,15 @@ def test_memory_metric_supports_purchase_worker_rss() -> None:
         )
         == 789.0
     )
+
+
+def test_output_codes_are_validated_against_canonical_whitelist() -> None:
+    assert len(CANONICAL_CONTRACT_CODES) == 24
+    assert _codes_outside_canonical_whitelist(set(CANONICAL_CONTRACT_CODES)) == []
+
+    raw_source_alias = "2025/02_BS1Z3A_BB_COELCHA_Enel Generación Chile"
+    assert _codes_outside_canonical_whitelist({raw_source_alias}) == [raw_source_alias]
+
+    canonical = "2025/02_BS1Z3_BB_COELCHA_Enel Generacion Chile S.A."
+    assert canonical in CANONICAL_CONTRACT_CODES
+    assert _codes_outside_canonical_whitelist({canonical}) == []

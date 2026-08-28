@@ -29,7 +29,6 @@ def _static(code: str, owner: str) -> DensePurchaseStatic:
         barra_punto_compra="PUNTO_COMPRA",
         nombre_corto=owner,
         concesionaria_id="CGE",
-        concesionaria_nombre="CGE Distribución S.A.",
         distribuidora_id="CGE_Z2",
         grupo_balance_id="SUM_TEST",
         grupo_balance_fuente=owner,

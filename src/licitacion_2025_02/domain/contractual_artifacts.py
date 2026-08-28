@@ -56,7 +56,6 @@ class ContractPortionV1(ContractualArtifact):
     periodo: str = Field(pattern=r"^\d{6}$")
     nombre_corto: str = Field(pattern=r"^[A-Z0-9_]+$")
     concesionaria_id: str = Field(pattern=r"^[A-Z0-9_]+$")
-    concesionaria_nombre: str = Field(min_length=1)
     distribuidora_id: str = Field(pattern=r"^[A-Z0-9_]+$")
     grupo_balance_id: str = Field(pattern=r"^[A-Z0-9_]+$")
     grupo_balance_fuente: str = Field(min_length=1)
@@ -117,7 +116,6 @@ class AssignedWithdrawalContractV1(ContractualArtifact):
     energia_asignada_agregada_kwh: Decimal
     energia_asignada_contractual_kwh: Decimal
     concesionaria_id: str = Field(pattern=r"^[A-Z0-9_]+$")
-    concesionaria_nombre: str = Field(min_length=1)
     distribuidora_id: str = Field(pattern=r"^[A-Z0-9_]+$")
     grupo_balance_id: str = Field(pattern=r"^[A-Z0-9_]+$")
     grupo_balance_fuente: str = Field(min_length=1)
@@ -152,7 +150,6 @@ class PurchasePointContractEnergyV1(ContractualArtifact):
     barra_punto_compra: str = Field(min_length=1)
     nombre_corto: str = Field(pattern=r"^[A-Z0-9_]+$")
     concesionaria_id: str = Field(pattern=r"^[A-Z0-9_]+$")
-    concesionaria_nombre: str = Field(min_length=1)
     distribuidora_id: str = Field(pattern=r"^[A-Z0-9_]+$")
     grupo_balance_id: str = Field(pattern=r"^[A-Z0-9_]+$")
     grupo_balance_fuente: str = Field(min_length=1)
@@ -189,7 +186,6 @@ class DVCContractIntervalV1(ContractualArtifact):
     barra_punto_compra: str = Field(min_length=1)
     nombre_corto: str = Field(pattern=r"^[A-Z0-9_]+$")
     concesionaria_id: str = Field(pattern=r"^[A-Z0-9_]+$")
-    concesionaria_nombre: str = Field(min_length=1)
     distribuidora_id: str = Field(pattern=r"^[A-Z0-9_]+$")
     grupo_balance_id: str = Field(pattern=r"^[A-Z0-9_]+$")
     grupo_balance_fuente: str = Field(min_length=1)

@@ -46,7 +46,6 @@ def _purchase(*, owner: str, code: str, energy: str) -> PurchasePointContractEne
         barra_punto_compra="PUNTO 1",
         nombre_corto=owner,
         concesionaria_id="CGE",
-        concesionaria_nombre="CGE Distribución S.A.",
         distribuidora_id="CGE_Z2",
         grupo_balance_id="SUM_CGED_Z2",
         grupo_balance_fuente=owner,
