@@ -113,7 +113,7 @@ def require_columns(fieldnames: List[str], required: set[str], *, source_name: s
 
 
 def open_csv_reader(path: Path, *, delimiter: str, encoding: str) -> csv.DictReader:
-    file = path.open("r", encoding=csv_encoding(encoding), errors="replace", newline="")
+    file = path.open("r", encoding=csv_encoding(encoding), errors="strict", newline="")
     reader = csv.DictReader(file, delimiter=delimiter)
     reader._file_handle = file  # type: ignore[attr-defined]
     return reader
@@ -129,7 +129,7 @@ def load_master(path: Path, delimiter: str = ";") -> Dict[str, Dict[str, str]]:
     if not path.exists():
         raise FileNotFoundError(f"No existe maestro de propietarios objetivo: {path}")
 
-    with path.open("r", encoding="utf-8-sig", errors="replace", newline="") as file:
+    with path.open("r", encoding="utf-8-sig", errors="strict", newline="") as file:
         reader = csv.DictReader(file, delimiter=delimiter)
 
         if reader.fieldnames is None:
@@ -170,7 +170,7 @@ def load_factors(path: Path, delimiter: str = ";") -> Dict[str, float]:
     if not path.exists():
         raise FileNotFoundError(f"No existe archivo de factores DX: {path}")
 
-    with path.open("r", encoding="utf-8-sig", errors="replace", newline="") as file:
+    with path.open("r", encoding="utf-8-sig", errors="strict", newline="") as file:
         reader = csv.DictReader(file, delimiter=delimiter)
 
         if reader.fieldnames is None:

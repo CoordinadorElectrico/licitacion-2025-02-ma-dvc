@@ -13,6 +13,7 @@ from pathlib import Path
 
 from ..domain.runs import GitMetadata, RuntimeMetadata
 from .hashing import sha256_text
+from .runtime_encoding import utf8_child_environment
 
 
 def _git(repo_root: Path, *arguments: str) -> str | None:
@@ -26,7 +27,8 @@ def _git(repo_root: Path, *arguments: str) -> str | None:
             check=False,
             text=True,
             encoding="utf-8",
-            errors="replace",
+            errors="strict",
+            env=utf8_child_environment(),
         )
     except OSError:
         return None

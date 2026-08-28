@@ -17,6 +17,7 @@ from licitacion_2025_02.domain.period import period_ids
 from licitacion_2025_02.infrastructure.config import load_json
 from licitacion_2025_02.infrastructure.logging import configure_logging
 from licitacion_2025_02.infrastructure.paths import find_project_root
+from licitacion_2025_02.infrastructure.runtime_encoding import utf8_child_environment
 
 
 LOGGER = logging.getLogger("ma_pipeline")
@@ -75,7 +76,11 @@ def run_step(
     result = subprocess.run(
         command,
         cwd=str(repo_root),
+        env=utf8_child_environment(),
         text=True,
+        encoding="utf-8",
+        errors="strict",
+        check=False,
     )
 
     finished_at = utc_now_iso()

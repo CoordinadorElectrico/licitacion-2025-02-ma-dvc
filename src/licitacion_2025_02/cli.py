@@ -37,10 +37,12 @@ from .domain.period import parse_period
 from .domain.runs import SnapshotMode
 from .domain.workflow import PlanStatus, StageDefinition, WorkflowStage
 from .infrastructure.run_repository import RunRepository
+from .infrastructure.runtime_encoding import bootstrap_runtime_encoding
 
 APPLICATION_NAME = "ma-dvc"
 APPLICATION_TITLE = "MA/DVC · Licitaciones de Suministro"
 
+_RUNTIME_ENCODING = bootstrap_runtime_encoding()
 console = Console(highlight=False)
 
 app = typer.Typer(

@@ -1,4 +1,4 @@
-"""Entrada/salida CSV y normalización tabular compartida."""
+"""Entrada/salida CSV con decodificación estricta y normalización compartida."""
 
 from __future__ import annotations
 
@@ -13,12 +13,41 @@ from pathlib import Path
 from typing import Any, Literal, TextIO
 
 from ..domain.errors import MissingColumnsError, NumericParseError
+from .runtime_encoding import ensure_text_integrity
+
+
+class ValidatedDictReader(Iterator[dict[str, str | None]]):
+    """``DictReader`` que rechaza caracteres de reemplazo en encabezados y filas."""
+
+    def __init__(self, reader: csv.DictReader[str], source: Path) -> None:
+        self._reader = reader
+        self._source = source
+        self.fieldnames = reader.fieldnames
+        if self.fieldnames is not None:
+            for index, field in enumerate(self.fieldnames, start=1):
+                ensure_text_integrity(field, source=f"{source}:header:{index}")
+
+    def __iter__(self) -> ValidatedDictReader:
+        return self
+
+    def __next__(self) -> dict[str, str | None]:
+        row = next(self._reader)
+        validated: dict[str, str | None] = {}
+        for key, value in row.items():
+            safe_key = ensure_text_integrity(key, source=f"{self._source}:header")
+            safe_value = (
+                None
+                if value is None
+                else ensure_text_integrity(value, source=f"{self._source}:{safe_key}")
+            )
+            validated[safe_key] = safe_value
+        return validated
 
 
 def normalize_header(value: Any) -> str:
     """Normaliza encabezados eliminando BOM, acentos y separadores variables."""
 
-    text = str(value).replace("\ufeff", "").strip()
+    text = ensure_text_integrity(value, source="header").replace("\ufeff", "").strip()
     text = unicodedata.normalize("NFKD", text)
     text = "".join(char for char in text if not unicodedata.combining(char))
     text = text.lower()
@@ -29,7 +58,8 @@ def normalize_header(value: Any) -> str:
 def normalize_text(value: Any) -> str:
     """Normaliza texto para comparación, preservando el contenido semántico."""
 
-    text = unicodedata.normalize("NFKD", str(value).strip())
+    text = ensure_text_integrity(value, source="text")
+    text = unicodedata.normalize("NFKD", text.strip())
     text = "".join(char for char in text if not unicodedata.combining(char))
     return re.sub(r"\s+", " ", text).strip().upper()
 
@@ -37,11 +67,12 @@ def normalize_text(value: Any) -> str:
 def csv_encoding(encoding: str) -> str:
     """Usa ``utf-8-sig`` al leer UTF-8 para absorber BOM de forma transparente."""
 
-    return "utf-8-sig" if encoding.lower().replace("_", "-") == "utf-8" else encoding
+    normalized = encoding.lower().replace("_", "-")
+    return "utf-8-sig" if normalized == "utf-8" else encoding
 
 
 def _normalized_number_text(value: Any) -> str:
-    text = str(value).strip().replace(" ", "")
+    text = ensure_text_integrity(value, source="numeric-value").strip().replace(" ", "")
     if "," in text and "." in text:
         if text.rfind(",") > text.rfind("."):
             return text.replace(".", "").replace(",", ".")
@@ -137,12 +168,7 @@ def get_first_normalized(
     candidates: Sequence[str],
     default: Any = "",
 ) -> Any:
-    """Obtiene el primer valor no vacío desde una fila ya normalizada.
-
-    A diferencia de :func:`get_first`, no renormaliza llaves ni candidatos. Debe
-    usarse únicamente cuando el lector de origen garantiza llaves producidas por
-    :func:`normalize_header`.
-    """
+    """Obtiene el primer valor no vacío desde una fila ya normalizada."""
 
     for candidate in candidates:
         value = row.get(candidate)
@@ -157,19 +183,19 @@ def open_csv_reader(
     *,
     delimiter: str = ";",
     encoding: str = "utf-8",
-) -> Iterator[csv.DictReader[str]]:
-    """Abre un CSV y entrega un ``DictReader`` con cierre garantizado."""
+) -> Iterator[ValidatedDictReader]:
+    """Abre un CSV en modo estricto y entrega un lector con cierre garantizado."""
 
     with path.open(
         "r",
         encoding=csv_encoding(encoding),
-        errors="replace",
+        errors="strict",
         newline="",
     ) as file:
         reader = csv.DictReader(file, delimiter=delimiter)
         if reader.fieldnames is None:
             raise MissingColumnsError(f"No se pudo leer el encabezado CSV: {path}")
-        yield reader
+        yield ValidatedDictReader(reader, path.resolve())
 
 
 def read_csv_dicts(
@@ -182,16 +208,33 @@ def read_csv_dicts(
     """Lee un CSV completo cuando su tamaño permite una carga en memoria."""
 
     with open_csv_reader(path, delimiter=delimiter, encoding=encoding) as reader:
-        rows = [dict(row) for row in reader]
+        rows = [
+            {key: "" if value is None else value for key, value in row.items()} for row in reader
+        ]
     if normalize_keys:
         return [
-            {
-                normalize_header(key): "" if value is None else str(value).strip()
-                for key, value in row.items()
-            }
-            for row in rows
+            {normalize_header(key): value.strip() for key, value in row.items()} for row in rows
         ]
     return rows
+
+
+def _validated_output_rows(
+    rows: Iterable[Mapping[str, Any]],
+    fieldnames: Sequence[str],
+    *,
+    destination: Path,
+) -> Iterator[dict[str, Any]]:
+    for row_number, row in enumerate(rows, start=2):
+        validated: dict[str, Any] = {}
+        for field in fieldnames:
+            value = row.get(field, "")
+            if isinstance(value, str):
+                value = ensure_text_integrity(
+                    value,
+                    source=f"{destination}:row={row_number}:field={field}",
+                )
+            validated[field] = value
+        yield validated
 
 
 def write_csv(
@@ -204,23 +247,31 @@ def write_csv(
     extrasaction: Literal["raise", "ignore"] = "ignore",
     atomic: bool = False,
 ) -> None:
-    """Escribe un CSV con encabezado y política explícita de columnas extra."""
+    """Escribe un CSV con política explícita y sin caracteres reemplazados."""
 
     destination = path.resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
+    safe_fields = [
+        ensure_text_integrity(field, source=f"{destination}:header") for field in fieldnames
+    ]
 
     def _write(file: TextIO) -> None:
         writer = csv.DictWriter(
             file,
-            fieldnames=list(fieldnames),
+            fieldnames=safe_fields,
             delimiter=delimiter,
             extrasaction=extrasaction,
         )
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows(_validated_output_rows(rows, safe_fields, destination=destination))
 
     if not atomic:
-        with destination.open("w", encoding=encoding, newline="") as file:
+        with destination.open(
+            "w",
+            encoding=encoding,
+            errors="strict",
+            newline="",
+        ) as file:
             _write(file)
         return
 
@@ -232,7 +283,13 @@ def write_csv(
     )
     temporary = Path(temporary_name)
     try:
-        with os.fdopen(fd, "w", encoding=encoding, newline="") as file:
+        with os.fdopen(
+            fd,
+            "w",
+            encoding=encoding,
+            errors="strict",
+            newline="",
+        ) as file:
             _write(file)
             file.flush()
             os.fsync(file.fileno())
@@ -243,6 +300,7 @@ def write_csv(
 
 
 __all__ = [
+    "ValidatedDictReader",
     "column_lookup",
     "csv_encoding",
     "get_first",

@@ -154,7 +154,7 @@ def load_target_owners(path: Path, delimiter: str = ";") -> Set[str]:
 
     owners: Set[str] = set()
 
-    with path.open("r", encoding="utf-8-sig", errors="replace", newline="") as file:
+    with path.open("r", encoding="utf-8-sig", errors="strict", newline="") as file:
         reader = csv.DictReader(file, delimiter=delimiter)
 
         if reader.fieldnames is None:
