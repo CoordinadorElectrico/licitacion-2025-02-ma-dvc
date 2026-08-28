@@ -107,7 +107,7 @@ def test_cne_block_and_distributor_aggregation_happens_after_valuation(tmp_path:
 
     assert len(blocks) == 3
     assert [row["nombre_corto"] for row in blocks] == ["SUM_DX_A", "SUM_DX_B", "SUM_DX_C"]
-    assert [row["codigo_contrato_cne"] for row in blocks] == ["CNE-A", "CNE-B", "CNE-C"]
+    assert [row["codigo_contrato"] for row in blocks] == ["CNE-A", "CNE-B", "CNE-C"]
     assert len(distributors) == 1
     assert distributors[0]["bloques_incluidos"] == "A,B,C"
     assert distributors[0]["energia_equivalente_total_mwh"] == Decimal("9")
@@ -147,6 +147,10 @@ def test_ma_sheet_contains_one_row_per_interval_and_two_charts(tmp_path: Path) -
             "mai_usd_mwh": str(quarter),
             "banda_ma": "central",
             "pmme_usd_mwh": "86.072",
+            "limite_inferior_usd_mwh": "25.8216",
+            "limite_activacion_inferior_usd_mwh": "43.0360",
+            "limite_activacion_superior_usd_mwh": "129.1080",
+            "limite_superior_usd_mwh": "146.3224",
         }
         for quarter in range(1, 5)
     ]
@@ -164,10 +168,18 @@ def test_ma_sheet_contains_one_row_per_interval_and_two_charts(tmp_path: Path) -
         sheet = loaded[name]
         assert count == 4
         assert sheet.max_row == 5
-        assert len(getattr(sheet, "_charts", [])) == 2
+        charts = getattr(sheet, "_charts", [])
+        assert len(charts) == 2
+        assert [len(chart.series) for chart in charts] == [7, 1]
+        assert charts[0].anchor.ext.cx / 360000 >= 30
+        assert charts[0].anchor.ext.cy / 360000 >= 13
+        assert charts[1].legend is None
         assert sheet.sheet_view.zoomScale == 80
         assert sheet.sheet_view.showGridLines is False
+        assert all(sheet.column_dimensions[column].hidden for column in ("O", "P", "Q", "R"))
         assert sheet["I2"].number_format == "#,##0.000000"
         assert sheet["L2"].number_format == "#,##0.000000"
+        assert sheet["O2"].number_format == "#,##0.000000"
+        assert sheet.column_dimensions["E"].width >= 24
     finally:
         loaded.close()

@@ -14,9 +14,10 @@ from openpyxl import load_workbook
 
 from ...domain.errors import DataContractError
 from .official_workbook import (
-    CNE_BLOCK_SHEET,
-    CNE_DISTRIBUTOR_SHEET,
-    CNE_SUMMARY_SHEET,
+    CODE_NORMALIZATION_SHEET,
+    CONTRACT_BLOCK_SHEET,
+    CONTRACT_SUMMARY_SHEET,
+    DISTRIBUTOR_SUMMARY_SHEET,
     MA_SHEET_BY_ZONE,
 )
 from .workbook_style import (
@@ -179,6 +180,74 @@ def _chart_count(archive: zipfile.ZipFile, sheet_target: str, drawing_id: str | 
     return len(drawing.findall(f".//{{{_CHART_NS}}}chart"))
 
 
+def _chart_series_counts(
+    archive: zipfile.ZipFile,
+    sheet_target: str,
+    drawing_id: str | None,
+) -> list[int]:
+    if drawing_id is None:
+        return []
+    sheet_dir = posixpath.dirname(sheet_target)
+    sheet_name = posixpath.basename(sheet_target)
+    sheet_rel_path = f"{sheet_dir}/_rels/{sheet_name}.rels"
+    if sheet_rel_path not in archive.namelist():
+        return []
+    sheet_relationships = ET.fromstring(archive.read(sheet_rel_path))  # noqa: S314
+    drawing_target = next(
+        (
+            relation.attrib["Target"]
+            for relation in sheet_relationships.findall(f"{{{_REL_PKG_NS}}}Relationship")
+            if relation.attrib["Id"] == drawing_id
+        ),
+        None,
+    )
+    if drawing_target is None:
+        return []
+    drawing_path = posixpath.normpath(posixpath.join(sheet_dir, drawing_target)).lstrip("/")
+    drawing = ET.fromstring(archive.read(drawing_path))  # noqa: S314
+    relationship_ids = [
+        element.attrib[f"{{{_REL_DOC_NS}}}id"]
+        for element in drawing.findall(f".//{{{_CHART_NS}}}chart")
+    ]
+    drawing_dir = posixpath.dirname(drawing_path)
+    drawing_name = posixpath.basename(drawing_path)
+    drawing_rel_path = f"{drawing_dir}/_rels/{drawing_name}.rels"
+    relationships = ET.fromstring(archive.read(drawing_rel_path))  # noqa: S314
+    targets = {
+        relation.attrib["Id"]: relation.attrib["Target"]
+        for relation in relationships.findall(f"{{{_REL_PKG_NS}}}Relationship")
+    }
+    output: list[int] = []
+    for relationship_id in relationship_ids:
+        chart_path = posixpath.normpath(
+            posixpath.join(drawing_dir, targets[relationship_id])
+        ).lstrip("/")
+        chart = ET.fromstring(archive.read(chart_path))  # noqa: S314
+        output.append(len(chart.findall(f".//{{{_CHART_NS}}}ser")))
+    return output
+
+
+def _hidden_columns(archive: zipfile.ZipFile, target: str) -> set[int]:
+    root = ET.fromstring(archive.read(target))  # noqa: S314
+    output: set[int] = set()
+    columns = root.find(f"{{{_MAIN_NS}}}cols")
+    if columns is None:
+        return output
+    for column in columns:
+        if column.attrib.get("hidden") not in {"1", "true", "True"}:
+            continue
+        start = int(column.attrib["min"])
+        end = int(column.attrib["max"])
+        output.update(range(start, end + 1))
+    return output
+
+
+def _sheet_text(archive: zipfile.ZipFile, target: str) -> str:
+    root = ET.fromstring(archive.read(target))  # noqa: S314
+    values = [element.text or "" for element in root.findall(f".//{{{_MAIN_NS}}}t")]
+    return " ".join(values)
+
+
 def _summary_value_cells(path: Path) -> dict[str, Any]:
     workbook = load_workbook(path, read_only=True, data_only=False)
     try:
@@ -222,9 +291,10 @@ def validate_official_workbook(
         "Metodologia",
         "Parametros",
         *MA_SHEET_BY_ZONE.values(),
-        CNE_SUMMARY_SHEET,
-        CNE_BLOCK_SHEET,
-        CNE_DISTRIBUTOR_SHEET,
+        CONTRACT_SUMMARY_SHEET,
+        CONTRACT_BLOCK_SHEET,
+        DISTRIBUTOR_SUMMARY_SHEET,
+        CODE_NORMALIZATION_SHEET,
         "Controles",
         "Fuentes",
         "Manifiesto",
@@ -241,6 +311,23 @@ def validate_official_workbook(
             sorted(required_sheets),
             "El workbook contiene todas las hojas productivas y de trazabilidad.",
         )
+        expected_prefix = [
+            "Portada",
+            "Resumen",
+            "Metodologia",
+            CONTRACT_SUMMARY_SHEET,
+            MA_SHEET_BY_ZONE["Z2"],
+            MA_SHEET_BY_ZONE["Z3"],
+        ]
+        actual_order = list(targets)
+        _check(
+            checks,
+            "workbook.sheet_order",
+            actual_order[: len(expected_prefix)] == expected_prefix,
+            actual_order[: len(expected_prefix)],
+            expected_prefix,
+            "El resumen contractual precede a las hojas MA y conserva la jerarquía editorial.",
+        )
 
         view_failures: list[str] = []
         for name, target in targets.items():
@@ -250,9 +337,10 @@ def validate_official_workbook(
                 count_rows=name
                 in {
                     *MA_SHEET_BY_ZONE.values(),
-                    CNE_SUMMARY_SHEET,
-                    CNE_BLOCK_SHEET,
-                    CNE_DISTRIBUTOR_SHEET,
+                    CONTRACT_SUMMARY_SHEET,
+                    CONTRACT_BLOCK_SHEET,
+                    DISTRIBUTOR_SUMMARY_SHEET,
+                    CODE_NORMALIZATION_SHEET,
                 },
             )
             if metadata["zoom"] != OFFICIAL_ZOOM or metadata["gridlines"] is not False:
@@ -279,7 +367,30 @@ def validate_official_workbook(
                     2,
                     f"{name} contiene los gráficos de precios y MA.",
                 )
-            elif name in {CNE_SUMMARY_SHEET, CNE_BLOCK_SHEET, CNE_DISTRIBUTOR_SHEET}:
+                series_counts = _chart_series_counts(archive, target, metadata["drawing_id"])
+                _check(
+                    checks,
+                    f"workbook.{zone.casefold()}.chart_series",
+                    series_counts == [7, 1],
+                    series_counts,
+                    [7, 1],
+                    f"{name} presenta precios/bandas y un MA limpio de una sola serie.",
+                )
+                hidden = _hidden_columns(archive, target)
+                _check(
+                    checks,
+                    f"workbook.{zone.casefold()}.hidden_band_columns",
+                    {15, 16, 17, 18}.issubset(hidden),
+                    sorted(hidden),
+                    [15, 16, 17, 18],
+                    f"{name} oculta las columnas auxiliares de bandas contractuales.",
+                )
+            elif name in {
+                CONTRACT_SUMMARY_SHEET,
+                CONTRACT_BLOCK_SHEET,
+                DISTRIBUTOR_SUMMARY_SHEET,
+                CODE_NORMALIZATION_SHEET,
+            }:
                 _check(
                     checks,
                     f"workbook.{name}.rows",
@@ -295,6 +406,20 @@ def validate_official_workbook(
             view_failures,
             {"zoom": OFFICIAL_ZOOM, "gridlines": False},
             "Todas las hojas usan zoom 80 % y cuadrícula desactivada.",
+        )
+        note_fragment = "un DVC positivo representa una mayor valorización neta"
+        note_locations = {
+            name: note_fragment in _sheet_text(archive, targets[name])
+            for name in ("Portada", "Resumen")
+            if name in targets
+        }
+        _check(
+            checks,
+            "workbook.dvc_interpretation_note",
+            note_locations == {"Portada": True, "Resumen": True},
+            note_locations,
+            {"Portada": True, "Resumen": True},
+            "La interpretación económica del signo del DVC aparece en Portada y Resumen.",
         )
 
     summary = _summary_value_cells(workbook_path)

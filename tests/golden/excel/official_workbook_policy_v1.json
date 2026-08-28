@@ -1,15 +1,32 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "zoom": 80,
   "gridlines": false,
+  "sheet_order_prefix": [
+    "Portada",
+    "Resumen",
+    "Metodologia",
+    "DVC_Contratos",
+    "MA_15min_Z2",
+    "MA_15min_Z3"
+  ],
   "ma_sheets": {
-    "MA_15min_Z2": {"charts": 2},
-    "MA_15min_Z3": {"charts": 2}
+    "MA_15min_Z2": {
+      "charts": 2,
+      "series": [7, 1],
+      "hidden_columns": ["O", "P", "Q", "R"]
+    },
+    "MA_15min_Z3": {
+      "charts": 2,
+      "series": [7, 1],
+      "hidden_columns": ["O", "P", "Q", "R"]
+    }
   },
-  "cne_sheets": [
-    "DVC_CNE_Resumen",
-    "DVC_CNE_Bloques",
-    "DVC_CNE_Distrib"
+  "contract_sheets": [
+    "DVC_Contratos",
+    "DVC_Bloques",
+    "DVC_Distribuidoras",
+    "Normalizacion_Codigos"
   ],
   "summary_formats": {
     "Precio energía indexado": "#,##0.000000",
@@ -17,5 +34,7 @@
     "Energía equivalente total": "#,##0",
     "Horas operacionales": "0"
   },
-  "dvc_total_font_rgb": "C00000"
+  "dvc_total_font_rgb": "C00000",
+  "dvc_interpretation_note": true,
+  "auto_widths": true
 }

@@ -11,6 +11,7 @@ from typing import Any, TypedDict
 
 from openpyxl import Workbook
 from openpyxl.chart import LineChart, Reference
+from openpyxl.utils import get_column_letter
 
 from ...domain.errors import DataContractError
 from .workbook_style import (
@@ -18,10 +19,10 @@ from .workbook_style import (
     DVC_DETAIL_NUMBER_FORMAT,
     ENERGY_DETAIL_NUMBER_FORMAT,
     PRICE_NUMBER_FORMAT,
+    AutoWidthTracker,
     cell,
     configure_sheet_view,
     excel_value,
-    set_widths,
     styled_row,
     write_table_sheet,
 )
@@ -50,11 +51,16 @@ type _CneBlockKey = tuple[
     str,
 ]
 MA_SHEET_BY_ZONE = {"Z2": "MA_15min_Z2", "Z3": "MA_15min_Z3"}
-CNE_SUMMARY_SHEET = "DVC_CNE_Resumen"
-CNE_BLOCK_SHEET = "DVC_CNE_Bloques"
-CNE_DISTRIBUTOR_SHEET = "DVC_CNE_Distrib"
+CONTRACT_SUMMARY_SHEET = "DVC_Contratos"
+CONTRACT_BLOCK_SHEET = "DVC_Bloques"
+DISTRIBUTOR_SUMMARY_SHEET = "DVC_Distribuidoras"
+CODE_NORMALIZATION_SHEET = "Normalizacion_Codigos"
+# Alias internos para no romper importaciones de versiones anteriores.
+CNE_SUMMARY_SHEET = CONTRACT_SUMMARY_SHEET
+CNE_BLOCK_SHEET = CONTRACT_BLOCK_SHEET
+CNE_DISTRIBUTOR_SHEET = DISTRIBUTOR_SUMMARY_SHEET
 
-MA_HEADERS = (
+MA_VISIBLE_HEADERS = (
     "N° intervalo",
     "Fecha operacional",
     "Hora operacional",
@@ -70,11 +76,18 @@ MA_HEADERS = (
     "Banda MA",
     "PMMe [US$/MWh]",
 )
+MA_HELPER_HEADERS = (
+    "Límite 0,3 PMMe",
+    "Activación 0,5 PMMe",
+    "Activación 1,5 PMMe",
+    "Límite 1,7 PMMe",
+)
+MA_HEADERS = MA_VISIBLE_HEADERS + MA_HELPER_HEADERS
 
 CNE_SUMMARY_HEADERS = (
     "concesionaria_id",
     "concesionaria_nombre",
-    "codigo_contrato_cne",
+    "codigo_contrato",
     "suministrador",
     "energia_equivalente_z2_mwh",
     "energia_equivalente_z3_mwh",
@@ -96,7 +109,7 @@ CNE_BLOCK_HEADERS = (
     "bloque_id",
     "zona",
     "metodo_asignacion",
-    "codigo_contrato_cne",
+    "codigo_contrato",
     "suministrador_id",
     "suministrador",
     "energia_equivalente_mwh",
@@ -109,7 +122,7 @@ CNE_DISTRIBUTOR_HEADERS = (
     "concesionaria_nombre",
     "distribuidora_id",
     "grupos_balance",
-    "codigos_contrato_cne",
+    "codigos_contrato",
     "suministradores",
     "bloques_incluidos",
     "energia_equivalente_z2_mwh",
@@ -118,6 +131,21 @@ CNE_DISTRIBUTOR_HEADERS = (
     "dvc_z2_usd",
     "dvc_z3_usd",
     "dvc_total_usd",
+)
+
+CODE_NORMALIZATION_HEADERS = (
+    "codigo_origen",
+    "suministrador_origen",
+    "codigo_normalizado",
+    "suministrador_normalizado",
+    "zona",
+    "distribuidora",
+    "estado",
+    "motivos",
+    "filas_fuente",
+    "energia_fuente_kwh",
+    "grupos_balance",
+    "nombres_cortos",
 )
 
 
@@ -178,7 +206,20 @@ def _ma_display_row(index: int, row: Mapping[str, str]) -> dict[str, object]:
         "MA [US$/MWh]": row.get("mai_usd_mwh", ""),
         "Banda MA": row.get("banda_ma", ""),
         "PMMe [US$/MWh]": row.get("pmme_usd_mwh", ""),
+        "Límite 0,3 PMMe": row.get("limite_inferior_usd_mwh", ""),
+        "Activación 0,5 PMMe": row.get("limite_activacion_inferior_usd_mwh", ""),
+        "Activación 1,5 PMMe": row.get("limite_activacion_superior_usd_mwh", ""),
+        "Límite 1,7 PMMe": row.get("limite_superior_usd_mwh", ""),
     }
+
+
+def _style_chart_series(series: Any, color: str, *, dash: str | None = None) -> None:
+    line = series.graphicalProperties.line
+    line.solidFill = color
+    line.width = 19050
+    if dash is not None:
+        line.prstDash = dash
+    series.marker.symbol = "none"
 
 
 def write_ma_interval_sheet(
@@ -188,7 +229,7 @@ def write_ma_interval_sheet(
     rows: Sequence[Mapping[str, str]],
     expected_intervals: int,
 ) -> tuple[str, int]:
-    """Crea la hoja MA 15min y sus dos gráficos productivos."""
+    """Crea la hoja MA 15min con bandas contractuales y gráficos profesionales."""
 
     normalized_zone = zone.upper()
     if normalized_zone not in MA_SHEET_BY_ZONE:
@@ -201,9 +242,23 @@ def write_ma_interval_sheet(
         raise DataContractError(f"La hoja MA {normalized_zone} recibió filas de otra zona.")
 
     name = MA_SHEET_BY_ZONE[normalized_zone]
+    display_rows = [_ma_display_row(index, source) for index, source in enumerate(rows, start=1)]
+    tracker = AutoWidthTracker()
+    tracker.observe(MA_VISIBLE_HEADERS)
+    for row in display_rows:
+        tracker.observe([row[header] for header in MA_VISIBLE_HEADERS])
+
     sheet = workbook.create_sheet(name)
     configure_sheet_view(sheet)
     sheet.freeze_panes = "A2"
+    tracker.apply(
+        sheet,
+        minimums={1: 13, 2: 18, 5: 24, 7: 24, 9: 18, 10: 25, 11: 18, 12: 18, 13: 24, 14: 18},
+        maximum=38,
+    )
+    for column in (15, 16, 17, 18):
+        sheet.column_dimensions[get_column_letter(column)].hidden = True
+        sheet.column_dimensions[get_column_letter(column)].width = 14
     sheet.append(styled_row(sheet, MA_HEADERS, style="header"))
     formats = {
         "N° intervalo": COUNT_NUMBER_FORMAT,
@@ -215,9 +270,9 @@ def write_ma_interval_sheet(
         "PCi [US$/MWh]": PRICE_NUMBER_FORMAT,
         "MA [US$/MWh]": PRICE_NUMBER_FORMAT,
         "PMMe [US$/MWh]": PRICE_NUMBER_FORMAT,
+        **{header: PRICE_NUMBER_FORMAT for header in MA_HELPER_HEADERS},
     }
-    for index, source in enumerate(rows, start=1):
-        row = _ma_display_row(index, source)
+    for row in display_rows:
         sheet.append(
             [
                 cell(
@@ -229,52 +284,52 @@ def write_ma_interval_sheet(
             ]
         )
     sheet.auto_filter.ref = f"A1:N{len(rows) + 1}"
-    set_widths(
-        sheet,
-        {
-            1: 13,
-            2: 18,
-            3: 15,
-            4: 12,
-            5: 24,
-            6: 10,
-            7: 24,
-            8: 13,
-            9: 18,
-            10: 25,
-            11: 18,
-            12: 18,
-            13: 24,
-            14: 18,
-        },
-    )
 
     categories = Reference(sheet, min_col=1, min_row=2, max_row=len(rows) + 1)
     price_chart = LineChart()
-    price_chart.title = f"CMg, PCi y precio indexado — {normalized_zone}"
+    price_chart.title = f"CMg, PCi, precio indexado y bandas de aplicación — {normalized_zone}"
     price_chart.y_axis.title = "US$/MWh"
     price_chart.x_axis.title = "Intervalo 15min"
-    price_chart.height = 10
-    price_chart.width = 22
+    price_chart.height = 13
+    price_chart.width = 30
+    if price_chart.legend is not None:
+        price_chart.legend.position = "b"
     price_chart.add_data(
         Reference(sheet, min_col=9, max_col=11, min_row=1, max_row=len(rows) + 1),
         titles_from_data=True,
     )
+    price_chart.add_data(
+        Reference(sheet, min_col=15, max_col=18, min_row=1, max_row=len(rows) + 1),
+        titles_from_data=True,
+    )
     price_chart.set_categories(categories)
-    sheet.add_chart(price_chart, "P2")
+    colors = ("1F4E78", "70AD47", "ED7D31", "7F8C8D", "5B9BD5", "A5A5A5", "C00000")
+    for index, series in enumerate(price_chart.series):
+        _style_chart_series(
+            series,
+            colors[index],
+            dash="dash" if index >= 3 else None,
+        )
+    price_chart.height = 13
+    price_chart.width = 30
+    sheet.add_chart(price_chart, "T2")
 
     ma_chart = LineChart()
     ma_chart.title = f"Mecanismo de Ajuste de Precios — {normalized_zone}"
     ma_chart.y_axis.title = "MA [US$/MWh]"
     ma_chart.x_axis.title = "Intervalo 15min"
-    ma_chart.height = 10
-    ma_chart.width = 22
+    ma_chart.height = 11
+    ma_chart.width = 30
+    ma_chart.legend = None
     ma_chart.add_data(
         Reference(sheet, min_col=12, min_row=1, max_row=len(rows) + 1),
         titles_from_data=True,
     )
     ma_chart.set_categories(categories)
-    sheet.add_chart(ma_chart, "P22")
+    _style_chart_series(ma_chart.series[0], "C00000")
+    ma_chart.height = 11
+    ma_chart.width = 30
+    sheet.add_chart(ma_chart, "T30")
     return name, len(rows)
 
 
@@ -338,7 +393,7 @@ def aggregate_cne_block_rows(path: Path) -> list[dict[str, object]]:
                 "bloque_id": block,
                 "zona": zone,
                 "metodo_asignacion": method,
-                "codigo_contrato_cne": code,
+                "codigo_contrato": code,
                 "suministrador_id": supplier_id,
                 "suministrador": supplier_name,
                 "energia_equivalente_mwh": values["energia_equivalente_mwh"],
@@ -379,7 +434,7 @@ def aggregate_distributor_rows(
         item[f"energy_{suffix}"] += _decimal(row["energia_equivalente_mwh"])
         item[f"dvc_{suffix}"] += _decimal(row["dvc_usd"])
         item["balance_groups"].add(str(row["grupo_balance_id"]))
-        item["codes"].add(str(row["codigo_contrato_cne"]))
+        item["codes"].add(str(row.get("codigo_contrato", row.get("codigo_contrato_cne", ""))))
         item["suppliers"].add(str(row["suministrador"]))
         item["blocks"].add(str(row["bloque_id"]))
 
@@ -396,7 +451,7 @@ def aggregate_distributor_rows(
                 "concesionaria_nombre": concession_name,
                 "distribuidora_id": distributor_id,
                 "grupos_balance": ",".join(sorted(values["balance_groups"])),
-                "codigos_contrato_cne": ",".join(sorted(values["codes"])),
+                "codigos_contrato": ",".join(sorted(values["codes"])),
                 "suministradores": ",".join(sorted(values["suppliers"])),
                 "bloques_incluidos": ",".join(sorted(values["blocks"])),
                 "energia_equivalente_z2_mwh": energy_z2,
@@ -407,6 +462,40 @@ def aggregate_distributor_rows(
                 "dvc_total_usd": dvc_z2 + dvc_z3,
             }
         )
+    return output
+
+
+def contract_summary_display_rows(
+    rows: Sequence[Mapping[str, object]],
+) -> list[dict[str, object]]:
+    return [
+        {
+            **dict(row),
+            "codigo_contrato": row.get("codigo_contrato_cne", row.get("codigo_contrato", "")),
+        }
+        for row in rows
+    ]
+
+
+def normalization_display_rows(
+    mappings: Sequence[Mapping[str, object]],
+) -> list[dict[str, object]]:
+    output: list[dict[str, object]] = []
+    for mapping in mappings:
+        row = dict(mapping)
+        reasons = row.get("motivos", "")
+        groups = row.get("grupos_balance", "")
+        owners = row.get("nombres_cortos", "")
+        row["motivos"] = (
+            ", ".join(str(item) for item in reasons) if isinstance(reasons, list) else reasons
+        )
+        row["grupos_balance"] = (
+            ", ".join(str(item) for item in groups) if isinstance(groups, list) else groups
+        )
+        row["nombres_cortos"] = (
+            ", ".join(str(item) for item in owners) if isinstance(owners, list) else owners
+        )
+        output.append(row)
     return output
 
 
@@ -463,25 +552,44 @@ def validate_cne_totals(
     }
 
 
-def write_cne_sheets(
+def write_contract_summary_sheet(
     workbook: Workbook,
     *,
     summary_rows: Sequence[Mapping[str, object]],
+) -> tuple[str, int]:
+    return write_table_sheet(
+        workbook,
+        CONTRACT_SUMMARY_SHEET,
+        CNE_SUMMARY_HEADERS,
+        contract_summary_display_rows(summary_rows),
+        widths={
+            1: 20,
+            2: 28,
+            3: 58,
+            4: 34,
+            5: 22,
+            6: 22,
+            7: 24,
+            8: 20,
+            9: 20,
+            10: 22,
+            11: 18,
+            12: 45,
+        },
+        number_formats=_cne_formats(CNE_SUMMARY_HEADERS),
+    )
+
+
+def write_contract_trace_sheets(
+    workbook: Workbook,
+    *,
     block_rows: Sequence[Mapping[str, object]],
     distributor_rows: Sequence[Mapping[str, object]],
 ) -> dict[str, int]:
-    """Incorpora resumen CNE, trazabilidad SUM_/bloque y total por distribuidora."""
-
     counts: dict[str, int] = {}
     for name, headers, rows, widths in (
         (
-            CNE_SUMMARY_SHEET,
-            CNE_SUMMARY_HEADERS,
-            summary_rows,
-            {1: 20, 2: 28, 3: 54, 4: 34, 5: 22, 6: 22, 7: 24, 8: 20, 9: 20, 10: 22, 11: 18, 12: 45},
-        ),
-        (
-            CNE_BLOCK_SHEET,
+            CONTRACT_BLOCK_SHEET,
             CNE_BLOCK_HEADERS,
             block_rows,
             {
@@ -494,7 +602,7 @@ def write_cne_sheets(
                 7: 12,
                 8: 10,
                 9: 20,
-                10: 54,
+                10: 58,
                 11: 24,
                 12: 34,
                 13: 24,
@@ -503,7 +611,7 @@ def write_cne_sheets(
             },
         ),
         (
-            CNE_DISTRIBUTOR_SHEET,
+            DISTRIBUTOR_SUMMARY_SHEET,
             CNE_DISTRIBUTOR_HEADERS,
             distributor_rows,
             {
@@ -511,7 +619,7 @@ def write_cne_sheets(
                 2: 28,
                 3: 22,
                 4: 45,
-                5: 70,
+                5: 72,
                 6: 50,
                 7: 18,
                 8: 22,
@@ -532,6 +640,58 @@ def write_cne_sheets(
             number_formats=_cne_formats(headers),
         )
         counts[name] = count
+    return counts
+
+
+def write_code_normalization_sheet(
+    workbook: Workbook,
+    *,
+    mappings: Sequence[Mapping[str, object]],
+) -> tuple[str, int]:
+    return write_table_sheet(
+        workbook,
+        CODE_NORMALIZATION_SHEET,
+        CODE_NORMALIZATION_HEADERS,
+        normalization_display_rows(mappings),
+        widths={
+            1: 62,
+            2: 34,
+            3: 72,
+            4: 34,
+            5: 10,
+            6: 24,
+            7: 16,
+            8: 48,
+            9: 14,
+            10: 22,
+            11: 46,
+            12: 48,
+        },
+        number_formats={
+            "filas_fuente": COUNT_NUMBER_FORMAT,
+            "energia_fuente_kwh": ENERGY_DETAIL_NUMBER_FORMAT,
+        },
+    )
+
+
+def write_cne_sheets(
+    workbook: Workbook,
+    *,
+    summary_rows: Sequence[Mapping[str, object]],
+    block_rows: Sequence[Mapping[str, object]],
+    distributor_rows: Sequence[Mapping[str, object]],
+) -> dict[str, int]:
+    """Compatibilidad interna; las hojas productivas usan nombres genéricos."""
+
+    name, count = write_contract_summary_sheet(workbook, summary_rows=summary_rows)
+    counts = {name: count}
+    counts.update(
+        write_contract_trace_sheets(
+            workbook,
+            block_rows=block_rows,
+            distributor_rows=distributor_rows,
+        )
+    )
     return counts
 
 

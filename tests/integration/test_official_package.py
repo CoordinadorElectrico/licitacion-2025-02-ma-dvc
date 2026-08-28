@@ -28,6 +28,11 @@ from licitacion_2025_02.application.reporting.official_workbook import (
     MA_SHEET_BY_ZONE,
 )
 from licitacion_2025_02.application.run_workspace import combined_file_set_hash
+from licitacion_2025_02.domain.canonical_contract_codes import (
+    CANONICAL_CONTRACT_CODES,
+    CANONICAL_SUPPLIER,
+    POLICY_ID,
+)
 from licitacion_2025_02.domain.errors import DataContractError
 from licitacion_2025_02.domain.runs import (
     FileRole,
@@ -285,6 +290,10 @@ exclude = ["licitacion_2025_02.legacy*"]
         "mai_usd_mwh",
         "banda_ma",
         "pmme_usd_mwh",
+        "limite_inferior_usd_mwh",
+        "limite_activacion_inferior_usd_mwh",
+        "limite_activacion_superior_usd_mwh",
+        "limite_superior_usd_mwh",
     ]
     for zone, bar, cmg, mai in (
         ("Z2", "A.JAHUEL", "100", "0.354"),
@@ -306,6 +315,10 @@ exclude = ["licitacion_2025_02.legacy*"]
                 mai,
                 "central",
                 "86.072",
+                "25.8216",
+                "43.0360",
+                "129.1080",
+                "146.3224",
             ]
             for quarter in range(1, 5)
         ]
@@ -515,50 +528,50 @@ exclude = ["licitacion_2025_02.legacy*"]
         cne_headers,
         [
             [
-                "DX",
-                "Distribuidora DX",
-                "DX",
-                "SUM_DX",
-                "SUM_DX_A",
-                "SUM_DX_A",
+                "EMELCA",
+                "Empresa Electrica de Casablanca",
+                "EMELCA",
+                "SUM_EMELCA",
+                "SUM_EMELCA_A",
+                "SUM_EMELCA_A",
                 "A",
                 "Z2",
                 "ASIGNACION_DX",
-                "2025/02_X",
-                "ENEL",
-                "Enel Generación Chile",
+                "2025/02_BS1Z2_BB_EMELCA_Enel Generacion Chile S.A.",
+                "ENEL_GENERACION",
+                CANONICAL_SUPPLIER,
                 "1",
                 "0.354",
             ],
             [
-                "DX",
-                "Distribuidora DX",
-                "DX",
-                "SUM_DX",
-                "SUM_DX_B",
-                "SUM_DX_B",
+                "COPELEC",
+                "Cooperativa de Consumo de Energia Electrica Chillan",
+                "COPELEC",
+                "SUM_COPELEC",
+                "SUM_COPELEC_B",
+                "SUM_COPELEC_B",
                 "B",
                 "Z3",
                 "ASIGNACION_DX",
-                "2025/02_X",
-                "ENEL",
-                "Enel Generación Chile",
+                "2025/02_BS1Z3_BB_COPELEC_Enel Generacion Chile S.A.",
+                "ENEL_GENERACION",
+                CANONICAL_SUPPLIER,
                 "1",
                 "5.354",
             ],
             [
-                "DX",
-                "Distribuidora DX",
-                "DX",
-                "SUM_DX",
-                "SUM_DX_C",
-                "SUM_DX_C",
+                "COPELEC",
+                "Cooperativa de Consumo de Energia Electrica Chillan",
+                "COPELEC",
+                "SUM_COPELEC",
+                "SUM_COPELEC_C",
+                "SUM_COPELEC_C",
                 "C",
                 "Z3",
                 "ASIGNACION_DX",
-                "2025/02_X",
-                "ENEL",
-                "Enel Generación Chile",
+                "2025/02_BS1Z3_BB_COPELEC_Enel Generacion Chile S.A.",
+                "ENEL_GENERACION",
+                CANONICAL_SUPPLIER,
                 "1",
                 "5.354",
             ],
@@ -578,26 +591,44 @@ exclude = ["licitacion_2025_02.legacy*"]
         "bloques_incluidos",
         "nombres_cortos",
     ]
-    cne_summary_row = [
-        "DX",
-        "Distribuidora DX",
-        "2025/02_X",
-        "Enel Generación Chile",
-        "1",
-        "2",
-        "3",
-        "0.354",
-        "10.708",
-        "11.062",
-        "A,B,C",
-        "SUM_DX_A,SUM_DX_B,SUM_DX_C",
+    cne_summary_rows = [
+        [
+            "EMELCA",
+            "Empresa Electrica de Casablanca",
+            "2025/02_BS1Z2_BB_EMELCA_Enel Generacion Chile S.A.",
+            CANONICAL_SUPPLIER,
+            "1",
+            "0",
+            "1",
+            "0.354",
+            "0",
+            "0.354",
+            "A",
+            "SUM_EMELCA_A",
+        ],
+        [
+            "COPELEC",
+            "Cooperativa de Consumo de Energia Electrica Chillan",
+            "2025/02_BS1Z3_BB_COPELEC_Enel Generacion Chile S.A.",
+            CANONICAL_SUPPLIER,
+            "0",
+            "2",
+            "2",
+            "0",
+            "10.708",
+            "10.708",
+            "B,C",
+            "SUM_COPELEC_B,SUM_COPELEC_C",
+        ],
     ]
     _write_csv(
         outputs / "dvc_cne_resumen__202606.csv",
         cne_summary_headers,
-        [cne_summary_row],
+        cne_summary_rows,
     )
-    cne_summary_dict = dict(zip(cne_summary_headers, cne_summary_row, strict=True))
+    cne_summary_dicts = [
+        dict(zip(cne_summary_headers, row, strict=True)) for row in cne_summary_rows
+    ]
     write_json_atomic(
         outputs / "dvc_cne_resumen__202606.json",
         {
@@ -605,7 +636,7 @@ exclude = ["licitacion_2025_02.legacy*"]
             "periodo": "202606",
             "group_by": ["concesionaria", "codigo_contrato_cne", "suministrador"],
             "blocks_aggregated_only_in_final_summary": True,
-            "rows": [cne_summary_dict],
+            "rows": cne_summary_dicts,
         },
     )
     write_json_atomic(
@@ -620,6 +651,85 @@ exclude = ["licitacion_2025_02.legacy*"]
             "aggregate_dvc_usd": "11.062",
             "delta_dvc_usd": "0",
             "issues": [],
+        },
+    )
+
+    portions_manifest = (
+        intermediate
+        / "data"
+        / "processed"
+        / "202606"
+        / "dvc"
+        / "asignacion"
+        / "porciones_contractuales_cne__202606__manifest.json"
+    )
+    normalization_mappings = [
+        {
+            "codigo_origen": "2025/02_BS1Z2A_BB_EMELCA_Enel Generación Chile",
+            "suministrador_origen": "Enel Generación Chile",
+            "codigo_normalizado": ("2025/02_BS1Z2_BB_EMELCA_Enel Generacion Chile S.A."),
+            "suministrador_normalizado": CANONICAL_SUPPLIER,
+            "suministrador_id": "ENEL_GENERACION",
+            "zona": "Z2",
+            "componente": "BB",
+            "distribuidora": "EMELCA",
+            "estado": "NORMALIZED",
+            "motivos": [
+                "codigo_reconstruido_desde_componentes_canonicos",
+                "suministrador_homologado",
+                "segmento_horario_eliminado_del_codigo",
+            ],
+            "filas_fuente": 1,
+            "energia_fuente_kwh": "100",
+            "grupos_balance": ["SUM_EMELCA"],
+            "nombres_cortos": ["SUM_EMELCA_A"],
+        },
+        {
+            "codigo_origen": "2025/02_BS1Z3B_BB_COPELEC_Enel Generación Chile",
+            "suministrador_origen": "Enel Generación Chile",
+            "codigo_normalizado": ("2025/02_BS1Z3_BB_COPELEC_Enel Generacion Chile S.A."),
+            "suministrador_normalizado": CANONICAL_SUPPLIER,
+            "suministrador_id": "ENEL_GENERACION",
+            "zona": "Z3",
+            "componente": "BB",
+            "distribuidora": "COPELEC",
+            "estado": "NORMALIZED",
+            "motivos": [
+                "codigo_reconstruido_desde_componentes_canonicos",
+                "suministrador_homologado",
+                "segmento_horario_eliminado_del_codigo",
+            ],
+            "filas_fuente": 2,
+            "energia_fuente_kwh": "200",
+            "grupos_balance": ["SUM_COPELEC"],
+            "nombres_cortos": ["SUM_COPELEC_B", "SUM_COPELEC_C"],
+        },
+    ]
+    write_json_atomic(
+        portions_manifest,
+        {
+            "schema_version": "1.1.0",
+            "status": "PASS",
+            "periodo": "202606",
+            "normalization": {
+                "schema_version": "1.0.0",
+                "policy_id": POLICY_ID,
+                "periodo": "202606",
+                "status": "PASS",
+                "whitelist_count": len(CANONICAL_CONTRACT_CODES),
+                "whitelist": sorted(CANONICAL_CONTRACT_CODES),
+                "source_rows": 3,
+                "source_energy_kwh": "300",
+                "unchanged_rows": 0,
+                "normalized_rows": 3,
+                "requires_review_rows": 0,
+                "source_variants": 2,
+                "canonical_codes_observed": [
+                    "2025/02_BS1Z2_BB_EMELCA_Enel Generacion Chile S.A.",
+                    "2025/02_BS1Z3_BB_COPELEC_Enel Generacion Chile S.A.",
+                ],
+                "mappings": normalization_mappings,
+            },
         },
     )
 
@@ -854,6 +964,8 @@ def test_official_package_is_single_verifiable_and_deterministic(tmp_path: Path)
         assert "datos/dvc_cne_resumen__202606.json" in names
         assert "datos/dvc_cne_conciliacion__202606.json" in names
         assert "datos/dvc_cne_distribuidora__202606.csv" in names
+        assert "datos/porciones_contractuales_cne__202606__manifest.json" in names
+        assert "metadata/normalizacion_codigos__202606.json" in names
         assert "config/external_package.toml" in names
         presentation = json.loads(
             archive.read("metadata/presentacion_excel__202606.json").decode("utf-8")
@@ -889,7 +1001,14 @@ def test_official_package_is_single_verifiable_and_deterministic(tmp_path: Path)
     workbook_path = tmp_path / "report.xlsx"
     workbook_path.write_bytes(workbook_bytes)
     workbook = load_workbook(workbook_path, read_only=False, data_only=False)
-    assert workbook.sheetnames[:4] == ["Portada", "Resumen", "Metodologia", "Parametros"]
+    assert workbook.sheetnames[:6] == [
+        "Portada",
+        "Resumen",
+        "Metodologia",
+        CNE_SUMMARY_SHEET,
+        MA_SHEET_BY_ZONE["Z2"],
+        MA_SHEET_BY_ZONE["Z3"],
+    ]
     assert "DVC_15min" in workbook.sheetnames
     assert "Asignacion_Energia" in workbook.sheetnames
     assert "Energia_Equivalente" in workbook.sheetnames
@@ -916,8 +1035,11 @@ def test_official_package_is_single_verifiable_and_deterministic(tmp_path: Path)
     assert dvc_value.number_format == "#,##0;[Red]-#,##0"
     assert dvc_value.font.color is not None
     assert str(dvc_value.font.color.rgb).upper().endswith("C00000")
+    assert workbook[CNE_SUMMARY_SHEET].max_row == 3
     assert workbook[CNE_BLOCK_SHEET].max_row == 4
-    assert workbook[CNE_DISTRIBUTOR_SHEET].max_row == 2
+    assert workbook[CNE_DISTRIBUTOR_SHEET].max_row == 3
+    assert "Normalizacion_Codigos" in workbook.sheetnames
+    assert workbook["Normalizacion_Codigos"].max_row == 3
     workbook.close()
 
 

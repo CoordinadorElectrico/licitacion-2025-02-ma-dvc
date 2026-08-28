@@ -20,16 +20,20 @@ from openpyxl.chart import BarChart, LineChart, Reference
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from ..domain.canonical_contract_codes import CANONICAL_CONTRACT_CODES, POLICY_ID
 from ..domain.errors import DataContractError
 from ..domain.runs import PublicationRecord, RunManifest
 from ..domain.validation import ValidationReport
 from ..infrastructure.config import write_json_atomic
 from ..infrastructure.package_io import canonicalize_zip_container
 from .reporting import (
+    CONTRACT_BLOCK_SHEET,
+    DISTRIBUTOR_SUMMARY_SHEET,
     DVC_NUMBER_FORMAT,
     ENERGY_NUMBER_FORMAT,
     HOURS_NUMBER_FORMAT,
     PRICE_NUMBER_FORMAT,
+    AutoWidthTracker,
     aggregate_cne_block_rows,
     aggregate_distributor_rows,
     configure_sheet_view,
@@ -37,7 +41,9 @@ from .reporting import (
     expected_ma_intervals,
     read_csv_rows,
     validate_cne_totals,
-    write_cne_sheets,
+    write_code_normalization_sheet,
+    write_contract_summary_sheet,
+    write_contract_trace_sheets,
     write_ma_interval_sheet,
 )
 from .reporting.official_workbook_validation import require_official_workbook
@@ -56,6 +62,16 @@ _AMBER = "FFF2CC"
 _RED = "FCE4D6"
 _THIN_GREY = Side(style="thin", color="CAD2D9")
 _ABSOLUTE_PATH = re.compile(r"(?i)^(?:[a-z]:[\\/]|/)")
+DVC_INTERPRETATION_NOTE = (
+    "La Diferencia de Valorización del Contrato (DVC) corresponde al efecto económico "
+    "neto resultante de la aplicación del Mecanismo de Ajuste (MA) sobre el precio de "
+    "energía indexado del Contrato. El MA se activa cuando el costo marginal en el Punto "
+    "de Oferta se ubica fuera de la banda central definida respecto de la componente de "
+    "energía del Precio Medio de Mercado (PMMe), determinando una diferencia respecto del "
+    "precio indexado del Contrato. En consecuencia, un DVC positivo representa una mayor "
+    "valorización neta del Contrato, a favor del Suministrador, mientras que un DVC negativo "
+    "representa una menor valorización neta del Contrato respecto de su precio indexado."
+)
 
 
 def _sanitize_external(value: object) -> object:
@@ -87,6 +103,7 @@ class OfficialReportSources:
     assigned_z2: Path
     assigned_z3: Path
     allocation_factors: Path
+    contract_portions_manifest: Path
     reference_factors: Path
     losses: Path
     dvc_interval: Path
@@ -112,6 +129,7 @@ class OfficialReportResult:
     cne_distributor_csv: Path
     parameters_json: Path
     controls_json: Path
+    code_normalization_json: Path
     presentation_validation_json: Path
     workbook_sheet_names: tuple[str, ...]
     row_counts: dict[str, int]
@@ -142,6 +160,36 @@ def _load_json(path: Path) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise DataContractError(f"JSON raíz no es objeto: {path}.")
     return payload
+
+
+def _validated_code_normalization(payload: Mapping[str, Any]) -> dict[str, Any]:
+    normalization = payload.get("normalization")
+    if not isinstance(normalization, Mapping):
+        raise DataContractError(
+            "El manifest de porciones no contiene evidencia de normalización de códigos."
+        )
+    result = dict(normalization)
+    issues: list[str] = []
+    if result.get("status") != "PASS":
+        issues.append(f"status={result.get('status')}")
+    if result.get("policy_id") != POLICY_ID:
+        issues.append(f"policy_id={result.get('policy_id')}")
+    if int(result.get("whitelist_count", 0)) != len(CANONICAL_CONTRACT_CODES):
+        issues.append(f"whitelist_count={result.get('whitelist_count')}")
+    if int(result.get("requires_review_rows", -1)) != 0:
+        issues.append(f"requires_review_rows={result.get('requires_review_rows')}")
+    observed = {str(item) for item in result.get("canonical_codes_observed", [])}
+    unexpected = sorted(observed - CANONICAL_CONTRACT_CODES)
+    if unexpected:
+        issues.append(f"codigos_fuera_whitelist={unexpected}")
+    mappings = result.get("mappings")
+    if not isinstance(mappings, list) or not mappings:
+        issues.append("mappings_vacio")
+    if issues:
+        raise DataContractError(
+            "La evidencia de normalización contractual no es publicable: " + "; ".join(issues)
+        )
+    return result
 
 
 def discover_official_report_sources(
@@ -176,6 +224,9 @@ def discover_official_report_sources(
         assigned_z2=_single(root, f"retiros_asignados_15min__z2__{yyyymm}.csv"),
         assigned_z3=_single(root, f"retiros_asignados_15min__z3__{yyyymm}.csv"),
         allocation_factors=_single(root, f"factores_asignacion_dx__{yyyymm}.csv"),
+        contract_portions_manifest=_single(
+            root, f"porciones_contractuales_cne__{yyyymm}__manifest.json"
+        ),
         reference_factors=_single(
             root,
             f"fr_normalizados__{yyyymm[:4]}S{1 if int(yyyymm[4:]) <= 6 else 2}.csv",
@@ -448,6 +499,10 @@ def _cell(
     elif style == "kpi_dvc":
         cell.font = Font(name="Aptos Display", size=16, bold=True, color="C00000")
         cell.fill = PatternFill("solid", fgColor=_RED)
+    elif style == "note":
+        cell.font = Font(name="Aptos", size=8, italic=True, color="5B6573")
+        cell.fill = PatternFill("solid", fgColor="F7FAFC")
+        cell.alignment = Alignment(vertical="top", wrap_text=True)
     elif style == "pass":
         cell.font = Font(name="Aptos", size=10, bold=True, color="375623")
         cell.fill = PatternFill("solid", fgColor=_GREEN)
@@ -487,20 +542,25 @@ def _write_table_sheet(
     *,
     widths: Mapping[int, float] | None = None,
 ) -> tuple[str, int]:
+    materialized = [dict(row) for row in rows]
+    tracker = AutoWidthTracker()
+    tracker.observe(headers)
+    for row in materialized:
+        tracker.observe([row.get(header, "") for header in headers])
+
     sheet = workbook.create_sheet(name)
     configure_sheet_view(sheet)
     sheet.freeze_panes = "A2"
-    sheet.append(_styled_row(sheet, headers, style="header"))
-    count = 0
-    for row in rows:
-        sheet.append([_cell(sheet, _number(row.get(header, ""))) for header in headers])
-        count += 1
-    sheet.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{count + 1}"
-    _set_widths(
+    tracker.apply(
         sheet,
-        widths
+        minimums=widths
         or {index: min(28, max(12, len(header) + 2)) for index, header in enumerate(headers, 1)},
     )
+    sheet.append(_styled_row(sheet, headers, style="header"))
+    for row in materialized:
+        sheet.append([_cell(sheet, _number(row.get(header, ""))) for header in headers])
+    count = len(materialized)
+    sheet.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{count + 1}"
     return name, count
 
 
@@ -514,9 +574,18 @@ def _stream_csv_detail(
         if reader.fieldnames is None:
             raise DataContractError(f"CSV sin encabezado: {path}.")
         headers = list(reader.fieldnames)
+        tracker = AutoWidthTracker()
+        tracker.observe(headers)
+        for row in reader:
+            tracker.observe([row.get(header, "") for header in headers])
+
+    minimums = {index: min(24, max(11, len(header) + 1)) for index, header in enumerate(headers, 1)}
+    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream, delimiter=_DELIMITER)
         sheet_index = 1
         sheet = workbook.create_sheet(base_name)
         configure_sheet_view(sheet)
+        tracker.apply(sheet, minimums=minimums, maximum=48)
         names = [base_name]
         sheet.freeze_panes = "A2"
         sheet.append(_styled_row(sheet, headers, style="header"))
@@ -530,6 +599,7 @@ def _stream_csv_detail(
                 names.append(name)
                 sheet = workbook.create_sheet(name)
                 configure_sheet_view(sheet)
+                tracker.apply(sheet, minimums=minimums, maximum=48)
                 sheet.freeze_panes = "A2"
                 sheet.append(_styled_row(sheet, headers, style="header"))
                 current = 0
@@ -537,15 +607,6 @@ def _stream_csv_detail(
             total += 1
             current += 1
         sheet.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{current + 1}"
-        for active_name in names:
-            active = workbook[active_name]
-            _set_widths(
-                active,
-                {
-                    index: min(24, max(11, len(header) + 1))
-                    for index, header in enumerate(headers, 1)
-                },
-            )
         return names, total
 
 
@@ -882,6 +943,8 @@ def _build_workbook(
     cne_summary_rows: Sequence[dict[str, str]],
     cne_block_rows: Sequence[dict[str, object]],
     cne_distributor_rows: Sequence[dict[str, object]],
+    code_normalization: Mapping[str, Any],
+    normalization_rows: Sequence[Mapping[str, object]],
     package_id: str,
 ) -> tuple[tuple[str, ...], dict[str, int]]:
     workbook = Workbook(write_only=True)
@@ -933,6 +996,11 @@ def _build_workbook(
         ("Estado de validación", validation.status.value),
         ("Publicable", "SÍ" if run.publishable else "NO"),
         ("Fecha de publicación UTC", publication.published_at_utc),
+        (
+            "Normalización de códigos",
+            f"PASS · {code_normalization.get('normalized_rows', 0)} filas normalizadas · "
+            f"{code_normalization.get('requires_review_rows', 0)} pendientes",
+        ),
         ("SHA-256 manifest corrida", publication.run_manifest_sha256),
         ("SHA-256 outputs", publication.output_set_sha256),
         (
@@ -965,11 +1033,19 @@ def _build_workbook(
             )
         ]
     )
+    cover.append([])
+    cover.append(
+        [
+            _cell(cover, "Interpretación del DVC", style="section"),
+            _cell(cover, "", style="section"),
+        ]
+    )
+    cover.append([_cell(cover, DVC_INTERPRETATION_NOTE, style="note")])
 
     summary = workbook.create_sheet("Resumen")
     configure_sheet_view(summary)
     sheet_names.append("Resumen")
-    _set_widths(summary, {1: 18, 2: 18, 3: 18, 4: 18, 5: 4, 6: 22, 7: 16})
+    _set_widths(summary, {1: 18, 2: 18, 3: 18, 4: 18, 5: 4, 6: 68, 7: 16})
     summary.append(
         [
             _cell(summary, "RESUMEN EJECUTIVO", style="title"),
@@ -996,7 +1072,15 @@ def _build_workbook(
     ]
     for start in range(0, len(kpis), 4):
         subset = kpis[start : start + 4]
-        summary.append([_cell(summary, label, style="kpi_label") for label, _, _ in subset])
+        label_cells = [_cell(summary, label, style="kpi_label") for label, _, _ in subset]
+        if start == 0:
+            label_cells.extend(
+                [
+                    _cell(summary, ""),
+                    _cell(summary, "Interpretación del DVC", style="section"),
+                ]
+            )
+        summary.append(label_cells)
         value_cells: list[Any] = []
         for label, value, _unit in subset:
             if label == "Precio energía indexado":
@@ -1015,8 +1099,18 @@ def _build_workbook(
                     number_format=number_format,
                 )
             )
+        if start == 0:
+            value_cells.extend(
+                [
+                    _cell(summary, ""),
+                    _cell(summary, DVC_INTERPRETATION_NOTE, style="note"),
+                ]
+            )
         summary.append(value_cells)
-        summary.append([_cell(summary, unit, style="body") for _, _, unit in subset])
+        unit_cells = [_cell(summary, unit, style="body") for _, _, unit in subset]
+        if start == 0:
+            unit_cells.extend([_cell(summary, ""), _cell(summary, "")])
+        summary.append(unit_cells)
     summary.append([])
     daily_header_row = ((len(kpis) + 3) // 4) * 3 + 3
     daily_headers = [
@@ -1148,6 +1242,23 @@ def _build_workbook(
             ]
         )
 
+    name, count = write_contract_summary_sheet(
+        workbook,
+        summary_rows=cne_summary_rows,
+    )
+    sheet_names.append(name)
+    row_counts[name] = count
+
+    for zone in ("Z2", "Z3"):
+        name, count = write_ma_interval_sheet(
+            workbook,
+            zone=zone,
+            rows=ma_interval_rows[zone],
+            expected_intervals=expected_ma_intervals_by_zone[zone],
+        )
+        sheet_names.append(name)
+        row_counts[name] = count
+
     parameters = _parameter_rows(contract, tender, methodology, ma_summary, dvc_summary)
     name, count = _write_table_sheet(
         workbook,
@@ -1195,16 +1306,6 @@ def _build_workbook(
     sheet_names.append(name)
     row_counts[name] = count
 
-    for zone in ("Z2", "Z3"):
-        name, count = write_ma_interval_sheet(
-            workbook,
-            zone=zone,
-            rows=ma_interval_rows[zone],
-            expected_intervals=expected_ma_intervals_by_zone[zone],
-        )
-        sheet_names.append(name)
-        row_counts[name] = count
-
     dvc_headers = list(dvc_hour_rows[0]) if dvc_hour_rows else []
     name, count = _write_table_sheet(
         workbook,
@@ -1215,15 +1316,21 @@ def _build_workbook(
     sheet_names.append(name)
     row_counts[name] = count
 
-    cne_counts = write_cne_sheets(
+    contract_counts = write_contract_trace_sheets(
         workbook,
-        summary_rows=cne_summary_rows,
         block_rows=cne_block_rows,
         distributor_rows=cne_distributor_rows,
     )
-    for cne_name in ("DVC_CNE_Resumen", "DVC_CNE_Bloques", "DVC_CNE_Distrib"):
-        sheet_names.append(cne_name)
-        row_counts[cne_name] = cne_counts[cne_name]
+    for contract_name in (CONTRACT_BLOCK_SHEET, DISTRIBUTOR_SUMMARY_SHEET):
+        sheet_names.append(contract_name)
+        row_counts[contract_name] = contract_counts[contract_name]
+
+    name, count = write_code_normalization_sheet(
+        workbook,
+        mappings=normalization_rows,
+    )
+    sheet_names.append(name)
+    row_counts[name] = count
 
     detail_names, detail_count = _stream_csv_detail(
         workbook,
@@ -1417,6 +1524,12 @@ def build_official_report(
             "El resumen DVC CNE CSV no coincide exactamente con su proyección JSON."
         )
     cne_reconciliation = _load_json(sources.dvc_contract_reconciliation)
+    code_normalization = _validated_code_normalization(
+        _load_json(sources.contract_portions_manifest)
+    )
+    normalization_rows = [
+        dict(row) for row in code_normalization.get("mappings", []) if isinstance(row, Mapping)
+    ]
     dvc_metrics = (
         dvc_summary.get("metrics", {}) if isinstance(dvc_summary.get("metrics"), dict) else {}
     )
@@ -1502,6 +1615,18 @@ def build_official_report(
             ],
         },
     )
+    code_normalization_json = metadata_dir / f"normalizacion_codigos__{run.period}.json"
+    write_json_atomic(
+        code_normalization_json,
+        {
+            "schema_version": "1.0.0",
+            "period": run.period,
+            "run_id": run.run_id,
+            "source": sources.contract_portions_manifest.name,
+            "normalization": _sanitize_external(code_normalization),
+        },
+    )
+
     workbook = report_dir / (
         report_name or f"Informe_Oficial_MA_DVC__{run.contract_id}__{run.period}.xlsx"
     )
@@ -1527,6 +1652,8 @@ def build_official_report(
         cne_summary_rows=cne_summary_rows,
         cne_block_rows=cne_block_rows,
         cne_distributor_rows=cne_distributor_rows,
+        code_normalization=code_normalization,
+        normalization_rows=normalization_rows,
         package_id=package_id,
     )
     row_counts.update(workbook_counts)
@@ -1566,6 +1693,7 @@ def build_official_report(
         cne_distributor_csv=cne_distributor_csv,
         parameters_json=parameters_json,
         controls_json=controls_json,
+        code_normalization_json=code_normalization_json,
         presentation_validation_json=presentation_validation_json,
         workbook_sheet_names=sheet_names,
         row_counts=row_counts,
