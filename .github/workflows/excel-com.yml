@@ -6,6 +6,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: cmd
+
 env:
   PYTHONUTF8: "1"
   PYTHONIOENCODING: utf-8
@@ -35,7 +39,7 @@ jobs:
           cache-dependency-glob: uv.lock
 
       - name: Sincronizar entorno bloqueado
-        run: uv sync --locked --extra dev
+        run: uv sync --locked --extra dev --extra excel-com
 
       - name: Ejecutar integración opcional Excel COM
         run: uv run --locked pytest -q -m excel_com

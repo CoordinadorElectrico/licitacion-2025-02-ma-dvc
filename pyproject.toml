@@ -51,6 +51,9 @@ dev = [
   "ruff>=0.16.1,<0.17",
   "types-openpyxl==3.1.5.20260518",
 ]
+excel-com = [
+  "pywin32==312; sys_platform == 'win32'",
+]
 
 [project.urls]
 Repository = "https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc"
