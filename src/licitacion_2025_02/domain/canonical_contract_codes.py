@@ -178,7 +178,6 @@ def _distributor_from_context(entry: ContractualDimensionEntry) -> str | None:
                 entry.grupo_balance_esperado,
                 entry.distribuidora_id,
                 entry.concesionaria_id,
-                entry.concesionaria_nombre,
             )
         )
     )

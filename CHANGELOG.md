@@ -9,6 +9,7 @@ Sin cambios registrados.
 ### Códigos contractuales e informe oficial
 - reconstruye `codigo_cne` desde contexto confiable, homologa aliases y valida contra una whitelist literal de 24 códigos; las ambigüedades bloquean la corrida y quedan auditadas;
 - incorpora trazabilidad fuente→canónica, nombres genéricos de hojas, nota económica DVC, orden operativo, autoajuste gobernado y gráficos MA con bandas PMMe;
+- elimina del modelo y de los artefactos la denominación legal inferida de concesionaria, conservando sólo identificadores contractuales verificables;
 - mantiene inalterados energía equivalente, MA y DVC mensual respecto de `0.4.9`.
 
 ## [0.4.9] — 2026-08-27

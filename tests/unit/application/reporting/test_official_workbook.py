@@ -36,7 +36,6 @@ def test_cne_block_and_distributor_aggregation_happens_after_valuation(tmp_path:
     source = tmp_path / "dvc_cne_15min.csv"
     headers = [
         "concesionaria_id",
-        "concesionaria_nombre",
         "distribuidora_id",
         "grupo_balance_id",
         "grupo_balance_fuente",
@@ -53,7 +52,6 @@ def test_cne_block_and_distributor_aggregation_happens_after_valuation(tmp_path:
     rows = [
         [
             "DX",
-            "Distribuidora",
             "DX",
             "SUM_DX",
             "SUM_DX_A",
@@ -69,7 +67,6 @@ def test_cne_block_and_distributor_aggregation_happens_after_valuation(tmp_path:
         ],
         [
             "DX",
-            "Distribuidora",
             "DX",
             "SUM_DX",
             "SUM_DX_B",
@@ -85,7 +82,6 @@ def test_cne_block_and_distributor_aggregation_happens_after_valuation(tmp_path:
         ],
         [
             "DX",
-            "Distribuidora",
             "DX",
             "SUM_DX",
             "SUM_DX_C",

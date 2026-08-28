@@ -142,7 +142,6 @@ def stream_contract_dvc_rows(
             )
             summary_accumulator.add_values(
                 concesionaria_id=row[index["concesionaria_id"]],
-                concesionaria_nombre=row[index["concesionaria_nombre"]],
                 codigo_contrato_cne=row[index["codigo_contrato_cne"]],
                 suministrador_nombre_fuente=row[index["suministrador_nombre_fuente"]],
                 zona=expected_zone,
@@ -167,7 +166,6 @@ def stream_contract_dvc_rows(
                 modulation.display_name,
                 row[index["nombre_corto"]],
                 row[index["concesionaria_id"]],
-                row[index["concesionaria_nombre"]],
                 row[index["distribuidora_id"]],
                 row[index["grupo_balance_id"]],
                 row[index["grupo_balance_fuente"]],

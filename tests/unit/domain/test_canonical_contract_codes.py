@@ -38,7 +38,6 @@ def _entry(zone: str, distributor: str) -> ContractualDimensionEntry:
     return ContractualDimensionEntry(
         nombre_corto=f"SUM_{marker}_{zone}_A",
         concesionaria_id=marker,
-        concesionaria_nombre=distributor,
         distribuidora_id=f"{marker}_{zone}",
         grupo_balance_id=f"SUM_{marker}_{zone}",
         grupo_balance_esperado=f"SUM_{marker}_{zone}_A",

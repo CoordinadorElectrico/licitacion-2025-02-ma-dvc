@@ -28,7 +28,6 @@ def _portion(code: str, participation: str) -> ContractPortionV1:
         periodo="202601",
         nombre_corto="SUM_TEST_A",
         concesionaria_id="CGE",
-        concesionaria_nombre="CGE Distribución S.A.",
         distribuidora_id="CGE_Z2",
         grupo_balance_id="SUM_TEST",
         grupo_balance_fuente="SUM_TEST_A",

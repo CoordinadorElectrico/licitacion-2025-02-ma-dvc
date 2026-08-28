@@ -27,7 +27,6 @@ def _entry(
     return ContractualDimensionEntry(
         nombre_corto=f"SUM_EMELCA_{block}",
         concesionaria_id="EMELCA",
-        concesionaria_nombre="Empresa Eléctrica de Melipilla S.A.",
         distribuidora_id="EMELCA",
         grupo_balance_id="SUM_EMELCA",
         grupo_balance_esperado=f"SUM_EMELCA_{block}",

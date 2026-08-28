@@ -509,7 +509,6 @@ exclude = ["licitacion_2025_02.legacy*"]
 
     cne_headers = [
         "concesionaria_id",
-        "concesionaria_nombre",
         "distribuidora_id",
         "grupo_balance_id",
         "grupo_balance_fuente",
@@ -529,7 +528,6 @@ exclude = ["licitacion_2025_02.legacy*"]
         [
             [
                 "EMELCA",
-                "Empresa Electrica de Casablanca",
                 "EMELCA",
                 "SUM_EMELCA",
                 "SUM_EMELCA_A",
@@ -545,7 +543,6 @@ exclude = ["licitacion_2025_02.legacy*"]
             ],
             [
                 "COPELEC",
-                "Cooperativa de Consumo de Energia Electrica Chillan",
                 "COPELEC",
                 "SUM_COPELEC",
                 "SUM_COPELEC_B",
@@ -561,7 +558,6 @@ exclude = ["licitacion_2025_02.legacy*"]
             ],
             [
                 "COPELEC",
-                "Cooperativa de Consumo de Energia Electrica Chillan",
                 "COPELEC",
                 "SUM_COPELEC",
                 "SUM_COPELEC_C",
@@ -579,7 +575,6 @@ exclude = ["licitacion_2025_02.legacy*"]
     )
     cne_summary_headers = [
         "concesionaria_id",
-        "concesionaria_nombre",
         "codigo_contrato_cne",
         "suministrador",
         "energia_equivalente_z2_mwh",
@@ -594,7 +589,6 @@ exclude = ["licitacion_2025_02.legacy*"]
     cne_summary_rows = [
         [
             "EMELCA",
-            "Empresa Electrica de Casablanca",
             "2025/02_BS1Z2_BB_EMELCA_Enel Generacion Chile S.A.",
             CANONICAL_SUPPLIER,
             "1",
@@ -608,7 +602,6 @@ exclude = ["licitacion_2025_02.legacy*"]
         ],
         [
             "COPELEC",
-            "Cooperativa de Consumo de Energia Electrica Chillan",
             "2025/02_BS1Z3_BB_COPELEC_Enel Generacion Chile S.A.",
             CANONICAL_SUPPLIER,
             "0",

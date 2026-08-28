@@ -267,7 +267,7 @@ class ContractSummaryAccumulator:
     """Acumula el resumen CNE sin materializar el detalle contractual."""
 
     def __init__(self) -> None:
-        self._rows: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+        self._rows: dict[tuple[str, str, str], dict[str, Any]] = {}
 
     @staticmethod
     def _empty_item() -> dict[str, Any]:
@@ -284,7 +284,6 @@ class ContractSummaryAccumulator:
         self,
         *,
         concesionaria_id: str,
-        concesionaria_nombre: str,
         codigo_contrato_cne: str,
         suministrador_nombre_fuente: str,
         zona: ZoneId,
@@ -295,7 +294,6 @@ class ContractSummaryAccumulator:
     ) -> None:
         key = (
             concesionaria_id,
-            concesionaria_nombre,
             codigo_contrato_cne,
             suministrador_nombre_fuente,
         )
@@ -312,7 +310,6 @@ class ContractSummaryAccumulator:
     def add(self, row: DVCContractIntervalV1) -> None:
         self.add_values(
             concesionaria_id=row.concesionaria_id,
-            concesionaria_nombre=row.concesionaria_nombre,
             codigo_contrato_cne=row.codigo_contrato_cne,
             suministrador_nombre_fuente=row.suministrador_nombre_fuente,
             zona=row.zona,
@@ -338,7 +335,7 @@ class ContractSummaryAccumulator:
     def rows(self) -> list[dict[str, Any]]:
         output: list[dict[str, Any]] = []
         for key, item in sorted(self._rows.items()):
-            concession_id, concession_name, code, supplier = key
+            concession_id, code, supplier = key
             energy_z2: Decimal = item["energy_z2"]
             energy_z3: Decimal = item["energy_z3"]
             dvc_z2: Decimal = item["dvc_z2"]
@@ -346,7 +343,6 @@ class ContractSummaryAccumulator:
             output.append(
                 {
                     "concesionaria_id": concession_id,
-                    "concesionaria_nombre": concession_name,
                     "codigo_contrato_cne": code,
                     "suministrador": supplier,
                     "energia_equivalente_z2_mwh": decimal_to_text(energy_z2),
@@ -658,7 +654,6 @@ def build_contract_portions_with_audit(
                     periodo=parsed.yyyymm,
                     nombre_corto=entry.nombre_corto,
                     concesionaria_id=entry.concesionaria_id,
-                    concesionaria_nombre=entry.concesionaria_nombre,
                     distribuidora_id=entry.distribuidora_id,
                     grupo_balance_id=entry.grupo_balance_id,
                     grupo_balance_fuente=group_source,
@@ -775,7 +770,6 @@ def split_assigned_withdrawals(
                     energia_asignada_agregada_kwh=row.energia_asignada_kwh,
                     energia_asignada_contractual_kwh=detail_energy,
                     concesionaria_id=portion.concesionaria_id,
-                    concesionaria_nombre=portion.concesionaria_nombre,
                     distribuidora_id=portion.distribuidora_id,
                     grupo_balance_id=portion.grupo_balance_id,
                     grupo_balance_fuente=portion.grupo_balance_fuente,
@@ -821,7 +815,6 @@ def value_contract_dvc_row(
         barra_punto_compra=modulation.display_name,
         nombre_corto=row.nombre_corto,
         concesionaria_id=row.concesionaria_id,
-        concesionaria_nombre=row.concesionaria_nombre,
         distribuidora_id=row.distribuidora_id,
         grupo_balance_id=row.grupo_balance_id,
         grupo_balance_fuente=row.grupo_balance_fuente,
@@ -914,7 +907,7 @@ def reconcile_contract_dvc(
 def build_contract_summary(rows: Sequence[DVCContractIntervalV1]) -> list[dict[str, Any]]:
     """Consolida el resultado solicitado por la CNE."""
 
-    grouped: defaultdict[tuple[str, str, str, str], dict[str, Any]] = defaultdict(
+    grouped: defaultdict[tuple[str, str, str], dict[str, Any]] = defaultdict(
         lambda: {
             "energia_equivalente_z2_mwh": Decimal("0"),
             "energia_equivalente_z3_mwh": Decimal("0"),
@@ -927,7 +920,6 @@ def build_contract_summary(rows: Sequence[DVCContractIntervalV1]) -> list[dict[s
     for row in rows:
         key = (
             row.concesionaria_id,
-            row.concesionaria_nombre,
             row.codigo_contrato_cne,
             row.suministrador_nombre_fuente,
         )
@@ -940,7 +932,7 @@ def build_contract_summary(rows: Sequence[DVCContractIntervalV1]) -> list[dict[s
 
     output: list[dict[str, Any]] = []
     for key, item in sorted(grouped.items()):
-        concession_id, concession_name, code, supplier = key
+        concession_id, code, supplier = key
         energy_z2 = item["energia_equivalente_z2_mwh"]
         energy_z3 = item["energia_equivalente_z3_mwh"]
         dvc_z2 = item["dvc_z2_usd"]
@@ -948,7 +940,6 @@ def build_contract_summary(rows: Sequence[DVCContractIntervalV1]) -> list[dict[s
         output.append(
             {
                 "concesionaria_id": concession_id,
-                "concesionaria_nombre": concession_name,
                 "codigo_contrato_cne": code,
                 "suministrador": supplier,
                 "energia_equivalente_z2_mwh": decimal_to_text(energy_z2),

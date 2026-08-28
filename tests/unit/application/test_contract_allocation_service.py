@@ -25,7 +25,6 @@ def _catalog() -> ContractualDimensionCatalog:
         ContractualDimensionEntry(
             nombre_corto=f"SUM_EMELCA_{block}",
             concesionaria_id="EMELCA",
-            concesionaria_nombre="Empresa Eléctrica de Melipilla S.A.",
             distribuidora_id="EMELCA",
             grupo_balance_id="SUM_EMELCA",
             grupo_balance_esperado=f"SUM_EMELCA_{block}",
@@ -41,7 +40,6 @@ def _catalog() -> ContractualDimensionCatalog:
         ContractualDimensionEntry(
             nombre_corto=f"SUM_CGED_Z2_{block}",
             concesionaria_id="CGE",
-            concesionaria_nombre="CGE Distribución S.A.",
             distribuidora_id="CGE_Z2",
             grupo_balance_id="SUM_CGED_Z2",
             grupo_balance_esperado=f"SUM_CGED_Z2_{block}",

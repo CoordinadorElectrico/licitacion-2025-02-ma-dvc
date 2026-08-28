@@ -23,7 +23,6 @@ def _detail(*, code: str, block: ContractBlock, energy: str, dvc: str) -> DVCCon
         barra_punto_compra="P1",
         nombre_corto=f"SUM_EMELCA_{block.value}",
         concesionaria_id="EMELCA",
-        concesionaria_nombre="EMELCA",
         distribuidora_id="EMELCA",
         grupo_balance_id="SUM_EMELCA",
         grupo_balance_fuente=f"SUM_EMELCA_{block.value}",

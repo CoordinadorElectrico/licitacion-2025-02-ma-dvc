@@ -48,7 +48,6 @@ type _CneBlockKey = tuple[
     str,
     str,
     str,
-    str,
 ]
 MA_SHEET_BY_ZONE = {"Z2": "MA_15min_Z2", "Z3": "MA_15min_Z3"}
 CONTRACT_SUMMARY_SHEET = "DVC_Contratos"
@@ -86,7 +85,6 @@ MA_HEADERS = MA_VISIBLE_HEADERS + MA_HELPER_HEADERS
 
 CNE_SUMMARY_HEADERS = (
     "concesionaria_id",
-    "concesionaria_nombre",
     "codigo_contrato",
     "suministrador",
     "energia_equivalente_z2_mwh",
@@ -101,7 +99,6 @@ CNE_SUMMARY_HEADERS = (
 
 CNE_BLOCK_HEADERS = (
     "concesionaria_id",
-    "concesionaria_nombre",
     "distribuidora_id",
     "grupo_balance_id",
     "grupo_balance_fuente",
@@ -119,7 +116,6 @@ CNE_BLOCK_HEADERS = (
 
 CNE_DISTRIBUTOR_HEADERS = (
     "concesionaria_id",
-    "concesionaria_nombre",
     "distribuidora_id",
     "grupos_balance",
     "codigos_contrato",
@@ -340,7 +336,6 @@ def aggregate_cne_block_rows(path: Path) -> list[dict[str, object]]:
     for row in read_csv_rows(path):
         key = (
             row["concesionaria_id"],
-            row["concesionaria_nombre"],
             row["distribuidora_id"],
             row["grupo_balance_id"],
             row["grupo_balance_fuente"],
@@ -370,7 +365,6 @@ def aggregate_cne_block_rows(path: Path) -> list[dict[str, object]]:
     for group_key, values in sorted(groups.items()):
         (
             concession_id,
-            concession_name,
             distributor_id,
             balance_id,
             balance_source,
@@ -385,7 +379,6 @@ def aggregate_cne_block_rows(path: Path) -> list[dict[str, object]]:
         output.append(
             {
                 "concesionaria_id": concession_id,
-                "concesionaria_nombre": concession_name,
                 "distribuidora_id": distributor_id,
                 "grupo_balance_id": balance_id,
                 "grupo_balance_fuente": balance_source,
@@ -409,7 +402,7 @@ def aggregate_distributor_rows(
 ) -> list[dict[str, object]]:
     """Suma A/B/C y contratos al nivel concesionaria/distribuidora, solo al final."""
 
-    groups: dict[tuple[str, str, str], dict[str, Any]] = defaultdict(
+    groups: dict[tuple[str, str], dict[str, Any]] = defaultdict(
         lambda: {
             "energy_z2": Decimal("0"),
             "energy_z3": Decimal("0"),
@@ -424,7 +417,6 @@ def aggregate_distributor_rows(
     for row in block_rows:
         key = (
             str(row["concesionaria_id"]),
-            str(row["concesionaria_nombre"]),
             str(row["distribuidora_id"]),
         )
         item = groups[key]
@@ -440,7 +432,7 @@ def aggregate_distributor_rows(
 
     output: list[dict[str, object]] = []
     for key, values in sorted(groups.items()):
-        concession_id, concession_name, distributor_id = key
+        concession_id, distributor_id = key
         energy_z2 = values["energy_z2"]
         energy_z3 = values["energy_z3"]
         dvc_z2 = values["dvc_z2"]
@@ -448,7 +440,6 @@ def aggregate_distributor_rows(
         output.append(
             {
                 "concesionaria_id": concession_id,
-                "concesionaria_nombre": concession_name,
                 "distribuidora_id": distributor_id,
                 "grupos_balance": ",".join(sorted(values["balance_groups"])),
                 "codigos_contrato": ",".join(sorted(values["codes"])),

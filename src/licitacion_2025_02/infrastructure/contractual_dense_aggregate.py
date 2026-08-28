@@ -61,7 +61,6 @@ class DensePurchaseStatic:
     barra_punto_compra: str
     nombre_corto: str
     concesionaria_id: str
-    concesionaria_nombre: str
     distribuidora_id: str
     grupo_balance_id: str
     grupo_balance_fuente: str
@@ -167,10 +166,7 @@ class DensePurchaseContractAggregator:
         combo_id = self._static_by_key.get(key)
         if combo_id is not None:
             current = self._static[combo_id]
-            if (
-                current.concesionaria_nombre != static.concesionaria_nombre
-                or current.participacion_contractual != static.participacion_contractual
-            ):
+            if current.participacion_contractual != static.participacion_contractual:
                 raise DataContractError(
                     f"Una identidad contractual recibió metadata estática incompatible: {key}."
                 )
@@ -276,7 +272,6 @@ class DensePurchaseContractAggregator:
                     static.barra_punto_compra,
                     static.nombre_corto,
                     static.concesionaria_id,
-                    static.concesionaria_nombre,
                     static.distribuidora_id,
                     static.grupo_balance_id,
                     static.grupo_balance_fuente,

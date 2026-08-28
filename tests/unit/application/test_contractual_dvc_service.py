@@ -32,7 +32,6 @@ def _catalog() -> ContractualDimensionCatalog:
                 ContractualDimensionEntry(
                     nombre_corto=f"{group}_{block.value}",
                     concesionaria_id=concession,
-                    concesionaria_nombre=concession,
                     distribuidora_id=f"{concession}_Z2",
                     grupo_balance_id=group,
                     grupo_balance_esperado=f"{group}_{block.value}",

@@ -20,7 +20,6 @@ def _portion(code: str, share: str) -> ContractPortionV1:
         periodo="202606",
         nombre_corto="SUM_EMELCA_A",
         concesionaria_id="EMELCA",
-        concesionaria_nombre="EMELCA",
         distribuidora_id="EMELCA",
         grupo_balance_id="SUM_EMELCA",
         grupo_balance_fuente="SUM_EMELCA_A",

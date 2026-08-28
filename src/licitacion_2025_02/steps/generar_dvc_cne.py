@@ -89,7 +89,6 @@ ENERGY_TOLERANCE_MWH = Decimal("1e-6")
 DVC_TOLERANCE_USD = Decimal("0.01")
 SUMMARY_FIELDS = [
     "concesionaria_id",
-    "concesionaria_nombre",
     "codigo_contrato_cne",
     "suministrador",
     "energia_equivalente_z2_mwh",
@@ -108,11 +107,11 @@ def _decimal(value: object) -> Decimal:
 
 
 def _summary_rows(
-    grouped: dict[tuple[str, str, str, str], dict[str, Any]],
+    grouped: dict[tuple[str, str, str], dict[str, Any]],
 ) -> list[dict[str, Any]]:
     output: list[dict[str, Any]] = []
     for key, item in sorted(grouped.items()):
-        concession_id, concession_name, code, supplier = key
+        concession_id, code, supplier = key
         energy_z2: Decimal = item["energy_z2"]
         energy_z3: Decimal = item["energy_z3"]
         dvc_z2: Decimal = item["dvc_z2"]
@@ -120,7 +119,6 @@ def _summary_rows(
         output.append(
             {
                 "concesionaria_id": concession_id,
-                "concesionaria_nombre": concession_name,
                 "codigo_contrato_cne": code,
                 "suministrador": supplier,
                 "energia_equivalente_z2_mwh": decimal_to_text(energy_z2),
