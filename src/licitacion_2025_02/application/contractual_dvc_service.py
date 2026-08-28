@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import csv
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -18,6 +18,15 @@ from pathlib import Path
 from typing import Any
 
 from ..domain.artifacts import DVCIntervalV2, RetiroAsignadoIntervalV2
+from ..domain.canonical_contract_codes import (
+    CANONICAL_CONTRACT_CODES,
+    CANONICAL_SUPPLIER,
+    CANONICAL_SUPPLIER_ID,
+    POLICY_ID,
+    CanonicalCodeStatus,
+    normalize_contract_code,
+    refers_to_tender_2025_02,
+)
 from ..domain.contract import ZoneId
 from ..domain.contractual_artifacts import (
     AssignedWithdrawalContractV1,
@@ -40,6 +49,26 @@ from .dvc_fast_path import CompiledModulation
 TOLERANCE = Decimal("1e-9")
 ENERGY_TOLERANCE = Decimal("1e-6")
 DVC_TOLERANCE = Decimal("0.01")
+
+
+@dataclass(frozen=True, slots=True)
+class ContractPortionBuildResult:
+    """Porciones contractuales y evidencia de normalización de códigos."""
+
+    portions: tuple[ContractPortionV1, ...]
+    normalization: dict[str, Any]
+
+
+class ContractCodeReviewRequired(DataContractError):
+    """Bloquea el cálculo cuando una identidad contractual es ambigua."""
+
+    def __init__(self, audit: dict[str, Any]) -> None:
+        self.audit = audit
+        rows = audit.get("requires_review_rows", 0)
+        super().__init__(
+            "La normalización de códigos contractuales requiere revisión: "
+            f"filas={rows}; consulte el manifest de porciones contractuales."
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -420,28 +449,89 @@ def _read_factors(
     return output
 
 
-def build_contract_portions(
+def _normalization_audit(
+    *,
+    period: str,
+    records: Mapping[tuple[str, str, str, str, tuple[str, ...], str, str], dict[str, Any]],
+) -> dict[str, Any]:
+    mappings: list[dict[str, Any]] = []
+    status_counts: Counter[str] = Counter()
+    total_rows = 0
+    total_energy = Decimal("0")
+    canonical_codes: set[str] = set()
+    for key, values in sorted(records.items()):
+        source_code, source_supplier, canonical_code, status, reasons, zone, distributor = key
+        row_count = int(values["row_count"])
+        energy = Decimal(values["energy_kwh"])
+        status_counts[status] += row_count
+        total_rows += row_count
+        total_energy += energy
+        if canonical_code:
+            canonical_codes.add(canonical_code)
+        mappings.append(
+            {
+                "codigo_origen": source_code,
+                "suministrador_origen": source_supplier,
+                "codigo_normalizado": canonical_code,
+                "suministrador_normalizado": (CANONICAL_SUPPLIER if canonical_code else ""),
+                "zona": zone,
+                "distribuidora": distributor,
+                "estado": status,
+                "motivos": list(reasons),
+                "filas_fuente": row_count,
+                "energia_fuente_kwh": decimal_to_text(energy),
+                "grupos_balance": sorted(values["groups"]),
+                "nombres_cortos": sorted(values["owners"]),
+            }
+        )
+    review_rows = status_counts[CanonicalCodeStatus.REQUIRES_REVIEW.value]
+    return {
+        "schema_version": "1.0.0",
+        "policy_id": POLICY_ID,
+        "periodo": period,
+        "status": "PASS" if review_rows == 0 else "FAIL",
+        "whitelist_count": len(CANONICAL_CONTRACT_CODES),
+        "whitelist": sorted(CANONICAL_CONTRACT_CODES),
+        "source_rows": total_rows,
+        "source_energy_kwh": decimal_to_text(total_energy),
+        "unchanged_rows": status_counts[CanonicalCodeStatus.UNCHANGED.value],
+        "normalized_rows": status_counts[CanonicalCodeStatus.NORMALIZED.value],
+        "requires_review_rows": review_rows,
+        "source_variants": len(mappings),
+        "canonical_codes_observed": sorted(canonical_codes),
+        "mappings": mappings,
+    }
+
+
+def build_contract_portions_with_audit(
     *,
     period: str | Period,
     catalog: ContractualDimensionCatalog,
     assignment_dx_path: Path,
     factors_path: Path,
-    target_supplier_id: str = "ENEL_GENERACION",
+    target_supplier_id: str = CANONICAL_SUPPLIER_ID,
     contract_code_prefix: str = "2025/02",
     delimiter: str = ";",
     encoding: str = "utf-8",
-) -> tuple[ContractPortionV1, ...]:
-    """Construye participaciones CNE preservando código y suministrador fuente."""
+) -> ContractPortionBuildResult:
+    """Construye participaciones usando exclusivamente códigos canónicos permitidos."""
 
     parsed = parse_period(period)
     entries = catalog.entries_for_period(parsed)
     by_group = {entry.grupo_balance_esperado.upper(): entry for entry in entries}
     factors = _read_factors(factors_path, delimiter=delimiter, encoding=encoding)
     target_supplier = normalize_contract_identifier(target_supplier_id)
+    if target_supplier != CANONICAL_SUPPLIER_ID:
+        raise DataContractError(
+            "La Licitación 2025/02 sólo admite ENEL_GENERACION como suministrador objetivo."
+        )
+    if contract_code_prefix != "2025/02":
+        raise DataContractError("La política canónica sólo admite el prefijo contractual 2025/02.")
 
     total_by_group: defaultdict[str, Decimal] = defaultdict(Decimal)
     target_by_group_identity: defaultdict[tuple[str, str, str, str], Decimal] = defaultdict(Decimal)
     target_rows: defaultdict[tuple[str, str, str, str], int] = defaultdict(int)
+    audit_records: dict[tuple[str, str, str, str, tuple[str, ...], str, str], dict[str, Any]] = {}
 
     rows = _read_dict_rows(assignment_dx_path, delimiter=delimiter, encoding=encoding)
     required = {"grupbalance", "suministrador", "codigo_cne", "energia_kwh"}
@@ -463,28 +553,54 @@ def build_contract_portions(
         entry = by_group.get(group)
         if entry is None:
             continue
-        code = str(row.get("codigo_cne", "")).strip()
-        if not code.startswith(contract_code_prefix):
+        source_code = str(row.get("codigo_cne", "")).strip()
+        if not refers_to_tender_2025_02(source_code):
             continue
-        supplier_raw = str(row.get("suministrador", "")).strip()
-        supplier_norm = normalize_contract_identifier(supplier_raw)
-        if entry.metodo_asignacion == AssignmentMethod.ASIGNACION_DX:
-            if supplier_norm != target_supplier:
-                continue
-            supplier_id = target_supplier
-        else:
-            allowed = {
-                normalize_contract_identifier(entry.suministrador_directo_id or ""),
-                normalize_contract_identifier(entry.suministrador_directo_nombre or ""),
-            }
-            allowed.discard("")
-            if supplier_norm not in allowed:
-                continue
-            supplier_id = entry.suministrador_directo_id or supplier_norm
+        source_supplier = str(row.get("suministrador", "")).strip()
+        resolution = normalize_contract_code(
+            source_code=source_code,
+            source_supplier=source_supplier,
+            entry=entry,
+        )
+        audit_key = (
+            resolution.source_code,
+            resolution.source_supplier,
+            resolution.canonical_code or "",
+            resolution.status.value,
+            resolution.reasons,
+            resolution.zone or "",
+            resolution.distributor or "",
+        )
+        audit_item = audit_records.setdefault(
+            audit_key,
+            {
+                "row_count": 0,
+                "energy_kwh": Decimal("0"),
+                "groups": set(),
+                "owners": set(),
+            },
+        )
+        audit_item["row_count"] += 1
+        audit_item["energy_kwh"] += energy
+        audit_item["groups"].add(group_raw)
+        audit_item["owners"].add(entry.nombre_corto)
 
-        key = (group, code, supplier_id, supplier_raw)
+        if not resolution.accepted:
+            continue
+        if resolution.canonical_code is None:
+            raise AssertionError("Resolución aceptada sin código canónico.")
+        supplier_id = resolution.canonical_supplier_id or CANONICAL_SUPPLIER_ID
+        supplier_name = resolution.canonical_supplier or CANONICAL_SUPPLIER
+        key = (group, resolution.canonical_code, supplier_id, supplier_name)
         target_by_group_identity[key] += energy
         target_rows[key] += 1
+
+    audit = _normalization_audit(
+        period=parsed.yyyymm,
+        records=audit_records,
+    )
+    if audit["requires_review_rows"]:
+        raise ContractCodeReviewRequired(audit)
 
     portions: list[ContractPortionV1] = []
     for entry in sorted(entries, key=lambda item: (item.zona.value, item.nombre_corto)):
@@ -496,7 +612,8 @@ def build_contract_portions(
         ]
         if not identities:
             raise DataContractError(
-                f"No hay identidad CNE objetivo para {entry.nombre_corto} en {parsed.yyyymm}."
+                f"No hay identidad contractual canónica para {entry.nombre_corto} "
+                f"en {parsed.yyyymm}."
             )
         target_total = sum((energy for _, energy in identities), Decimal("0"))
         if target_total == 0:
@@ -512,7 +629,7 @@ def build_contract_portions(
             observed_factor = target_total / total_group
             if abs(observed_factor - aggregate_factor) > Decimal("1e-8"):
                 raise DataContractError(
-                    "Factor DX agregado no concilia con códigos CNE para "
+                    "Factor DX agregado no concilia con códigos normalizados para "
                     f"{entry.nombre_corto}: observado={observed_factor}, "
                     f"factor={aggregate_factor}."
                 )
@@ -524,7 +641,9 @@ def build_contract_portions(
         running_share = Decimal("0")
         sorted_identities = sorted(identities, key=lambda item: item[0][1:])
         for index, (key, energy) in enumerate(sorted_identities):
-            group_raw, code, supplier_id, supplier_raw = key
+            group_source, code, supplier_id, supplier_name = key
+            if code not in CANONICAL_CONTRACT_CODES:
+                raise DataContractError(f"Código fuera de whitelist después de normalizar: {code}.")
             if index == len(sorted_identities) - 1:
                 share = Decimal("1") - running_share
             else:
@@ -542,13 +661,13 @@ def build_contract_portions(
                     concesionaria_nombre=entry.concesionaria_nombre,
                     distribuidora_id=entry.distribuidora_id,
                     grupo_balance_id=entry.grupo_balance_id,
-                    grupo_balance_fuente=group_raw,
+                    grupo_balance_fuente=group_source,
                     zona=entry.zona,
                     bloque_id=entry.bloque_id,
                     metodo_asignacion=entry.metodo_asignacion,
                     codigo_contrato_cne=code,
                     suministrador_id=supplier_id,
-                    suministrador_nombre_fuente=supplier_raw,
+                    suministrador_nombre_fuente=supplier_name,
                     energia_codigo_fuente_kwh=energy,
                     energia_licitacion_grupo_kwh=target_total,
                     energia_total_grupo_kwh=total_group,
@@ -564,8 +683,36 @@ def build_contract_portions(
         by_owner[portion.nombre_corto] += portion.participacion_dentro_licitacion
     invalid = {owner: total for owner, total in by_owner.items() if abs(total - 1) > TOLERANCE}
     if invalid:
-        raise DataContractError(f"Participaciones CNE no suman 1 por propietario: {invalid}")
-    return tuple(portions)
+        raise DataContractError(
+            f"Participaciones contractuales no suman 1 por propietario: {invalid}"
+        )
+    return ContractPortionBuildResult(tuple(portions), audit)
+
+
+def build_contract_portions(
+    *,
+    period: str | Period,
+    catalog: ContractualDimensionCatalog,
+    assignment_dx_path: Path,
+    factors_path: Path,
+    target_supplier_id: str = CANONICAL_SUPPLIER_ID,
+    contract_code_prefix: str = "2025/02",
+    delimiter: str = ";",
+    encoding: str = "utf-8",
+) -> tuple[ContractPortionV1, ...]:
+    """Compatibilidad: devuelve porciones y exige normalización sin pendientes."""
+
+    result = build_contract_portions_with_audit(
+        period=period,
+        catalog=catalog,
+        assignment_dx_path=assignment_dx_path,
+        factors_path=factors_path,
+        target_supplier_id=target_supplier_id,
+        contract_code_prefix=contract_code_prefix,
+        delimiter=delimiter,
+        encoding=encoding,
+    )
+    return result.portions
 
 
 def portions_by_owner(
@@ -850,10 +997,13 @@ def write_summary_json(path: Path, payload: Mapping[str, Any]) -> None:
 
 
 __all__ = [
+    "ContractCodeReviewRequired",
+    "ContractPortionBuildResult",
     "ContractSummaryAccumulator",
     "ContractualReconciliation",
     "DvcV2Accumulator",
     "build_contract_portions",
+    "build_contract_portions_with_audit",
     "build_contract_summary",
     "portions_by_owner",
     "read_dvc_aggregate",
