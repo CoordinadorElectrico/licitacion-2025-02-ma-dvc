@@ -94,9 +94,11 @@ Define factores mensuales para distribuidoras con método `mcyf`. CGE usa asigna
 inputs/master/dvc/dimensiones_contractuales_licitacion_2025_02.csv
 ```
 
-El maestro identifica explícitamente cada `nombre_corto` mediante concesionaria, distribuidora, grupo de balance, zona, bloque A/B/C, método y vigencia. Las filas `DIRECTO` declaran código CNE y suministrador; las filas `ASIGNACION_DX` obtienen ambos valores de la fuente mensual sin perder el texto original.
+El maestro identifica explícitamente cada `nombre_corto` mediante concesionaria, distribuidora, grupo de balance, zona, bloque A/B/C, método y vigencia. El código y suministrador recibidos desde Asignación DX se conservan como evidencia fuente, se reconstruyen mediante contexto contractual confiable y sólo se propagan si coinciden con la whitelist cerrada de 24 códigos.
 
-El bloque contractual no se deduce desde sufijos durante la operación. `grupo_balance_id` reúne A/B/C para trazabilidad y `concesionaria_id` representa la identidad que posteriormente utilizará el resumen solicitado por la CNE.
+El bloque contractual no se deduce desde sufijos durante la operación. `grupo_balance_id` reúne A/B/C para trazabilidad y `concesionaria_id` representa la identidad utilizada por el resumen contractual final. La whitelist literal y los aliases ejecutables viven en `domain/canonical_contract_codes.py`; ningún código fuera de esos 24 valores es válido.
+
+Una normalización determinística registra origen, salida y motivo. Una identidad ambigua —por ejemplo, CGE sin zona o un código sin `BB/BV`— bloquea la corrida y requiere revisión; no se adivinan componentes.
 
 El perfil estructural de enero-junio se conserva en:
 

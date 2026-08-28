@@ -4,6 +4,13 @@ Todos los cambios relevantes del producto se documentan en este archivo. El proy
 
 ## [Unreleased]
 Sin cambios registrados.
+
+## [0.4.10] — 2026-08-27
+### Códigos contractuales e informe oficial
+- reconstruye `codigo_cne` desde contexto confiable, homologa aliases y valida contra una whitelist literal de 24 códigos; las ambigüedades bloquean la corrida y quedan auditadas;
+- incorpora trazabilidad fuente→canónica, nombres genéricos de hojas, nota económica DVC, orden operativo, autoajuste gobernado y gráficos MA con bandas PMMe;
+- mantiene inalterados energía equivalente, MA y DVC mensual respecto de `0.4.9`.
+
 ## [0.4.9] — 2026-08-27
 ### Informe oficial
 - incorpora hojas `MA_15min_Z2/Z3` con gráficos automáticos, DVC CNE por bloque/código/suministrador y consolidado final por distribuidora;
