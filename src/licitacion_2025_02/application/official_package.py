@@ -34,6 +34,7 @@ from ..infrastructure.package_io import (
     write_checksums,
 )
 from ..infrastructure.run_repository import RunRepository, ZipVerificationLimits
+from ..infrastructure.runtime_encoding import utf8_child_environment
 from ..infrastructure.system_info import collect_git_metadata
 from .official_report import build_official_report, discover_official_report_sources
 from .project_configuration import ProjectConfiguration
@@ -244,7 +245,8 @@ def _build_wheel(
             capture_output=True,
             text=True,
             encoding="utf-8",
-            errors="replace",
+            errors="strict",
+            env=utf8_child_environment(),
         )
         if completed.returncode != 0:
             raise ExecutionError(

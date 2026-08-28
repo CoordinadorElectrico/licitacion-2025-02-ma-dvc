@@ -3,7 +3,8 @@
 Todos los cambios relevantes del producto se documentan en este archivo. El proyecto utiliza versionado semántico para la aplicación y versionado independiente para sus schemas.
 
 ## [Unreleased]
-Sin cambios registrados.
+### Runtime y operación Windows
+- inicializa UTF-8 estricto, gobierna procesos hijos e I/O sin reemplazos, usa pywin32 para Excel COM y separa corridas, packages, logs y exports en un workspace externo.
 
 ## [0.4.10] — 2026-08-27
 ### Códigos contractuales e informe oficial

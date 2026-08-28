@@ -120,7 +120,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022]
+        include:
+          - os: ubuntu-24.04
+          - os: windows-2022
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,10 +139,24 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
 
-      - name: Sincronizar entorno bloqueado
+      - name: Sincronizar entorno bloqueado · Linux
+        if: runner.os == 'Linux'
+        shell: bash
         run: uv sync --locked --extra dev
 
-      - name: Ejecutar pruebas multiplataforma
+      - name: Sincronizar entorno bloqueado · Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: uv sync --locked --extra dev
+
+      - name: Ejecutar pruebas multiplataforma · Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: uv run --locked pytest -q -m "not performance and not excel_com"
+
+      - name: Ejecutar pruebas multiplataforma · Windows
+        if: runner.os == 'Windows'
+        shell: cmd
         run: uv run --locked pytest -q -m "not performance and not excel_com"
 
   coverage:
@@ -230,7 +246,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022]
+        include:
+          - os: ubuntu-24.04
+          - os: windows-2022
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -247,13 +265,39 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
 
-      - name: Sincronizar entorno bloqueado
+      - name: Sincronizar entorno bloqueado · Linux
+        if: runner.os == 'Linux'
+        shell: bash
         run: uv sync --locked --extra dev
 
-      - name: Construir sdist y wheel
+      - name: Sincronizar entorno bloqueado · Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: uv sync --locked --extra dev
+
+      - name: Construir sdist y wheel · Linux
+        if: runner.os == 'Linux'
+        shell: bash
         run: uv run --locked python -m build
 
-      - name: Instalar wheel en entorno limpio y verificar CLI
+      - name: Construir sdist y wheel · Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: uv run --locked python -m build
+
+      - name: Instalar wheel en entorno limpio y verificar CLI · Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: >-
+          uv run --locked python -m tools.ci.smoke_install
+          --dist-dir dist
+          --venv-dir _ci/smoke-venv
+          --evidence-dir _ci/smoke-install
+          --python-version 3.12
+
+      - name: Instalar wheel en entorno limpio y verificar CLI · Windows
+        if: runner.os == 'Windows'
+        shell: cmd
         run: >-
           uv run --locked python -m tools.ci.smoke_install
           --dist-dir dist

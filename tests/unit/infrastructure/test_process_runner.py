@@ -105,3 +105,39 @@ def test_process_runner_supports_plain_child_process(tmp_path: Path) -> None:
     assert result.stdout_tail == ()
     assert result.stderr_tail == ()
     assert result.log_path is None
+
+
+def test_process_runner_forces_utf8_environment_and_structured_events(tmp_path: Path) -> None:
+    runner = ProcessRunner(tmp_path, capture_output=True)
+    command = CommandSpec(
+        command_id="utf8",
+        argv=(
+            sys.executable,
+            "-c",
+            "import os; print(os.environ['PYTHONIOENCODING']); print('Charrúa')",
+        ),
+        description="Comprueba entorno UTF-8.",
+    )
+
+    result = runner.run(command)
+
+    assert result.stdout_tail == ("utf-8:strict", "Charrúa")
+    assert [event.stream for event in result.events] == ["stdout", "stdout"]
+    assert [event.text for event in result.events] == ["utf-8:strict", "Charrúa"]
+
+
+def test_process_runner_rejects_invalid_utf8_and_preserves_raw_log(tmp_path: Path) -> None:
+    log_dir = tmp_path / "logs"
+    runner = ProcessRunner(tmp_path, capture_output=True, log_dir=log_dir)
+    command = CommandSpec(
+        command_id="invalid-utf8",
+        argv=(sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'\\xff')"),
+        description="Emite bytes inválidos.",
+    )
+
+    from licitacion_2025_02.domain.errors import ProcessOutputEncodingError
+
+    with pytest.raises(ProcessOutputEncodingError, match="PROCESS_OUTPUT_ENCODING_INVALID"):
+        runner.run(command)
+
+    assert (log_dir / "invalid-utf8.stdout.raw").read_bytes() == b"\xff"

@@ -85,18 +85,17 @@ El workbook aplica zoom `80 %`, cuadrícula desactivada, formatos oficiales y DV
 ```bat
 cd /d C:\Trabajo\licitacion-2025-02-ma-dvc
 uv sync --locked --extra dev
-uv run --locked ma-dvc version
+uv run --locked ma-dvc workspace show --prepare
 uv run --locked ma-dvc config check --contract licitacion_2025_02
 uv run --locked ma-dvc doctor 2026-06 --contract licitacion_2025_02
-uv run --locked ma-dvc plan 2026-06 --contract licitacion_2025_02
 uv run --locked ma-dvc run 2026-06 --contract licitacion_2025_02
 uv run --locked ma-dvc runs list 2026-06 --contract licitacion_2025_02
 uv run --locked ma-dvc validate run 2026-06 --contract licitacion_2025_02 --run <run_id>
-uv run --locked ma-dvc verify "runs\licitacion_2025_02\202606\<run_id>"
 uv run --locked ma-dvc publish 2026-06 --contract licitacion_2025_02 --run <run_id>
 uv run --locked ma-dvc package 2026-06 --contract licitacion_2025_02 --run <run_id>
-uv run --locked ma-dvc verify "packages\official\licitacion_2025_02\202606\<package>.zip"
 ```
+
+El runtime negocia UTF-8 estricto automáticamente. En Windows, corridas y packages se escriben por defecto bajo `%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc`; `MA_DVC_WORKSPACE` permite fijar otra raíz externa.
 
 ```text
 run técnico → VALIDATED → publicación inmutable → current.json → package oficial

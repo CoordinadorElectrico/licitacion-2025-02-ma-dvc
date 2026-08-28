@@ -199,7 +199,7 @@ def read_csv_normalized(
     if not path.exists():
         raise FileNotFoundError(f"No existe archivo CSV: {path}")
 
-    with path.open("r", encoding=csv_encoding(encoding), errors="replace", newline="") as file:
+    with path.open("r", encoding=csv_encoding(encoding), errors="strict", newline="") as file:
         reader = csv.DictReader(file, delimiter=delimiter)
 
         if reader.fieldnames is None:

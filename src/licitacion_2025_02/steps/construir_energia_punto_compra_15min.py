@@ -227,7 +227,7 @@ def open_text_file(path: Path, encoding: str):
     if not path.exists():
         raise FileNotFoundError(f"No existe archivo: {path}")
 
-    return path.open("r", encoding=csv_encoding(encoding), errors="replace", newline="")
+    return path.open("r", encoding=csv_encoding(encoding), errors="strict", newline="")
 
 
 def require_columns(

@@ -12,6 +12,7 @@ from typing import Literal
 
 from ..domain.period import Period, parse_period
 from ..infrastructure.run_repository import RunRepository
+from ..infrastructure.runtime_encoding import runtime_encoding_report
 from ..infrastructure.system_info import collect_git_metadata
 from .monthly_workflow import MonthlyWorkflowBuilder
 from .performance_gate import load_performance_budget
@@ -109,6 +110,37 @@ def run_doctor(
                 if platform.python_version_tuple()[:2] == ("3", "12")
                 else f"Se requiere Python 3.12; se detectó {python_version}."
             ),
+        )
+    )
+
+    encoding = runtime_encoding_report()
+    checks.append(
+        DoctorCheck(
+            check_id="runtime.encoding",
+            status="PASS" if encoding.passed else "FAIL",
+            message=(
+                "Runtime UTF-8 estricto disponible para consola y procesos hijos."
+                if encoding.passed
+                else "El runtime no cumple la política UTF-8 estricta."
+            ),
+            details=encoding.to_dict(),
+        )
+    )
+
+    workspace_external = not repository.runs_root.is_relative_to(project.repo_root.resolve())
+    checks.append(
+        DoctorCheck(
+            check_id="workspace.location",
+            status="PASS" if workspace_external else "WARNING",
+            message=(
+                "El workspace operacional está separado del repositorio."
+                if workspace_external
+                else (
+                    "La raíz de corridas está dentro del repositorio; se admite solo por "
+                    "compatibilidad explícita y no es el default productivo."
+                )
+            ),
+            details={"runs_root": repository.runs_root.as_posix()},
         )
     )
 

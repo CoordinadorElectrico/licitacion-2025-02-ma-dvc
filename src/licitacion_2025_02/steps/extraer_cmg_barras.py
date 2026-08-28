@@ -237,7 +237,7 @@ def extract_cmg_targets(
     base_name = base_from_input_filename(input_path)
 
     with ExitStack() as stack:
-        f_in = stack.enter_context(input_path.open("r", encoding=encoding, errors="replace", newline=""))
+        f_in = stack.enter_context(input_path.open("r", encoding=encoding, errors="strict", newline=""))
         reader = csv.DictReader(f_in, delimiter=delimiter)
 
         if reader.fieldnames is None:
@@ -271,7 +271,7 @@ def extract_cmg_targets(
 
             output_paths_seen.add(out_path)
 
-            fh = stack.enter_context(out_path.open("w", encoding=encoding, errors="replace", newline=""))
+            fh = stack.enter_context(out_path.open("w", encoding=encoding, errors="strict", newline=""))
             writer = csv.DictWriter(fh, fieldnames=input_fieldnames, delimiter=delimiter)
             writer.writeheader()
 

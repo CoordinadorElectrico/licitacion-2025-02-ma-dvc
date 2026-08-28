@@ -30,8 +30,7 @@ Windows 11 o Linux para el núcleo
 Microsoft Excel solo para revisión o validación COM opcional
 ```
 
-En Windows use CMD, no mezcle comandos de PowerShell en la misma línea salvo que se indique.
-
+En Windows use exclusivamente CMD. El CLI inicializa UTF-8 estricto y no requiere `chcp`, `PYTHONUTF8` ni `PYTHONIOENCODING`.
 ## 4. Instalación y comprobación
 
 ```bat
@@ -42,8 +41,9 @@ ma-dvc version --verbose
 ma-dvc contracts list
 ma-dvc contracts show licitacion_2025_02
 ma-dvc config check --contract licitacion_2025_02
+ma-dvc workspace show --prepare
 ```
-
+El workspace predeterminado vive fuera del repositorio: `%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc`. Para otra unidad o carpeta autorizada use `set "MA_DVC_WORKSPACE=D:\MA-DVC"`; `--runs-dir` se conserva como override explícito.
 Una advertencia de CPI futuro puede ser aceptable si el mes procesado tiene una ventana completa. Un `FAIL` impide operar.
 
 ## 5. Variables del período
@@ -290,7 +290,9 @@ La exportación no recalcula y no constituye una metodología alternativa.
 | ventana CPI incompleta | incorpore la observación oficial y actualice el hash |
 | modulación ambigua | revise vigencias en `config/references/modulation.toml` |
 | factor FR no suma 1 | revise workbook, diccionario y restricciones CGE |
-| ruta Windows extensa | use una raíz corta para `--runs-dir` y ejecute nuevamente `doctor` |
+| ruta Windows extensa | defina `MA_DVC_WORKSPACE` con una raíz corta y ejecute nuevamente `doctor` |
+| carácter `�` o error de encoding | corrija el encoding declarado; no continúe con datos reemplazados |
+| workspace no escribible | seleccione otra carpeta sin elevación y repita `workspace show --prepare` |
 | corrida fallida | inspeccione logs y cree una nueva corrida; no edite la anterior |
 | paquete rechazado | revise `package.json` y el archivo exacto indicado por el verificador |
 | resultado distinto al baseline | detenga publicación y compare artefactos canónicos antes de ajustar tolerancias |
