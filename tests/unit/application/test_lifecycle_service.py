@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import shutil
+from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
+import licitacion_2025_02.application.lifecycle_service as lifecycle_service_module
 from licitacion_2025_02.application.lifecycle_service import LifecycleService
 from licitacion_2025_02.application.project_configuration import load_project_configuration
 from licitacion_2025_02.application.run_workspace import combined_file_set_hash
@@ -202,7 +206,19 @@ def test_economic_validation_ignores_performance_failure(tmp_path: Path) -> None
     assert eligibility.record.reasons == ("performance_assessment_not_passed",)
 
 
-def test_performance_reevaluation_is_append_only_and_does_not_touch_run(tmp_path: Path) -> None:
+def test_performance_reevaluation_is_append_only_and_does_not_touch_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixed = datetime(2026, 8, 29, 2, 50, 31, 553083, tzinfo=UTC)
+
+    class FrozenDateTime:
+        @staticmethod
+        def now(timezone: object) -> datetime:
+            return fixed
+
+    monkeypatch.setattr(lifecycle_service_module, "datetime", FrozenDateTime)
+    monkeypatch.setattr(lifecycle_service_module, "_LAST_RECORD_INSTANT", None)
+
     service, run_id = _create_run(tmp_path, performance_passes=True)
     run_dir = service.run_repository.resolve_run(
         service.project.contract.contract_id, "202606", run_id
@@ -214,6 +230,7 @@ def test_performance_reevaluation_is_append_only_and_does_not_touch_run(tmp_path
 
     assert first.record.status is PerformanceAssessmentStatus.PASS
     assert second.record.supersedes_assessment_id == first.record.assessment_id
+    assert first.record.assessment_id < second.record.assessment_id
     assert first.path != second.path
     assert sha256_file(run_dir / "run_manifest.json") == before
 

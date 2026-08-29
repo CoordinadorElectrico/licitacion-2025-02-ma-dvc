@@ -6,8 +6,9 @@ import json
 import zipfile
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import Lock
 from typing import Any, Literal, cast
 
 from pydantic import BaseModel
@@ -36,6 +37,9 @@ from ..infrastructure.lifecycle_repository import LifecycleRepository
 from ..infrastructure.run_repository import RunRepository
 from .performance_gate import evaluate_performance_budget, load_performance_budget
 from .project_configuration import ProjectConfiguration, load_project_configuration
+
+_RECORD_ID_LOCK = Lock()
+_LAST_RECORD_INSTANT: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,7 +91,15 @@ def _canonical_sha256(payload: object) -> str:
 
 
 def _record_id_for(prefix: str, fingerprint: str) -> str:
-    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+    global _LAST_RECORD_INSTANT
+
+    with _RECORD_ID_LOCK:
+        instant = datetime.now(UTC)
+        if _LAST_RECORD_INSTANT is not None and instant <= _LAST_RECORD_INSTANT:
+            instant = _LAST_RECORD_INSTANT + timedelta(microseconds=1)
+        _LAST_RECORD_INSTANT = instant
+
+    timestamp = instant.strftime("%Y%m%dT%H%M%S%fZ")
     return f"{prefix}-{timestamp}-{fingerprint[:12]}"
 
 
