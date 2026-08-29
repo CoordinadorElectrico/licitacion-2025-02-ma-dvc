@@ -193,31 +193,30 @@ Estados principales:
 
 Use `--allow-dirty` o `--snapshot-mode reference` solo para diagnóstico; esas corridas no son publicables.
 
-## 11. Reanudación y rango parcial
-
-Una reanudación siempre crea un nuevo `run_id`:
-
-```bat
-ma-dvc run %PERIOD% --contract %CONTRACT% --resume
-```
-
-Con padre explícito:
+## 11. Ejecución y reanudación multiperíodo
+Ejecute los meses en orden secuencial y con checkpoint persistente:
 
 ```bat
-ma-dvc run %PERIOD% --contract %CONTRACT% --parent-run <run_id> --from perdidas
+ma-dvc run-range 2026-01 2026-06 --contract %CONTRACT%
 ```
+Tras un fallo, reutilice los meses `COMPLETED` y continúe desde el primero pendiente:
 
-La reutilización se rechaza si cambió código, configuración, input, output o identidad contractual. `--resume` y `--force` no se combinan.
+```bat
+ma-dvc run-range 2026-01 2026-06 --contract %CONTRACT% --resume --batch <batch_id>
+```
+El `batch_manifest.json` registra intentos, `run_id`, errores y siguiente acción. No use `--continue-on-error` salvo que necesite obtener evidencia de todos los meses fallidos en una misma pasada.
 
 ## 12. Inspección y verificación
 
 ```bat
-ma-dvc runs list %PERIOD% --contract %CONTRACT%
-ma-dvc runs show %PERIOD% --contract %CONTRACT% --run <run_id>
+ma-dvc runs list --from 2026-01 --to 2026-06 --contract %CONTRACT%
+ma-dvc runs show %PERIOD% --contract %CONTRACT% --run current
+ma-dvc runs use %PERIOD% --contract %CONTRACT% --run latest
+ma-dvc runs open %PERIOD% --contract %CONTRACT% --run current --artifact technical
 ma-dvc verify "runs\%CONTRACT%\%YYYYMM%\<run_id>"
 ```
 
-`verify` recalcula hashes, tamaños, sidecars, rutas seguras y archivos inesperados. Un PASS de verificación confirma integridad, no aprobación regulatoria.
+`latest` es la última corrida sellada, `current` la selección operacional y `published` la publicación vigente. Los aliases son índices JSON, no symlinks. `verify` confirma integridad, no aprobación regulatoria.
 
 ## 13. Validación formal
 
@@ -243,7 +242,7 @@ ma-dvc performance assess %PERIOD% --contract %CONTRACT% --run <run_id>
 
 ```bat
 ma-dvc finalize run %PERIOD% --contract %CONTRACT% --run <run_id>
-ma-dvc finalize range 2026-01 2026-06 --contract %CONTRACT%
+ma-dvc finalize range 2026-01 2026-06 --contract %CONTRACT% --batch <batch_id>
 ```
 
 La finalización ejecuta verify, validación económica, performance, elegibilidad, publicación, package y verificación. Es idempotente y conserva todos los registros previos. `publish` permanece disponible tras una decisión de elegibilidad vigente.

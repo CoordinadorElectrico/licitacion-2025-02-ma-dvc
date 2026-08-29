@@ -32,9 +32,9 @@ No publique si economía o performance quedan FAIL. Reevaluar performance no eje
 ## 5. Finalizar y publicar
 ```bat
 ma-dvc finalize run <periodo> --contract <contract> --run <run_id>
-ma-dvc finalize range <inicio> <fin> --contract <contract>
+ma-dvc finalize range <inicio> <fin> --contract <contract> --batch <batch_id>
 ```
-El servicio verifica, valida, evalúa performance, decide elegibilidad, publica, empaqueta y verifica el ZIP. Repetirlo reutiliza registros, publicación y package válidos; nunca modifica la corrida sellada.
+El servicio usa los `run_id` exactos del batch, verifica, valida, publica y empaqueta cada mes; luego crea un índice/package de rango con hashes mensuales, resumen MA/DVC y desglose CNE. Repetirlo reutiliza evidencia válida y nunca modifica una corrida sellada.
 
 ## 6. Reemplazo de una publicación
 Para reliquidar o corregir un período:
