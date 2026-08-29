@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from typing import IO, Any
 
 from ..domain.errors import DataContractError, ExecutionError
+from ..domain.lifecycle import PublicationEligibilityDecision
 from ..domain.runs import (
     FileRole,
     PublicationRecord,
@@ -27,6 +28,7 @@ from .hashing import fingerprint_file, sha256_file
 
 _SAFE_SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 _METADATA_FILES = {
+    "publication_eligibility.json",
     "publication_manifest.json",
     "run_manifest.json",
     "run_manifest.sha256",
@@ -477,7 +479,13 @@ class RunRepository:
             errors=tuple(errors),
         )
 
-    def publish(self, run_dir: Path, record: PublicationRecord) -> Path:
+    def publish(
+        self,
+        run_dir: Path,
+        record: PublicationRecord,
+        *,
+        eligibility: PublicationEligibilityDecision | None = None,
+    ) -> Path:
         """Crea una publicación inmutable sin modificar la corrida original."""
 
         source_run = run_dir.resolve()
@@ -505,20 +513,25 @@ class RunRepository:
                 temporary / "publication_manifest.json",
                 record.model_dump(mode="json"),
             )
+            if eligibility is not None:
+                write_json_atomic(
+                    temporary / "publication_eligibility.json",
+                    eligibility.model_dump(mode="json"),
+                )
             temporary.rename(destination)
-            write_json_atomic(
-                destination.parent / "current.json",
-                {
-                    "schema_version": "1.0.0",
-                    "status": "PUBLISHED",
-                    "contract_id": record.contract_id,
-                    "period": record.period,
-                    "run_id": record.run_id,
-                    "publication_id": record.publication_id,
-                    "publication_path": destination.as_posix(),
-                    "published_at_utc": record.published_at_utc,
-                },
-            )
+            current_payload: dict[str, object] = {
+                "schema_version": "1.0.0",
+                "status": "PUBLISHED",
+                "contract_id": record.contract_id,
+                "period": record.period,
+                "run_id": record.run_id,
+                "publication_id": record.publication_id,
+                "publication_path": destination.as_posix(),
+                "published_at_utc": record.published_at_utc,
+            }
+            if eligibility is not None:
+                current_payload["eligibility_decision_id"] = eligibility.decision_id
+            write_json_atomic(destination.parent / "current.json", current_payload)
             return destination
         except BaseException:
             shutil.rmtree(temporary, ignore_errors=True)

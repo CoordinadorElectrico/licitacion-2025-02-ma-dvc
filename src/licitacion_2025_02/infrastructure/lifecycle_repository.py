@@ -29,6 +29,14 @@ _RECORD_MODELS: dict[str, type[BaseModel]] = {
     "run_manifests_v2": RunManifestV2,
 }
 
+_RECORD_DIRECTORIES: dict[str, str] = {
+    "economic_validations": "economic",
+    "performance_assessments": "performance",
+    "publication_eligibility": "eligibility",
+    "packages": "packages",
+    "run_manifests_v2": "manifests",
+}
+
 
 def _safe_segment(value: str, field_name: str) -> str:
     normalized = value.strip()
@@ -61,7 +69,7 @@ class LifecycleRepository:
     ) -> Path:
         if kind not in _RECORD_MODELS:
             raise ValueError(f"Tipo de registro lifecycle no soportado: {kind!r}.")
-        return self.run_root(contract_id, period, run_id) / kind
+        return self.run_root(contract_id, period, run_id) / _RECORD_DIRECTORIES[kind]
 
     def append[RecordT: BaseModel](
         self,

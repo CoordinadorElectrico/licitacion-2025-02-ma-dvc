@@ -7,9 +7,11 @@ import zipfile
 from pathlib import Path
 
 from ..domain.errors import DataContractError
+from ..domain.lifecycle import PublicationEligibilityDecision
 from ..domain.period import Period, parse_period
 from ..domain.runs import FileRole, PublicationRecord, VerificationReport
 from ..infrastructure.hashing import sha256_file
+from ..infrastructure.lifecycle_repository import LifecycleRepository
 from ..infrastructure.package_io import verify_official_package
 from ..infrastructure.run_repository import RunRepository
 from .project_configuration import ProjectConfiguration
@@ -51,6 +53,7 @@ def publish_run(
     run_id: str,
     *,
     runs_root: Path | None = None,
+    eligibility: PublicationEligibilityDecision | None = None,
 ) -> tuple[PublicationRecord, Path]:
     """Publica una corrida VALIDATED verificada y conserva la corrida original."""
 
@@ -62,22 +65,78 @@ def publish_run(
         run_id,
     )
     manifest = repository.load_manifest(run_dir)
-    if not manifest.publishable:
-        raise DataContractError(
-            "La corrida no está marcada como publicable. Debe ser completa, "
-            "VALIDATED, limpia y con snapshot content_store."
+    run_manifest_path = run_dir / "run_manifest.json"
+    run_manifest_sha = sha256_file(run_manifest_path)
+    legacy_eligible = manifest.publishable and manifest.status.value == "VALIDATED"
+    if legacy_eligible:
+        validation = validate_sealed_run(
+            project,
+            parsed,
+            run_id,
+            runs_root=runs_root,
         )
-    validation = validate_sealed_run(
-        project,
-        parsed,
-        run_id,
-        runs_root=runs_root,
+        if not validation.passed:
+            raise DataContractError(
+                "La corrida legacy no supera la validación sellada y no puede publicarse: "
+                f"{validation.to_dict()}."
+            )
+    else:
+        if eligibility is None:
+            lifecycle_repository = LifecycleRepository(repository.runs_root)
+            latest = lifecycle_repository.latest(
+                contract_id=manifest.contract_id,
+                period=manifest.period,
+                run_id=manifest.run_id,
+                kind="publication_eligibility",
+                model_type=PublicationEligibilityDecision,
+            )
+            if latest is None:
+                raise DataContractError(
+                    "La corrida requiere una decisión vigente de elegibilidad. "
+                    "Ejecute ma-dvc finalize run o genere la decisión lifecycle."
+                )
+            eligibility = latest[1]
+        if not eligibility.accepted:
+            raise DataContractError(
+                f"La decisión de elegibilidad está bloqueada: {list(eligibility.reasons)}."
+            )
+        if (
+            eligibility.contract_id != manifest.contract_id
+            or eligibility.period != manifest.period
+            or eligibility.run_id != manifest.run_id
+            or eligibility.run_manifest_sha256 != run_manifest_sha
+        ):
+            raise DataContractError(
+                "La decisión de elegibilidad no corresponde al manifest sellado solicitado."
+            )
+
+    destination = (
+        repository.publication_root / manifest.contract_id / manifest.period / manifest.run_id
     )
-    if not validation.passed:
-        raise DataContractError(
-            "La corrida no supera la validación sellada y no puede publicarse: "
-            f"{validation.to_dict()}."
+    if destination.is_dir():
+        current_existing = destination.parent / "current.json"
+        if not current_existing.is_file():
+            raise DataContractError(
+                f"La publicación existente no tiene current.json: {current_existing}."
+            )
+        current_payload = json.loads(current_existing.read_text(encoding="utf-8"))
+        if (
+            not isinstance(current_payload, dict)
+            or current_payload.get("run_id") != manifest.run_id
+        ):
+            raise DataContractError(
+                "La corrida ya fue publicada, pero no es la publicación vigente del período."
+            )
+        existing_verification = repository.verify_run(destination)
+        if not existing_verification.passed:
+            raise DataContractError(
+                "La publicación existente no supera verificación: "
+                f"{existing_verification.model_dump(mode='json')}."
+            )
+        existing_manifest = PublicationRecord.model_validate_json(
+            (destination / "publication_manifest.json").read_bytes()
         )
+        return existing_manifest, destination
 
     current_path = (
         repository.publication_root / manifest.contract_id / manifest.period / "current.json"
@@ -112,7 +171,7 @@ def publish_run(
         files=publication_files,
         supersedes_run_id=supersedes,
     )
-    destination = repository.publish(run_dir, record)
+    destination = repository.publish(run_dir, record, eligibility=eligibility)
     published_verification = repository.verify_run(destination)
     if not published_verification.passed:
         raise DataContractError(
