@@ -1,0 +1,274 @@
+{
+  "$defs": {
+    "EconomicValidationStatus": {
+      "enum": [
+        "PASS",
+        "FAIL"
+      ],
+      "title": "EconomicValidationStatus",
+      "type": "string"
+    },
+    "LifecycleRecordReference": {
+      "additionalProperties": false,
+      "description": "Referencia verificable a otro registro inmutable del lifecycle.",
+      "properties": {
+        "record_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Record Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "record_id",
+        "sha256"
+      ],
+      "title": "LifecycleRecordReference",
+      "type": "object"
+    },
+    "PackageRecordStatus": {
+      "enum": [
+        "VERIFIED",
+        "FAILED"
+      ],
+      "title": "PackageRecordStatus",
+      "type": "string"
+    },
+    "PerformanceAssessmentStatus": {
+      "enum": [
+        "PASS",
+        "FAIL"
+      ],
+      "title": "PerformanceAssessmentStatus",
+      "type": "string"
+    },
+    "PublicationEligibilityStatus": {
+      "enum": [
+        "ELIGIBLE",
+        "BLOCKED"
+      ],
+      "title": "PublicationEligibilityStatus",
+      "type": "string"
+    },
+    "RunStatus": {
+      "description": "Estados persistentes de una corrida sellada o en curso.",
+      "enum": [
+        "PLANNED",
+        "RUNNING",
+        "FAILED",
+        "COMPLETED",
+        "VALIDATED"
+      ],
+      "title": "RunStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Proyección append-only del estado desacoplado de una corrida v1 sellada.",
+  "properties": {
+    "schema_version": {
+      "const": "2.0.0",
+      "default": "2.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "manifest_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Manifest Id",
+      "type": "string"
+    },
+    "generated_at_utc": {
+      "minLength": 1,
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "contract_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Contract Id",
+      "type": "string"
+    },
+    "period": {
+      "pattern": "^\\d{6}$",
+      "title": "Period",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "source_manifest_schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Source Manifest Schema Version",
+      "type": "string"
+    },
+    "source_run_manifest_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Source Run Manifest Sha256",
+      "type": "string"
+    },
+    "source_output_set_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Source Output Set Sha256",
+      "type": "string"
+    },
+    "calculation_status": {
+      "$ref": "#/$defs/RunStatus"
+    },
+    "calculation_complete": {
+      "title": "Calculation Complete",
+      "type": "boolean"
+    },
+    "calculation_sealed": {
+      "title": "Calculation Sealed",
+      "type": "boolean"
+    },
+    "economic_validation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LifecycleRecordReference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "economic_status": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EconomicValidationStatus"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "performance_assessment": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LifecycleRecordReference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "performance_status": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PerformanceAssessmentStatus"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "publication_eligibility": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LifecycleRecordReference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "publication_eligibility_status": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PublicationEligibilityStatus"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "publication_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Publication Id"
+    },
+    "publication_status": {
+      "anyOf": [
+        {
+          "const": "PUBLISHED",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Publication Status"
+    },
+    "package_record": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LifecycleRecordReference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "package_status": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PackageRecordStatus"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "next_action": {
+      "minLength": 1,
+      "title": "Next Action",
+      "type": "string"
+    },
+    "input_fingerprint_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Input Fingerprint Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "manifest_id",
+    "generated_at_utc",
+    "contract_id",
+    "period",
+    "run_id",
+    "source_run_manifest_sha256",
+    "source_output_set_sha256",
+    "calculation_status",
+    "calculation_complete",
+    "calculation_sealed",
+    "next_action",
+    "input_fingerprint_sha256"
+  ],
+  "title": "run_manifest@2.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:run_manifest@2.0.0",
+  "x-schema-version": "2.0.0"
+}
