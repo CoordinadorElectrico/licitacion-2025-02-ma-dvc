@@ -288,6 +288,11 @@ Schema:
 
 ```text
 config/schemas/runs/official_package_manifest_v1.schema.json
+config/schemas/runs/run_manifest_v2.schema.json
+config/schemas/runs/economic_validation_record_v1.schema.json
+config/schemas/runs/performance_assessment_record_v1.schema.json
+config/schemas/runs/publication_eligibility_decision_v1.schema.json
+config/schemas/runs/package_record_v1.schema.json
 ```
 
 Contiene:
