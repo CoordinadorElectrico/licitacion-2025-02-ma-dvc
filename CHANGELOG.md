@@ -96,3 +96,10 @@ DVC total                   -15145795.443761174676 US$
 ```
 
 La baseline es una referencia técnica interna, no una aprobación regulatoria.
+
+### GUI Flet Material Design 3
+
+- Se incorpora una aplicación de escritorio Flet fijada en versión reproducible.
+- CLI y GUI consumen `AppFacade`; la CLI Typer/Rich permanece como interfaz productiva de primera clase.
+- Se agregan navegación responsive, dashboard, ejecución guiada, progreso no bloqueante, historial, resultados, publicación y diagnóstico.
+- Se incorporan pruebas headless, arquitectura de presentación y comando de diagnóstico `ma-dvc-gui --check`.

@@ -140,3 +140,15 @@ Inputs mensuales, raw data, `runs/` y `packages/` permanecen fuera del producto 
 ## Gobernanza y distribución
 
 La autoría se registra en [AUTHORS.md](AUTHORS.md), la revisión en [.github/CODEOWNERS](.github/CODEOWNERS), las vulnerabilidades en [SECURITY.md](SECURITY.md) y el alcance de uso en [NOTICE.md](NOTICE.md). La ausencia de un archivo `LICENSE` no concede derechos de uso o redistribución.
+
+## Aplicación de escritorio Flet
+
+La interfaz gráfica de `v0.5.0` consume la misma `AppFacade` que la CLI Typer/Rich. No ejecuta la CLI como proceso hijo, no replica fórmulas y no modifica corridas selladas.
+
+```bat
+uv sync --locked --extra dev --extra excel-com
+uv run --locked ma-dvc-gui --check
+uv run --locked ma-dvc-gui
+```
+
+La aplicación ofrece dashboard, preflight, ejecución mensual o por rango, progreso estructurado, catálogo de corridas, resultados MA/DVC, desglose CNE, finalización, apertura de artefactos y diagnóstico. La CLI continúa disponible sin cambios mediante `ma-dvc`.

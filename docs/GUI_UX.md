@@ -405,3 +405,20 @@ La implementación visual puede comenzar cuando:
 - no existe una dependencia circular entre aplicación y presentación.
 
 El diseño visual debe respetar este contrato y no introducir un segundo motor operativo.
+
+## Implementación Flet
+
+La especificación de esta guía quedó materializada mediante:
+
+- navegación lateral en escritorio y barra inferior en ancho compacto;
+- sistema visual Material 3 con tema claro y oscuro;
+- dashboard con métricas y siguiente acción;
+- formularios de ejecución mensual y multiperíodo;
+- controlador asíncrono con exclusión de operaciones productivas;
+- eventos estructurados, progreso por etapas e incidencias accionables;
+- catálogo humano, resultados MA/DVC, desglose CNE paginado y apertura de artefactos;
+- finalización, publicación, package y diagnóstico;
+- vistas construidas desde estado observable, sin fórmulas ni acceso directo a infraestructura;
+- pruebas headless y regla arquitectónica que confina Flet a `presentation/gui`.
+
+La distribución Windows autocontenida, la firma, el runtime portable y el smoke test sin Python se abordan en la etapa de distribución del producto.
