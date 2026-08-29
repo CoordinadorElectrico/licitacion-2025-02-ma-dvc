@@ -1142,3 +1142,36 @@ def test_official_package_blocks_workbook_requiring_manual_edit(
             output_dir=tmp_path / "out",
             wheel_path=wheel,
         )
+
+
+def test_official_package_can_reuse_existing_verified_archive(tmp_path: Path) -> None:
+    tmp_path = _short_test_root(tmp_path)
+    root = tmp_path / "repo"
+    root.mkdir()
+    wheel = _write_project_files(root)
+    _, runs_root, run_id = _published_fixture(root)
+    output = tmp_path / "out"
+
+    first = build_official_package(
+        _project(root),
+        "202606",
+        run_id,
+        runs_root=runs_root,
+        output_dir=output,
+        wheel_path=wheel,
+    )
+    second = build_official_package(
+        _project(root),
+        "202606",
+        run_id,
+        runs_root=runs_root,
+        output_dir=output,
+        wheel_path=wheel,
+        reuse_existing=True,
+    )
+
+    assert not first.reused
+    assert second.reused
+    assert second.archive == first.archive
+    assert second.archive_sha256 == first.archive_sha256
+    assert second.verification.passed

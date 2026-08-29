@@ -17,7 +17,9 @@ from .application.configuration_validation import validate_project_configuration
 from .application.contract_selection import ContractCatalog
 from .application.doctor import run_doctor
 from .application.excel_ma_validation import validate_excel_ma
+from .application.finalization import FinalizationService
 from .application.legacy_export import export_v03
+from .application.lifecycle_service import LifecycleService
 from .application.monthly_orchestrator import (
     MonthlyOrchestrator,
     WorkflowPlan,
@@ -31,7 +33,6 @@ from .application.project_configuration import (
 from .application.publication import publish_run, verify_target
 from .application.run_legacy_export import export_run_v03
 from .application.run_service import ImmutableRunService
-from .application.run_validation import validate_sealed_run
 from .domain.errors import MaDvcError
 from .domain.period import parse_period
 from .domain.runs import SnapshotMode
@@ -112,6 +113,26 @@ workspace_app = typer.Typer(
     pretty_exceptions_enable=False,
 )
 app.add_typer(workspace_app, name="workspace")
+
+performance_app = typer.Typer(
+    name="performance",
+    help="Evalúa o reevalúa performance sin recalcular MA ni DVC.",
+    no_args_is_help=True,
+    add_completion=False,
+    rich_markup_mode="rich",
+    pretty_exceptions_enable=False,
+)
+app.add_typer(performance_app, name="performance")
+
+finalize_app = typer.Typer(
+    name="finalize",
+    help="Finaliza corridas mediante validación, elegibilidad, publicación y package.",
+    no_args_is_help=True,
+    add_completion=False,
+    rich_markup_mode="rich",
+    pretty_exceptions_enable=False,
+)
+app.add_typer(finalize_app, name="finalize")
 
 
 def _root_version_callback(value: bool) -> None:
@@ -235,6 +256,38 @@ def _resolved_export_root(
     if run_id is None:
         return layout.exports / "v0.3" / parsed.yyyymm
     return layout.exports / "v0.3" / project.contract.contract_id / parsed.yyyymm / run_id
+
+
+def _lifecycle_summary(state: object) -> dict[str, object]:
+    economic = getattr(state, "economic", None)
+    performance = getattr(state, "performance", None)
+    eligibility = getattr(state, "eligibility", None)
+    publication = getattr(state, "publication", None)
+    package = getattr(state, "package", None)
+    if package is not None:
+        next_action = "completed"
+    elif publication is not None:
+        next_action = "package"
+    elif eligibility is not None and eligibility.record.accepted:
+        next_action = "publish"
+    elif economic is None:
+        next_action = "validate_economic"
+    elif economic.record.status.value != "PASS":
+        next_action = "resolve_economic_validation"
+    elif performance is None:
+        next_action = "assess_performance"
+    elif performance.record.status.value != "PASS":
+        next_action = "reevaluate_performance"
+    else:
+        next_action = "decide_publication_eligibility"
+    return {
+        "economic_status": None if economic is None else economic.record.status.value,
+        "performance_status": (None if performance is None else performance.record.status.value),
+        "eligibility_status": (None if eligibility is None else eligibility.record.status.value),
+        "published": publication is not None,
+        "package_status": None if package is None else package.record.status.value,
+        "next_action": next_action,
+    }
 
 
 def _render_plan(plan: WorkflowPlan) -> None:
@@ -656,11 +709,14 @@ def run_command(
         status_style = "bold green" if result.verification.passed else "bold red"
         console.print(f"Corrida inmutable: {result.run_dir}")
         console.print(f"[{status_style}]Verificación {result.verification.status}[/{status_style}]")
-        console.print(
-            "Publicable: "
-            f"{'SÍ' if result.manifest.publishable else 'NO'} · "
-            f"Estado: {result.manifest.status.value}"
-        )
+        console.print(f"Cálculo: {result.manifest.status.value}")
+        if result.manifest.complete and result.verification.passed:
+            console.print(
+                "Finalización: PENDIENTE · siguiente: "
+                f"ma-dvc finalize run {result.manifest.period} --run {result.manifest.run_id}"
+            )
+        else:
+            console.print("Finalización: BLOQUEADA")
     exit_code = result.workflow_report.exit_code
     if result.workflow_report.succeeded and not result.verification.passed:
         exit_code = 3
@@ -697,37 +753,52 @@ def validate_run_command(
     ] = None,
     json_output: Annotated[
         bool,
-        typer.Option("--json", help="Entrega la validación sellada en JSON."),
+        typer.Option("--json", help="Entrega el registro económico en JSON."),
     ] = False,
 ) -> None:
-    """Valida manifest, hashes, controles formales y gates de publicación."""
+    """Registra la validación económica sin mezclar performance ni publicación."""
 
     try:
         project = _load_selected_project(root, contract)
-        result = validate_sealed_run(
+        lifecycle = LifecycleService(
             project,
-            period,
-            run_id,
             runs_root=_resolved_runs_root(project, runs_dir),
         )
+        stored = lifecycle.economic_validation(
+            parse_period(period).yyyymm,
+            run_id,
+            reuse_equivalent=True,
+        )
+        lifecycle.snapshot(parse_period(period).yyyymm, run_id, reuse_equivalent=True)
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
             typer.echo(
                 json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
             )
         else:
-            console.print(f"[bold red]Validación de corrida fallida:[/bold red] {exc}")
+            console.print(f"[bold red]Validación económica fallida:[/bold red] {exc}")
         raise typer.Exit(code=2) from exc
 
+    payload = {
+        "status": stored.record.status.value,
+        "record": stored.record.model_dump(mode="json"),
+        "path": stored.path.as_posix(),
+        "sha256": stored.sha256,
+        "reused": stored.reused,
+    }
     if json_output:
-        typer.echo(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
-        style = "bold green" if result.passed else "bold red"
-        console.print(f"[{style}]Validación {result.status}[/{style}] · {result.run_id}")
-        console.print(f"Publicable: {'SÍ' if result.publishable else 'NO'}")
-        if result.errors:
-            console.print(f"Bloqueos: {list(result.errors)}")
-    raise typer.Exit(code=0 if result.passed else 2)
+        style = "bold green" if stored.record.status.value == "PASS" else "bold red"
+        console.print(
+            f"[{style}]Validación económica {stored.record.status.value}[/{style}] · "
+            f"{stored.record.run_id}"
+        )
+        console.print("Performance: SEPARADA · use ma-dvc performance assess")
+        console.print(f"Registro: {stored.path}")
+        if stored.record.reasons:
+            console.print(f"Bloqueos: {list(stored.record.reasons)}")
+    raise typer.Exit(code=0 if stored.record.status.value == "PASS" else 2)
 
 
 @validate_app.command("excel-ma")
@@ -1029,7 +1100,7 @@ def publish_command(
     ],
     run_id: Annotated[
         str,
-        typer.Option("--run", help="run_id VALIDATED que se publicará."),
+        typer.Option("--run", help="run_id con elegibilidad vigente que se publicará."),
     ],
     contract: Annotated[
         str | None,
@@ -1060,7 +1131,7 @@ def publish_command(
         typer.Option("--json", help="Entrega el registro de publicación en JSON."),
     ] = False,
 ) -> None:
-    """Publica una corrida VALIDATED sin modificar la corrida original."""
+    """Publica una corrida elegible sin modificar la corrida original."""
 
     try:
         project = _load_selected_project(root, contract)
@@ -1187,6 +1258,261 @@ def package_command(
     console.print(f"ZIP: {result.archive}")
     console.print(f"SHA-256: {result.archive_sha256}")
     console.print(f"Sidecar: {result.sidecar}")
+
+
+@performance_app.command("assess")
+def performance_assess_command(
+    period: Annotated[str, typer.Argument(help="Período YYYY-MM, YYYYMM o YYMM.")],
+    run_id: Annotated[str, typer.Option("--run", help="run_id sellado a evaluar.")],
+    contract: Annotated[
+        str | None,
+        typer.Option("--contract", help="contract_id o ruta TOML."),
+    ] = None,
+    reason: Annotated[
+        str,
+        typer.Option("--reason", help="Motivo auditable de la reevaluación."),
+    ] = "manual_reevaluation",
+    runs_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--runs-dir",
+            help="Raíz de corridas. Default: <workspace>/runs.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Reevalúa las métricas selladas sin ejecutar etapas económicas."""
+
+    try:
+        project = _load_selected_project(root, contract)
+        parsed = parse_period(period)
+        lifecycle = LifecycleService(
+            project,
+            runs_root=_resolved_runs_root(project, runs_dir),
+        )
+        stored = lifecycle.assess_performance(
+            parsed.yyyymm,
+            run_id,
+            reason=reason,
+            reuse_equivalent=False,
+        )
+        lifecycle.snapshot(parsed.yyyymm, run_id, reuse_equivalent=True)
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
+            )
+        else:
+            console.print(f"[bold red]Evaluación de performance fallida:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    payload = {
+        "status": stored.record.status.value,
+        "record": stored.record.model_dump(mode="json"),
+        "path": stored.path.as_posix(),
+        "sha256": stored.sha256,
+    }
+    if json_output:
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        style = "bold green" if stored.record.status.value == "PASS" else "bold red"
+        console.print(
+            f"[{style}]Performance {stored.record.status.value}[/{style}] · {stored.record.run_id}"
+        )
+        table = Table(title=stored.record.budget_id)
+        table.add_column("Regla")
+        table.add_column("Estado")
+        table.add_column("Observado", justify="right")
+        table.add_column("Umbral", justify="right")
+        for check in stored.record.checks:
+            table.add_row(
+                check.rule_id,
+                check.status,
+                "" if check.observed is None else str(check.observed),
+                f"{check.operator} {check.threshold}",
+            )
+        console.print(table)
+        console.print("MA/DVC recalculado: NO")
+        console.print(f"Registro: {stored.path}")
+    raise typer.Exit(code=0 if stored.record.status.value == "PASS" else 2)
+
+
+@finalize_app.command("run")
+def finalize_run_command(
+    period: Annotated[str, typer.Argument(help="Período YYYY-MM, YYYYMM o YYMM.")],
+    run_id: Annotated[str, typer.Option("--run", help="run_id completo y sellado.")],
+    contract: Annotated[
+        str | None,
+        typer.Option("--contract", help="contract_id o ruta TOML."),
+    ] = None,
+    runs_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--runs-dir",
+            help="Raíz de corridas. Default: <workspace>/runs.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    output_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-dir",
+            help="Raíz de packages. Default: <workspace>/packages.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Ejecuta verify → validate → eligibility → publish → package → verify."""
+
+    try:
+        project = _load_selected_project(root, contract)
+        service = FinalizationService(
+            project,
+            runs_root=_resolved_runs_root(project, runs_dir),
+            package_root=_resolved_package_root(project, output_dir),
+        )
+        result = service.finalize_run(period, run_id)
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
+            )
+        else:
+            console.print(f"[bold red]Finalización fallida:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    if json_output:
+        typer.echo(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        style = "bold green" if result.passed else "bold red"
+        console.print(f"[{style}]Finalización {result.status}[/{style}] · {result.run_id}")
+        table = Table(title="Lifecycle")
+        table.add_column("Etapa")
+        table.add_column("Estado")
+        table.add_column("Detalle")
+        for step in result.steps:
+            table.add_row(step.step, step.status, step.detail)
+        console.print(table)
+        if result.package_path:
+            console.print(f"Package: {result.package_path}")
+        if result.blockers:
+            console.print(f"Bloqueos: {list(result.blockers)}")
+        console.print(f"Siguiente acción: {result.next_action}")
+    raise typer.Exit(code=0 if result.passed else 2)
+
+
+@finalize_app.command("range")
+def finalize_range_command(
+    start_period: Annotated[str, typer.Argument(help="Primer período del rango.")],
+    end_period: Annotated[str, typer.Argument(help="Último período del rango.")],
+    contract: Annotated[
+        str | None,
+        typer.Option("--contract", help="contract_id o ruta TOML."),
+    ] = None,
+    continue_on_error: Annotated[
+        bool,
+        typer.Option("--continue-on-error", help="Continúa después de un mes bloqueado."),
+    ] = False,
+    runs_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--runs-dir",
+            help="Raíz de corridas. Default: <workspace>/runs.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    output_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-dir",
+            help="Raíz de packages. Default: <workspace>/packages.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz del proyecto.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Finaliza la última corrida completa de cada mes del rango."""
+
+    try:
+        project = _load_selected_project(root, contract)
+        service = FinalizationService(
+            project,
+            runs_root=_resolved_runs_root(project, runs_dir),
+            package_root=_resolved_package_root(project, output_dir),
+        )
+        result = service.finalize_range(
+            start_period,
+            end_period,
+            continue_on_error=continue_on_error,
+        )
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
+            )
+        else:
+            console.print(f"[bold red]Finalización de rango fallida:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    if json_output:
+        typer.echo(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        style = "bold green" if result.passed else "bold red"
+        console.print(
+            f"[{style}]Finalización rango {result.status}[/{style}] · "
+            f"{result.start_period}-{result.end_period}"
+        )
+        table = Table(title="Resultado mensual")
+        table.add_column("Período")
+        table.add_column("run_id")
+        table.add_column("Estado")
+        table.add_column("Siguiente acción")
+        for item in result.results:
+            table.add_row(item.period, item.run_id, item.status, item.next_action)
+        console.print(table)
+    raise typer.Exit(code=0 if result.passed else 2)
 
 
 @app.command("verify")
@@ -1370,7 +1696,9 @@ def runs_list_command(
 
     project = _load_selected_project(root, contract)
     parsed = parse_period(period)
-    repository = RunRepository(project.repo_root, _resolved_runs_root(project, runs_dir))
+    resolved_runs = _resolved_runs_root(project, runs_dir)
+    repository = RunRepository(project.repo_root, resolved_runs)
+    lifecycle = LifecycleService(project, runs_root=resolved_runs)
     rows: list[dict[str, object]] = []
     for run_dir in repository.list_runs(
         project.contract.contract_id,
@@ -1378,13 +1706,14 @@ def runs_list_command(
     ):
         try:
             manifest = repository.load_manifest(run_dir)
+            lifecycle_state = lifecycle.state(parsed.yyyymm, manifest.run_id)
             rows.append(
                 {
                     "run_id": manifest.run_id,
-                    "status": manifest.status.value,
-                    "publishable": manifest.publishable,
+                    "calculation_status": manifest.status.value,
                     "duration_seconds": manifest.lifecycle.duration_seconds,
                     "run_dir": run_dir.as_posix(),
+                    **_lifecycle_summary(lifecycle_state),
                 }
             )
         except (OSError, ValueError, MaDvcError):
@@ -1410,8 +1739,13 @@ def runs_list_command(
         return
     table = Table(title=f"Corridas {project.contract.contract_id} · {parsed.yyyymm}")
     table.add_column("run_id")
-    table.add_column("Estado")
-    table.add_column("Publicable")
+    table.add_column("Cálculo")
+    table.add_column("Economía")
+    table.add_column("Performance")
+    table.add_column("Elegibilidad")
+    table.add_column("Publicado")
+    table.add_column("Package")
+    table.add_column("Siguiente")
     table.add_column("Duración", justify="right")
     for row in rows:
         duration = row.get("duration_seconds")
@@ -1422,8 +1756,13 @@ def runs_list_command(
         )
         table.add_row(
             str(row["run_id"]),
-            str(row["status"]),
-            str(row.get("publishable", "")),
+            str(row.get("calculation_status", row.get("status", ""))),
+            str(row.get("economic_status") or "—"),
+            str(row.get("performance_status") or "—"),
+            str(row.get("eligibility_status") or "—"),
+            "SÍ" if row.get("published") else "NO",
+            str(row.get("package_status") or "—"),
+            str(row.get("next_action") or "—"),
             duration_text,
         )
     console.print(table)
@@ -1461,24 +1800,64 @@ def runs_show_command(
 
     project = _load_selected_project(root, contract)
     parsed = parse_period(period)
-    repository = RunRepository(project.repo_root, _resolved_runs_root(project, runs_dir))
+    resolved_runs = _resolved_runs_root(project, runs_dir)
+    repository = RunRepository(project.repo_root, resolved_runs)
     run_dir = repository.resolve_run(
         project.contract.contract_id,
         parsed.yyyymm,
         run_id,
     )
     manifest = repository.load_manifest(run_dir)
+    lifecycle_state = LifecycleService(project, runs_root=resolved_runs).state(
+        parsed.yyyymm,
+        run_id,
+    )
+    lifecycle_summary = _lifecycle_summary(lifecycle_state)
     if json_output:
-        typer.echo(json.dumps(manifest.model_dump(mode="json"), ensure_ascii=False, indent=2))
+        payload = {
+            "calculation_manifest": manifest.model_dump(mode="json"),
+            "lifecycle": lifecycle_summary,
+            "economic_validation": (
+                None
+                if lifecycle_state.economic is None
+                else lifecycle_state.economic.record.model_dump(mode="json")
+            ),
+            "performance_assessment": (
+                None
+                if lifecycle_state.performance is None
+                else lifecycle_state.performance.record.model_dump(mode="json")
+            ),
+            "publication_eligibility": (
+                None
+                if lifecycle_state.eligibility is None
+                else lifecycle_state.eligibility.record.model_dump(mode="json")
+            ),
+            "publication": (
+                None
+                if lifecycle_state.publication is None
+                else lifecycle_state.publication.model_dump(mode="json")
+            ),
+            "package_record": (
+                None
+                if lifecycle_state.package is None
+                else lifecycle_state.package.record.model_dump(mode="json")
+            ),
+        }
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
         return
     table = Table(title=manifest.run_id, show_header=False, box=None)
     table.add_column("Campo", style="bold")
     table.add_column("Valor")
-    table.add_row("Estado", manifest.status.value)
+    table.add_row("Cálculo", manifest.status.value)
     table.add_row("Período", manifest.period)
     table.add_row("Commit", str(manifest.git.short_commit))
     table.add_row("Dirty", str(manifest.git.dirty))
-    table.add_row("Publicable", str(manifest.publishable))
+    table.add_row("Economía", str(lifecycle_summary["economic_status"] or "—"))
+    table.add_row("Performance", str(lifecycle_summary["performance_status"] or "—"))
+    table.add_row("Elegibilidad", str(lifecycle_summary["eligibility_status"] or "—"))
+    table.add_row("Publicado", "SÍ" if lifecycle_summary["published"] else "NO")
+    table.add_row("Package", str(lifecycle_summary["package_status"] or "—"))
+    table.add_row("Siguiente", str(lifecycle_summary["next_action"]))
     table.add_row("Duración", f"{manifest.lifecycle.duration_seconds:.2f} s")
     table.add_row("Archivos", str(len(manifest.files)))
     table.add_row("Ruta", run_dir.as_posix())

@@ -9,12 +9,14 @@ import subprocess
 import tempfile
 import tomllib
 import uuid
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from .._version import __version__
 from ..domain.errors import DataContractError, ExecutionError
+from ..domain.lifecycle import PublicationEligibilityDecision
 from ..domain.packages import (
     ExternalPackageConfig,
     OfficialPackageFile,
@@ -52,6 +54,7 @@ class OfficialPackageResult:
     sidecar: Path
     package_manifest: OfficialPackageManifest
     verification: VerificationReport
+    reused: bool = False
 
 
 def _safe_id(value: str, name: str) -> str:
@@ -516,6 +519,7 @@ def build_official_package(
     runs_root: Path | None = None,
     output_dir: Path | None = None,
     wheel_path: Path | None = None,
+    reuse_existing: bool = False,
 ) -> OfficialPackageResult:
     """Genera un único ZIP oficial desde una publicación inmutable verificada."""
 
@@ -555,8 +559,29 @@ def build_official_package(
     calculation_git_commit = run.git.commit
     if calculation_git_commit is None:
         raise DataContractError("La corrida publicada no registra el commit Git del cálculo.")
-    if not run.publishable or run.status.value != "VALIDATED":
-        raise DataContractError("La publicación fuente no proviene de una corrida VALIDATED.")
+    legacy_source = run.publishable and run.status.value == "VALIDATED"
+    if not legacy_source:
+        eligibility_path = publication_dir / "publication_eligibility.json"
+        if not eligibility_path.is_file():
+            raise DataContractError(
+                "La publicación no contiene la decisión de elegibilidad requerida."
+            )
+        eligibility = PublicationEligibilityDecision.model_validate_json(
+            eligibility_path.read_bytes()
+        )
+        if not eligibility.accepted:
+            raise DataContractError(
+                "La publicación proviene de una decisión de elegibilidad bloqueada."
+            )
+        if (
+            eligibility.run_id != run.run_id
+            or eligibility.period != run.period
+            or eligibility.contract_id != run.contract_id
+            or eligibility.run_manifest_sha256 != sha256_file(run_manifest_path)
+        ):
+            raise DataContractError(
+                "La decisión de elegibilidad no corresponde a la corrida publicada."
+            )
     if publication.run_id != run.run_id or publication.period != run.period:
         raise DataContractError("El manifest de publicación no coincide con la corrida fuente.")
     if run.period != parsed.yyyymm or run.contract_id != project.contract.contract_id:
@@ -593,7 +618,40 @@ def build_official_package(
     archive = output_root / run.contract_id / run.period / archive_name
     sidecar = archive.with_name(f"{archive.name}.sha256")
     if archive.exists() or sidecar.exists():
-        raise ExecutionError(f"El paquete oficial ya existe y no se sobrescribe: {archive}.")
+        if not reuse_existing:
+            raise ExecutionError(f"El paquete oficial ya existe y no se sobrescribe: {archive}.")
+        if not archive.is_file() or not sidecar.is_file():
+            raise DataContractError(
+                "El package existente está incompleto: se requieren ZIP y sidecar SHA-256."
+            )
+        existing_verification = verify_official_package(archive, limits=verification_limits)
+        if not existing_verification.passed:
+            raise DataContractError(
+                "El package existente no supera verificación: "
+                f"{existing_verification.model_dump(mode='json')}."
+            )
+        observed_hash = sha256_file(archive)
+        sidecar_tokens = sidecar.read_text(encoding="utf-8").split()
+        if not sidecar_tokens or sidecar_tokens[0] != observed_hash:
+            raise DataContractError("El sidecar del package existente no coincide con el ZIP.")
+        with zipfile.ZipFile(archive) as existing_zip:
+            existing_manifest = OfficialPackageManifest.model_validate_json(
+                existing_zip.read("manifest/package_manifest.json")
+            )
+        if (
+            existing_manifest.run_id != run.run_id
+            or existing_manifest.period != run.period
+            or existing_manifest.contract_id != run.contract_id
+        ):
+            raise DataContractError("El package existente no corresponde a la corrida solicitada.")
+        return OfficialPackageResult(
+            archive=archive,
+            archive_sha256=observed_hash,
+            sidecar=sidecar,
+            package_manifest=existing_manifest,
+            verification=existing_verification,
+            reused=True,
+        )
     archive.parent.mkdir(parents=True, exist_ok=True)
     staging_parent = Path(tempfile.mkdtemp(prefix=".pkg-", dir=archive.parent))
     staging = staging_parent / "root"
@@ -616,6 +674,21 @@ def build_official_package(
             report_name=report_name,
         )
         records: list[OfficialPackageFile] = []
+        publication_eligibility_path = publication_dir / "publication_eligibility.json"
+        if publication_eligibility_path.is_file():
+            eligibility_target = _copy_file(
+                publication_eligibility_path,
+                staging / "validacion" / "publication_eligibility.json",
+            )
+            records.append(
+                _file_record(
+                    staging,
+                    eligibility_target,
+                    role=PackageFileRole.VALIDATION,
+                    description="Decisión inmutable de elegibilidad para publicación.",
+                    schema_id="publication_eligibility_decision@1.0.0",
+                )
+            )
         records.append(
             _file_record(
                 staging,
@@ -996,6 +1069,9 @@ def build_official_package(
                 "status": "PASS",
                 "publishable": True,
                 "source": "validacion/controles",
+                "publication_eligibility": (
+                    "included" if publication_eligibility_path.is_file() else "legacy"
+                ),
                 "workbook_presentation": "PASS",
                 "manual_edit_required": False,
             },

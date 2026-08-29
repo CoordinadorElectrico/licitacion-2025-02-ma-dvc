@@ -27,3 +27,20 @@ def test_run_service_defers_controls_until_performance_is_known() -> None:
     assert source.index("performance_gate = evaluate_performance_budget") < source.index(
         "formal_report = None"
     )
+
+
+def test_new_lifecycle_separates_economic_performance_and_eligibility() -> None:
+    lifecycle = (
+        ROOT / "src" / "licitacion_2025_02" / "application" / "lifecycle_service.py"
+    ).read_text(encoding="utf-8")
+    finalization = (
+        ROOT / "src" / "licitacion_2025_02" / "application" / "finalization.py"
+    ).read_text(encoding="utf-8")
+
+    assert "def economic_validation(" in lifecycle
+    assert "def assess_performance(" in lifecycle
+    assert "def decide_publication_eligibility(" in lifecycle
+    assert "evaluate_performance_budget(manifest.metrics" in lifecycle
+    assert "ImmutableRunService" not in lifecycle
+    assert "build_official_package" in finalization
+    assert "reuse_existing=True" in finalization
