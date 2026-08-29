@@ -321,3 +321,13 @@ Una licitación compatible debe aportar:
 - golden y evidencia propia.
 
 La reutilización es configuración más evolución explícita del schema; no consiste en cambiar nombres o precios dentro de scripts.
+
+### Adaptador Flet de escritorio
+
+```text
+Typer/Rich ─┐
+            ├── AppFacade ── casos de uso ── dominio/infraestructura
+Flet/MD3 ───┘
+```
+
+`presentation/gui` contiene rutas, sistema visual, estado, controlador, bridge de fachada y vistas. Flet no se importa desde dominio, aplicación o infraestructura. Las tareas largas se ejecutan fuera del hilo visual; el controlador admite una sola operación productiva activa y consume eventos estructurados del núcleo.

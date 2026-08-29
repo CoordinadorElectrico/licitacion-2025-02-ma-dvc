@@ -22,12 +22,14 @@ def select_single_wheel(dist_dir: Path) -> Path:
     return wheels[0].resolve()
 
 
-def venv_executables(venv_dir: Path, *, windows: bool) -> tuple[Path, Path]:
-    """Obtiene Python y la CLI instalada para Windows o POSIX."""
+def venv_executables(venv_dir: Path, *, windows: bool) -> tuple[Path, Path, Path]:
+    """Obtiene Python y los entrypoints CLI/GUI instalados."""
 
     if windows:
-        return venv_dir / "Scripts" / "python.exe", venv_dir / "Scripts" / "ma-dvc.exe"
-    return venv_dir / "bin" / "python", venv_dir / "bin" / "ma-dvc"
+        scripts = venv_dir / "Scripts"
+        return scripts / "python.exe", scripts / "ma-dvc.exe", scripts / "ma-dvc-gui.exe"
+    binaries = venv_dir / "bin"
+    return binaries / "python", binaries / "ma-dvc", binaries / "ma-dvc-gui"
 
 
 def _run(command: list[str], *, cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -79,7 +81,7 @@ def run_smoke_install(
         [uv_executable, "venv", str(venv_dir), "--python", python_version],
         cwd=repo_root,
     )
-    python_executable, cli_executable = venv_executables(
+    python_executable, cli_executable, gui_executable = venv_executables(
         venv_dir,
         windows=sys.platform == "win32",
     )
@@ -105,10 +107,22 @@ def run_smoke_install(
         ],
         cwd=repo_root,
     )
+    gui_check = _run(
+        [str(gui_executable), "--check", "--root", str(repo_root)],
+        cwd=repo_root,
+    )
 
     version_payload = json.loads(version.stdout)
     if not isinstance(version_payload, dict):
         raise RuntimeError("ma-dvc version --json no entregó un objeto JSON.")
+    gui_payload = json.loads(gui_check.stdout)
+    if not isinstance(gui_payload, dict):
+        raise RuntimeError("ma-dvc-gui --check no entregó un objeto JSON.")
+    if gui_payload.get("status") != "PASS":
+        raise RuntimeError(
+            "ma-dvc-gui --check reportó FAIL desde el wheel instalado: "
+            + json.dumps(gui_payload, ensure_ascii=False)
+        )
 
     (evidence_dir / "version.json").write_text(
         json.dumps(version_payload, ensure_ascii=False, indent=2) + "\n",
@@ -117,6 +131,11 @@ def run_smoke_install(
     )
     (evidence_dir / "help.txt").write_text(
         help_result.stdout,
+        encoding="utf-8",
+        newline="\n",
+    )
+    (evidence_dir / "gui_check.json").write_text(
+        json.dumps(gui_payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
         newline="\n",
     )
@@ -129,6 +148,7 @@ def run_smoke_install(
         "wheel_sha256": _sha256(wheel),
         "package_version": imported.stdout.strip(),
         "cli_version": version_payload,
+        "gui_check": gui_payload,
     }
     (evidence_dir / "smoke_install.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",

@@ -328,3 +328,16 @@ La exportación no recalcula y no constituye una metodología alternativa.
 [ ] Evidencia respaldada por canal institucional
 [ ] Git permanece limpio
 ```
+
+## Operación desde la aplicación de escritorio
+
+1. Inicie con `uv run --locked ma-dvc-gui` durante desarrollo.
+2. En **Inicio**, confirme contrato, período, última corrida y siguiente acción.
+3. En **Ejecutar**, complete contrato y período; ejecute primero el preflight.
+4. Las operaciones largas se muestran en **Progreso** y no bloquean la interfaz. Solo se permite una operación productiva simultánea.
+5. En **Corridas**, seleccione la corrida técnica o sus aliases `latest`, `current` y `published`.
+6. En **Resultados**, revise precio indexado, energía, DVC y desglose CNE; abra el informe oficial desde el artefacto registrado.
+7. En **Publicaciones**, use la finalización guiada. La corrida técnica, la publicación y el package permanecen diferenciados.
+8. En **Diagnóstico**, revise configuración, workspace y evidencias antes de reintentar una operación fallida.
+
+La cancelación es cooperativa: la solicitud se respeta en el siguiente punto seguro del núcleo. El log visible es incremental; el log técnico completo permanece en el workspace.
