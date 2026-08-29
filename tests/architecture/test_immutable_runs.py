@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from licitacion_2025_02.domain.batches import BatchManifest, RangePackageManifest, RunAliasIndex
 from licitacion_2025_02.domain.lifecycle import (
     EconomicValidationRecord,
     PackageRecord,
@@ -26,24 +27,30 @@ def test_run_schemas_are_versioned_and_synchronized() -> None:
     paths = sorted(schema_dir.glob("*.schema.json"))
 
     assert [path.name for path in paths] == [
+        "batch_manifest_v1.schema.json",
         "economic_validation_record_v1.schema.json",
         "official_package_manifest_v1.schema.json",
         "package_record_v1.schema.json",
         "performance_assessment_record_v1.schema.json",
         "publication_eligibility_decision_v1.schema.json",
         "publication_manifest_v1.schema.json",
+        "range_package_manifest_v1.schema.json",
+        "run_alias_index_v1.schema.json",
         "run_manifest_v1.schema.json",
         "run_manifest_v2.schema.json",
         "verification_report_v1.schema.json",
     ]
     titles = {json.loads(path.read_text(encoding="utf-8"))["title"] for path in paths}
     assert titles == {
+        "batch_manifest@1.0.0",
         "economic_validation_record@1.0.0",
         "official_package_manifest@1.0.0",
         "package_record@1.0.0",
         "performance_assessment_record@1.0.0",
         "publication_eligibility_decision@1.0.0",
         "publication_manifest@1.0.0",
+        "range_package_manifest@1.0.0",
+        "run_alias_index@1.0.0",
         "run_manifest@1.0.0",
         "run_manifest@2.0.0",
         "verification_report@1.0.0",
@@ -54,6 +61,9 @@ def test_runtime_models_reject_unknown_fields() -> None:
     for model in (
         RunManifest,
         RunManifestV2,
+        BatchManifest,
+        RunAliasIndex,
+        RangePackageManifest,
         EconomicValidationRecord,
         PerformanceAssessmentRecord,
         PublicationEligibilityDecision,
