@@ -150,10 +150,12 @@ def test_smoke_install_selects_exactly_one_wheel(tmp_path: Path) -> None:
 def test_smoke_install_resolves_platform_executables(tmp_path: Path) -> None:
     from tools.ci.smoke_install import venv_executables
 
-    windows_python, windows_cli = venv_executables(tmp_path, windows=True)
-    posix_python, posix_cli = venv_executables(tmp_path, windows=False)
+    windows_python, windows_cli, windows_gui = venv_executables(tmp_path, windows=True)
+    posix_python, posix_cli, posix_gui = venv_executables(tmp_path, windows=False)
 
     assert windows_python == tmp_path / "Scripts" / "python.exe"
     assert windows_cli == tmp_path / "Scripts" / "ma-dvc.exe"
+    assert windows_gui == tmp_path / "Scripts" / "ma-dvc-gui.exe"
     assert posix_python == tmp_path / "bin" / "python"
     assert posix_cli == tmp_path / "bin" / "ma-dvc"
+    assert posix_gui == tmp_path / "bin" / "ma-dvc-gui"

@@ -68,6 +68,9 @@ ma-dvc = "licitacion_2025_02.cli:app"
 where = ["src"]
 include = ["licitacion_2025_02*"]
 
+[tool.setuptools.package-data]
+"licitacion_2025_02.presentation.gui" = ["assets/*.svg"]
+
 [tool.setuptools.exclude-package-data]
 "*" = ["*.pyc", "__pycache__/*"]
 
