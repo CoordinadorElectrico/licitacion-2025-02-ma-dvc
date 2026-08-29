@@ -1,0 +1,269 @@
+"""Controlador asíncrono de presentación con exclusión de operaciones productivas."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable, Mapping
+from dataclasses import replace
+from typing import Any
+
+from .data_preview import extract_rows
+from .facade_bridge import FacadeBridge, FacadeOperationUnavailable, GuiOperation
+from .routes import GuiRoute
+from .state import GuiState, IncidentSeverity, IncidentState, OperationPhase, apply_event
+
+Subscriber = Callable[[GuiState], None]
+
+
+class OperationAlreadyRunning(RuntimeError):
+    pass
+
+
+class GuiController:
+    def __init__(self, bridge: FacadeBridge, *, initial_state: GuiState | None = None) -> None:
+        self.bridge = bridge
+        self.state = initial_state or GuiState()
+        self._subscribers: list[Subscriber] = []
+        self._operation_lock = asyncio.Lock()
+        self._cancel_requested = False
+
+    def subscribe(self, subscriber: Subscriber) -> Callable[[], None]:
+        self._subscribers.append(subscriber)
+        subscriber(self.state)
+
+        def unsubscribe() -> None:
+            if subscriber in self._subscribers:
+                self._subscribers.remove(subscriber)
+
+        return unsubscribe
+
+    def navigate(self, route: GuiRoute) -> None:
+        self._set(replace(self.state, route=route))
+
+    def set_page_width(self, width: int) -> None:
+        self._set(replace(self.state, page_width=max(320, width)))
+
+    def toggle_theme(self) -> None:
+        self._set(replace(self.state, dark_mode=not self.state.dark_mode))
+
+    def set_execution_fields(
+        self,
+        *,
+        contract_id: str | None = None,
+        period: str | None = None,
+        end_period: str | None = None,
+    ) -> None:
+        self._set(
+            replace(
+                self.state,
+                contract_id=contract_id if contract_id is not None else self.state.contract_id,
+                period=period if period is not None else self.state.period,
+                end_period=end_period if end_period is not None else self.state.end_period,
+            )
+        )
+
+    def select_run(self, run_id: str) -> None:
+        self._set(replace(self.state, selected_run_id=run_id))
+
+    def set_table_page(self, page: int) -> None:
+        self._set(replace(self.state, table_page=max(0, page)))
+
+    def set_filter(self, value: str) -> None:
+        self._set(replace(self.state, filter_text=value, table_page=0))
+
+    def request_cancel(self) -> None:
+        if not self.state.busy:
+            return
+        self._cancel_requested = True
+        self._set(
+            replace(
+                self.state,
+                operation_phase=OperationPhase.CANCELLING,
+                operation_message="Cancelación solicitada; se detendrá en el siguiente punto seguro.",
+            )
+        )
+
+    async def initialize(self) -> None:
+        if self.state.initialized:
+            return
+        await self.refresh_dashboard()
+        self._set(replace(self.state, initialized=True))
+
+    async def refresh_dashboard(self) -> None:
+        contracts = await self._safe_invoke(GuiOperation.CONTRACTS_LIST, {})
+        runs = await self._safe_invoke(
+            GuiOperation.RUNS_LIST,
+            {"period": self.state.period, "contract_id": self.state.contract_id},
+        )
+        diagnostics = await self._safe_invoke(
+            GuiOperation.DOCTOR, {"contract_id": self.state.contract_id}
+        )
+        self._set(
+            replace(
+                self.state,
+                contracts=_items(contracts),
+                runs=_items(runs),
+                diagnostics=diagnostics,
+                next_action=_next_action(runs, diagnostics),
+            )
+        )
+
+    async def perform(
+        self, operation: GuiOperation, payload: Mapping[str, Any] | None = None
+    ) -> Mapping[str, Any]:
+        if self._operation_lock.locked():
+            raise OperationAlreadyRunning("Ya existe una operación productiva en curso.")
+        async with self._operation_lock:
+            self._cancel_requested = False
+            route = (
+                GuiRoute.PROGRESS
+                if operation
+                in {
+                    GuiOperation.RUN,
+                    GuiOperation.RUN_RANGE,
+                    GuiOperation.FINALIZE_RUN,
+                    GuiOperation.FINALIZE_RANGE,
+                    GuiOperation.PERFORMANCE_ASSESS,
+                }
+                else self.state.route
+            )
+            self._set(
+                replace(
+                    self.state,
+                    route=route,
+                    operation=operation.value,
+                    operation_phase=OperationPhase.RUNNING,
+                    operation_message=f"Ejecutando {operation.value}",
+                    progress=0.02,
+                    stages=(),
+                    incidents=(),
+                )
+            )
+            try:
+                result = await self.bridge.invoke(operation, payload or {}, emit=self._on_event)
+                if self._cancel_requested:
+                    self._set(
+                        replace(
+                            self.state,
+                            operation_phase=OperationPhase.COMPLETED,
+                            operation_message="La operación terminó después de solicitar cancelación.",
+                        )
+                    )
+                else:
+                    self._set_result(operation, result)
+                return result
+            except Exception as exc:
+                incident = IncidentState(
+                    code="GUI-OP-001",
+                    severity=IncidentSeverity.ERROR,
+                    message=str(exc) or type(exc).__name__,
+                    stage=operation.value,
+                    action="Revise Diagnóstico y el log técnico antes de reintentar.",
+                )
+                self._set(
+                    replace(
+                        self.state,
+                        operation_phase=OperationPhase.FAILED,
+                        operation_message=incident.message,
+                        incidents=(*self.state.incidents, incident)[-50:],
+                    )
+                )
+                raise
+
+    async def load_runs(self) -> Mapping[str, Any]:
+        result = await self.perform(
+            GuiOperation.RUNS_LIST,
+            {"period": self.state.period, "contract_id": self.state.contract_id},
+        )
+        self.navigate(GuiRoute.RUNS)
+        return result
+
+    async def load_selected_run(self) -> Mapping[str, Any]:
+        result = await self.perform(
+            GuiOperation.RUNS_SHOW,
+            {
+                "period": self.state.period,
+                "contract_id": self.state.contract_id,
+                "run_id": self.state.selected_run_id or "current",
+            },
+        )
+        self.navigate(GuiRoute.RESULTS)
+        return result
+
+    async def load_diagnostics(self) -> None:
+        doctor, config, workspace = await asyncio.gather(
+            self._safe_invoke(GuiOperation.DOCTOR, {"contract_id": self.state.contract_id}),
+            self._safe_invoke(GuiOperation.CONFIG_CHECK, {"contract_id": self.state.contract_id}),
+            self._safe_invoke(GuiOperation.WORKSPACE_SHOW, {}),
+        )
+        self._set(
+            replace(
+                self.state, diagnostics={"doctor": doctor, "config": config, "workspace": workspace}
+            )
+        )
+        self.navigate(GuiRoute.DIAGNOSTICS)
+
+    async def _safe_invoke(
+        self, operation: GuiOperation, payload: Mapping[str, Any]
+    ) -> Mapping[str, Any]:
+        if not self.bridge.supports(operation):
+            return {"status": "UNAVAILABLE", "operation": operation.value}
+        try:
+            return await self.bridge.invoke(operation, payload, emit=self._on_event)
+        except (FacadeOperationUnavailable, FileNotFoundError, ValueError, RuntimeError) as exc:
+            return {"status": "WARNING", "operation": operation.value, "message": str(exc)}
+
+    def _on_event(self, event: Mapping[str, Any]) -> None:
+        self._set(apply_event(self.state, event))
+
+    def _set_result(self, operation: GuiOperation, result: Mapping[str, Any]) -> None:
+        updates: dict[str, Any] = {
+            "last_result": result,
+            "operation_phase": OperationPhase.COMPLETED,
+            "operation_message": "Operación completada",
+            "progress": 1.0,
+        }
+        if operation is GuiOperation.CONTRACTS_LIST:
+            updates["contracts"] = _items(result)
+        elif operation is GuiOperation.RUNS_LIST:
+            updates["runs"] = _items(result)
+        elif operation is GuiOperation.RUNS_SHOW:
+            updates["selected_run"] = result
+            updates["results"] = result
+            updates["cne_rows"] = extract_rows(
+                result, "cne_rows", "dvc_cne", "contractual_rows", "rows"
+            )
+        elif operation in {GuiOperation.FINALIZE_RUN, GuiOperation.FINALIZE_RANGE}:
+            updates["publications"] = result
+            updates["next_action"] = str(result.get("next_action") or "Abrir package oficial")
+        elif operation in {
+            GuiOperation.DOCTOR,
+            GuiOperation.CONFIG_CHECK,
+            GuiOperation.WORKSPACE_SHOW,
+        }:
+            updates["diagnostics"] = result
+        self._set(replace(self.state, **updates))
+
+    def _set(self, state: GuiState) -> None:
+        self.state = state
+        for subscriber in tuple(self._subscribers):
+            subscriber(state)
+
+
+def _items(payload: Mapping[str, Any]) -> tuple[Mapping[str, Any], ...]:
+    for key in ("items", "runs", "contracts", "entries"):
+        value = payload.get(key)
+        if isinstance(value, (list, tuple)):
+            return tuple(item for item in value if isinstance(item, Mapping))
+    if payload and not {"status", "message", "operation"}.issuperset(payload):
+        return (payload,)
+    return ()
+
+
+def _next_action(runs: Mapping[str, Any], diagnostics: Mapping[str, Any]) -> str:
+    if str(diagnostics.get("status", "PASS")).upper() in {"FAIL", "ERROR", "INVALID"}:
+        return "Resolver diagnóstico"
+    items = _items(runs)
+    if not items:
+        return "Ejecutar preflight"
+    return str(items[0].get("next_action") or "Revisar última corrida")

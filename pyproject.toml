@@ -33,6 +33,7 @@ classifiers = [
   "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
+    "flet[cli,desktop]==0.86.5",
   "lxml>=6.1.1,<7",
   "openpyxl>=3.1.5,<4",
   "pydantic>=2.12,<3",
@@ -60,6 +61,7 @@ Repository = "https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc"
 Documentation = "https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc/blob/main/docs/GUIA_OPERADOR.md"
 
 [project.scripts]
+ma-dvc-gui = "licitacion_2025_02.presentation.gui.app:main"
 ma-dvc = "licitacion_2025_02.cli:app"
 
 [tool.setuptools.packages.find]
