@@ -100,8 +100,15 @@ def test_primary_cli_flows_use_app_facade_without_self_subprocess() -> None:
 
 
 @pytest.mark.architecture
-def test_flet_is_deliberately_deferred_until_gui_implementation() -> None:
+def test_flet_gui_dependency_is_pinned_and_entrypoint_is_declared() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    dependencies = project["project"]["dependencies"]
-    assert not any(str(item).casefold().startswith("flet") for item in dependencies)
-    assert not (SRC / "presentation" / "gui").exists()
+    dependencies = {str(item) for item in project["project"]["dependencies"]}
+    scripts = project["project"].get("scripts", {})
+
+    assert "flet[cli,desktop]==0.86.5" in dependencies
+    assert "ma-dvc-gui" in scripts
+    assert "presentation.gui.app" in str(scripts["ma-dvc-gui"])
+    gui = SRC / "presentation" / "gui"
+    assert gui.is_dir()
+    for filename in ("app.py", "controller.py", "shell.py", "views.py"):
+        assert (gui / filename).is_file()
