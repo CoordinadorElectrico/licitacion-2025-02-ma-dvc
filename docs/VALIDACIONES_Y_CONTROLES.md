@@ -215,8 +215,8 @@ Cubren:
 - workflow mensual con fixtures controlados;
 - días de 25 horas;
 - ejecución completa;
-- corrida inmutable;
-- validación, publicación y paquete oficial;
+- corrida inmutable, batch secuencial y reanudación sin recálculo;
+- catálogo, aliases, validación, publicación y packages mensual/de rango;
 - compatibilidad Windows/Linux.
 
 ### 9.3 Golden

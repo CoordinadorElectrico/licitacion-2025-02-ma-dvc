@@ -6,14 +6,18 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from ..domain.batches import BatchPeriodStatus
 from ..domain.errors import DataContractError
 from ..domain.lifecycle import PublicationEligibilityStatus
 from ..domain.period import Period, parse_period
+from ..infrastructure.batch_repository import BatchRepository
 from ..infrastructure.run_repository import RunRepository
 from .lifecycle_service import LifecycleService
 from .official_package import OfficialPackageResult, build_official_package
 from .project_configuration import ProjectConfiguration
 from .publication import publish_run
+from .range_package import RangePackageService
+from .run_catalog import RunCatalogService
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +61,11 @@ class FinalizeRangeResult:
     contract_id: str
     start_period: str
     end_period: str
+    batch_id: str | None
     results: tuple[FinalizeRunResult, ...]
+    range_package_path: str | None
+    range_package_sha256: str | None
+    range_package_reused: bool
 
     @property
     def passed(self) -> bool:
@@ -79,9 +87,19 @@ class FinalizationService:
     ) -> None:
         self.project = project
         self.runs_root = runs_root
-        self.package_root = package_root
+        self.package_root = (
+            package_root.expanduser().resolve()
+            if package_root is not None
+            else (project.repo_root / "packages").resolve()
+        )
         self.lifecycle = LifecycleService(project, runs_root=runs_root)
         self.run_repository = RunRepository(project.repo_root, runs_root)
+        self.batch_repository = BatchRepository(self.run_repository.runs_root)
+        self.catalog = RunCatalogService(
+            project,
+            runs_root=self.run_repository.runs_root,
+            package_root=self.package_root,
+        )
 
     def finalize_run(self, period: str | Period, run_id: str) -> FinalizeRunResult:
         parsed = parse_period(period)
@@ -269,16 +287,35 @@ class FinalizationService:
         end: str | Period,
         *,
         continue_on_error: bool = False,
+        batch_id: str | None = None,
     ) -> FinalizeRangeResult:
         first = parse_period(start)
         last = parse_period(end)
         if first > last:
             raise ValueError("El período inicial no puede ser posterior al final.")
+
+        batch = None
+        if batch_id is not None:
+            batch = self.batch_repository.load(self.project.contract.contract_id, batch_id)
+            if batch.start_period != first.yyyymm or batch.end_period != last.yyyymm:
+                raise DataContractError("El batch no corresponde al rango solicitado.")
+
         results: list[FinalizeRunResult] = []
         current = first
         while current <= last:
             try:
-                run_id = self._latest_complete_run(current)
+                if batch is None:
+                    run_id = self._selected_complete_run(current)
+                else:
+                    checkpoint = batch.record_for(current)
+                    if (
+                        checkpoint.status != BatchPeriodStatus.COMPLETED
+                        or checkpoint.run_id is None
+                    ):
+                        raise DataContractError(
+                            f"El batch no tiene una corrida completa para {current.yyyymm}."
+                        )
+                    run_id = checkpoint.run_id
                 result = self.finalize_run(current, run_id)
             except (DataContractError, OSError, ValueError) as exc:
                 result = FinalizeRunResult(
@@ -298,13 +335,56 @@ class FinalizationService:
             if not result.passed and not continue_on_error:
                 break
             current = current.shift(1)
+
+        range_package_path: str | None = None
+        range_package_sha256: str | None = None
+        range_package_reused = False
+        passed = len(results) == self._period_count(first, last) and all(
+            item.passed for item in results
+        )
+        if passed:
+            package = RangePackageService(
+                self.project,
+                runs_root=self.run_repository.runs_root,
+                package_root=self.package_root,
+            ).build(first, last, results, batch_id=batch_id)
+            range_package_path = package.archive.as_posix()
+            range_package_sha256 = package.archive_sha256
+            range_package_reused = package.reused
+
         return FinalizeRangeResult(
-            status="PASS" if results and all(item.passed for item in results) else "FAIL",
+            status="PASS" if passed else "FAIL",
             contract_id=self.project.contract.contract_id,
             start_period=first.yyyymm,
             end_period=last.yyyymm,
+            batch_id=batch_id,
             results=tuple(results),
+            range_package_path=range_package_path,
+            range_package_sha256=range_package_sha256,
+            range_package_reused=range_package_reused,
         )
+
+    @staticmethod
+    def _period_count(first: Period, last: Period) -> int:
+        count = 0
+        current = first
+        while current <= last:
+            count += 1
+            current = current.shift(1)
+        return count
+
+    def _selected_complete_run(self, period: Period) -> str:
+        try:
+            candidate = self.catalog.resolve(period, "current")
+            run_dir = self.run_repository.resolve_run(
+                self.project.contract.contract_id, period.yyyymm, candidate
+            )
+            manifest = self.run_repository.load_manifest(run_dir)
+            if manifest.sealed and manifest.complete and manifest.options.full_run:
+                return candidate
+        except (OSError, ValueError):
+            pass
+        return self._latest_complete_run(period)
 
     def _latest_complete_run(self, period: Period) -> str:
         for run_dir in self.run_repository.list_runs(

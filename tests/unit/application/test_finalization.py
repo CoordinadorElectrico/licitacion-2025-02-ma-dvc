@@ -7,9 +7,18 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 from licitacion_2025_02.application import finalization as module
-from licitacion_2025_02.application.finalization import FinalizationService
+from licitacion_2025_02.application.finalization import (
+    FinalizationService,
+    FinalizeRunResult,
+)
 from licitacion_2025_02.application.lifecycle_service import StoredLifecycleRecord
 from licitacion_2025_02.application.project_configuration import ProjectConfiguration
+from licitacion_2025_02.domain.batches import (
+    BatchManifest,
+    BatchPeriodRecord,
+    BatchPeriodStatus,
+    BatchStatus,
+)
 from licitacion_2025_02.domain.lifecycle import (
     EconomicValidationRecord,
     EconomicValidationStatus,
@@ -23,7 +32,12 @@ from licitacion_2025_02.domain.lifecycle import (
     PublicationEligibilityStatus,
     RunManifestV2,
 )
-from licitacion_2025_02.domain.runs import PublicationRecord, RunStatus, VerificationReport
+from licitacion_2025_02.domain.runs import (
+    PublicationRecord,
+    RunStatus,
+    SnapshotMode,
+    VerificationReport,
+)
 
 _DIGEST = "a" * 64
 
@@ -267,3 +281,110 @@ def test_finalize_run_executes_ordered_idempotent_lifecycle(
     assert (
         next(step for step in result.steps if step.step == "package_and_verify").status == "REUSED"
     )
+
+
+def test_finalize_range_uses_exact_batch_runs_and_builds_consolidated_package(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    project = cast(
+        ProjectConfiguration,
+        SimpleNamespace(
+            repo_root=tmp_path,
+            contract=SimpleNamespace(contract_id="licitacion_2025_02"),
+        ),
+    )
+    service = FinalizationService(
+        project,
+        runs_root=tmp_path / "runs",
+        package_root=tmp_path / "packages",
+    )
+    created = "2026-08-29T12:00:00+00:00"
+    batch = BatchManifest(
+        batch_id="batch-202601-202602",
+        contract_id="licitacion_2025_02",
+        start_period="202601",
+        end_period="202602",
+        created_at_utc=created,
+        updated_at_utc=created,
+        status=BatchStatus.COMPLETED,
+        revision=4,
+        sealed=True,
+        snapshot_mode=SnapshotMode.CONTENT_STORE,
+        application_version="0.4.10",
+        git_commit="b" * 40,
+        periods=(
+            BatchPeriodRecord(
+                period="202601",
+                status=BatchPeriodStatus.COMPLETED,
+                attempts=1,
+                run_id="run-jan",
+                started_at_utc=created,
+                finished_at_utc=created,
+                next_action="finalize",
+            ),
+            BatchPeriodRecord(
+                period="202602",
+                status=BatchPeriodStatus.COMPLETED,
+                attempts=1,
+                run_id="run-feb",
+                started_at_utc=created,
+                finished_at_utc=created,
+                next_action="finalize",
+            ),
+        ),
+    )
+    service.batch_repository.create(batch)
+    observed: list[tuple[str, str]] = []
+
+    def fake_finalize(period: Any, run_id: str) -> FinalizeRunResult:
+        selected = str(getattr(period, "yyyymm", period))
+        observed.append((selected, run_id))
+        package = tmp_path / "monthly" / selected / f"{run_id}.zip"
+        package.parent.mkdir(parents=True, exist_ok=True)
+        package.write_bytes(b"monthly")
+        return FinalizeRunResult(
+            status="PASS",
+            contract_id="licitacion_2025_02",
+            period=selected,
+            run_id=run_id,
+            steps=(),
+            publication_path=(tmp_path / "published" / selected / run_id).as_posix(),
+            package_path=package.as_posix(),
+            package_sha256=_DIGEST,
+            lifecycle_manifest_path=None,
+            blockers=(),
+            next_action="completed",
+        )
+
+    class FakeRangePackageService:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            del args, kwargs
+
+        def build(self, start: Any, end: Any, results: Any, *, batch_id: str | None) -> Any:
+            assert str(getattr(start, "yyyymm", start)) == "202601"
+            assert str(getattr(end, "yyyymm", end)) == "202602"
+            assert [item.run_id for item in results] == ["run-jan", "run-feb"]
+            assert batch_id == "batch-202601-202602"
+            archive = tmp_path / "packages" / "range.zip"
+            archive.parent.mkdir(parents=True, exist_ok=True)
+            archive.write_bytes(b"range")
+            return SimpleNamespace(
+                archive=archive,
+                archive_sha256=_DIGEST,
+                reused=False,
+            )
+
+    monkeypatch.setattr(service, "finalize_run", fake_finalize)
+    monkeypatch.setattr(module, "RangePackageService", FakeRangePackageService)
+
+    result = service.finalize_range(
+        "202601",
+        "202602",
+        batch_id="batch-202601-202602",
+    )
+
+    assert result.passed
+    assert observed == [("202601", "run-jan"), ("202602", "run-feb")]
+    assert result.range_package_path == (tmp_path / "packages" / "range.zip").as_posix()
+    assert result.range_package_sha256 == _DIGEST
+    assert not result.range_package_reused

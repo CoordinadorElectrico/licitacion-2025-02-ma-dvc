@@ -88,11 +88,11 @@ uv sync --locked --extra dev
 uv run --locked ma-dvc workspace show --prepare
 uv run --locked ma-dvc config check --contract licitacion_2025_02
 uv run --locked ma-dvc doctor 2026-06 --contract licitacion_2025_02
-uv run --locked ma-dvc run 2026-06 --contract licitacion_2025_02
-uv run --locked ma-dvc runs list 2026-06 --contract licitacion_2025_02
-uv run --locked ma-dvc validate run 2026-06 --contract licitacion_2025_02 --run <run_id>
-uv run --locked ma-dvc performance assess 2026-06 --contract licitacion_2025_02 --run <run_id>
-uv run --locked ma-dvc finalize run 2026-06 --contract licitacion_2025_02 --run <run_id>
+uv run --locked ma-dvc run-range 2026-01 2026-06 --contract licitacion_2025_02
+uv run --locked ma-dvc runs list --from 2026-01 --to 2026-06 --contract licitacion_2025_02
+uv run --locked ma-dvc runs use 2026-06 --contract licitacion_2025_02 --run latest
+uv run --locked ma-dvc runs open 2026-06 --contract licitacion_2025_02 --run current --artifact technical
+uv run --locked ma-dvc finalize range 2026-01 2026-06 --contract licitacion_2025_02
 ```
 
 El runtime negocia UTF-8 estricto automáticamente. En Windows, corridas y packages se escriben por defecto bajo `%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc`; `MA_DVC_WORKSPACE` permite fijar otra raíz externa.
@@ -101,7 +101,7 @@ El runtime negocia UTF-8 estricto automáticamente. En Windows, corridas y packa
 cálculo COMPLETED → validación económica → performance → elegibilidad → publicación → package
 ```
 
-`finalize run` ejecuta verify → validate → eligibility → publish → package → verify de forma idempotente. La reevaluación de performance utiliza métricas selladas y nunca recalcula MA/DVC.
+`run-range` persiste checkpoints y reanuda sin repetir meses completos. `finalize run/range` ejecuta verify → validate → eligibility → publish → package → verify de forma idempotente; la reevaluación de performance nunca recalcula MA/DVC.
 
 ## Repositorio, seguridad y calidad
 

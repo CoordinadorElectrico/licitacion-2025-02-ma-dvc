@@ -269,7 +269,7 @@ Una corrida sellada tiene `run_manifest.sha256`. El manifest no debe editarse de
 
 `publication_manifest@1.0.0` registra la copia inmutable publicada, la corrida fuente, el reemplazo de una publicación previa y el conjunto de archivos verificados.
 
-`current.json` es un puntero mutable y mínimo; no sustituye el manifest de publicación.
+`current.json` identifica la publicación vigente. Los aliases `latest/current/published` se guardan en `runs/_indexes/.../aliases.json`; el batch reanudable vive en `runs/_batches/.../batch_manifest.json`. Ninguno sustituye manifests inmutables de corrida o publicación.
 
 ### 8.3 Verificación
 
