@@ -32,6 +32,7 @@
 | Publicación | Historial inmutable, `current.json` y package determinista |
 | Calidad | Ruff, Mypy estricto, pytest, cobertura, performance, build y smoke install |
 | Gobernanza | Allowlist Git y auditoría de author/committer en PR y release |
+| Interfaces | CLI Typer/Rich estable y fachada compartida preparada para GUI Flet |
 
 ## Flujo económico y contractual
 
@@ -107,7 +108,7 @@ cálculo COMPLETED → validación económica → performance → elegibilidad �
 
 ```text
 config/  contratos, licitaciones, referencias, schemas y políticas
-src/     dominio, aplicación, infraestructura, pipelines y CLI
+src/     dominio, aplicación, infraestructura y adaptadores de presentación
 tests/   unitarios, integración, golden, Excel, performance y smoke
 tools/   validación, CI, documentación, baseline y gobernanza Git
 docs/    operación, metodología, arquitectura, publicación y ADR
@@ -120,7 +121,7 @@ Inputs mensuales, raw data, `runs/` y `packages/` permanecen fuera del producto 
 | Necesidad | Documento |
 |---|---|
 | Operación y metodología | [Guía del operador](docs/GUIA_OPERADOR.md) · [Especificación metodológica](docs/ESPECIFICACION_METODOLOGICA.md) |
-| Datos y arquitectura | [Contrato de datos](docs/CONTRATO_DATOS.md) · [Arquitectura](docs/ARQUITECTURA.md) |
+| Datos y arquitectura | [Contrato de datos](docs/CONTRATO_DATOS.md) · [Arquitectura](docs/ARQUITECTURA.md) · [GUI/UX](docs/GUI_UX.md) |
 | Gates, regresión y rendimiento | [Validaciones y controles](docs/VALIDACIONES_Y_CONTROLES.md) |
 | Workbook, publicación y package | [Publicación de resultados](docs/PUBLICACION_RESULTADOS.md) |
 | Replicación y releases | [Replicabilidad externa](docs/REPLICABILIDAD_EXTERNA.md) · [UAT y release](docs/UAT_Y_RELEASE.md) |

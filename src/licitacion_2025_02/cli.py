@@ -13,32 +13,34 @@ from rich.console import Console
 from rich.table import Table
 
 from ._version import __version__, __version_label__
-from .application.configuration_validation import validate_project_configuration
+from .application.app_facade import (
+    AppFacade,
+    ArtifactRequest,
+    DoctorRequest,
+    FinalizeRangeRequest,
+    FinalizeRunRequest,
+    PerformanceRequest,
+    PlanRequest,
+    RunListRequest,
+    RunRangeRequest,
+    RunRequest,
+    RunSelectionRequest,
+)
 from .application.contract_selection import ContractCatalog
-from .application.doctor import run_doctor
 from .application.excel_ma_validation import validate_excel_ma
-from .application.finalization import FinalizationService
 from .application.legacy_export import export_v03
 from .application.lifecycle_service import LifecycleService
-from .application.monthly_orchestrator import (
-    MonthlyOrchestrator,
-    WorkflowPlan,
-    WorkflowRunReport,
-)
 from .application.official_package import build_official_package
 from .application.project_configuration import (
     ProjectConfiguration,
     load_project_configuration,
 )
 from .application.publication import publish_run, verify_target
-from .application.range_service import RangeExecutionService
-from .application.run_catalog import RunCatalogService
 from .application.run_legacy_export import export_run_v03
-from .application.run_service import ImmutableRunService
 from .domain.errors import MaDvcError
 from .domain.period import parse_period
 from .domain.runs import SnapshotMode
-from .domain.workflow import PlanStatus, StageDefinition, WorkflowStage
+from .domain.workflow import WorkflowStage
 from .infrastructure.os_integration import open_path
 from .infrastructure.runtime_encoding import bootstrap_runtime_encoding
 from .infrastructure.workspace import (
@@ -46,6 +48,23 @@ from .infrastructure.workspace import (
     default_package_root,
     default_runs_root,
     resolve_workspace,
+)
+from .presentation.cli import (
+    RichEventSink,
+    render_alias_index,
+    render_configuration,
+    render_contract_detail,
+    render_contracts,
+    render_doctor,
+    render_finalize_range,
+    render_finalize_run,
+    render_performance,
+    render_plan,
+    render_range,
+    render_run,
+    render_run_detail,
+    render_runs,
+    render_workspace,
 )
 
 APPLICATION_NAME = "ma-dvc"
@@ -260,116 +279,6 @@ def _resolved_export_root(
     return layout.exports / "v0.3" / project.contract.contract_id / parsed.yyyymm / run_id
 
 
-def _lifecycle_summary(state: object) -> dict[str, object]:
-    economic = getattr(state, "economic", None)
-    performance = getattr(state, "performance", None)
-    eligibility = getattr(state, "eligibility", None)
-    publication = getattr(state, "publication", None)
-    package = getattr(state, "package", None)
-    if package is not None:
-        next_action = "completed"
-    elif publication is not None:
-        next_action = "package"
-    elif eligibility is not None and eligibility.record.accepted:
-        next_action = "publish"
-    elif economic is None:
-        next_action = "validate_economic"
-    elif economic.record.status.value != "PASS":
-        next_action = "resolve_economic_validation"
-    elif performance is None:
-        next_action = "assess_performance"
-    elif performance.record.status.value != "PASS":
-        next_action = "reevaluate_performance"
-    else:
-        next_action = "decide_publication_eligibility"
-    return {
-        "economic_status": None if economic is None else economic.record.status.value,
-        "performance_status": (None if performance is None else performance.record.status.value),
-        "eligibility_status": (None if eligibility is None else eligibility.record.status.value),
-        "published": publication is not None,
-        "package_status": None if package is None else package.record.status.value,
-        "next_action": next_action,
-    }
-
-
-def _render_plan(plan: WorkflowPlan) -> None:
-    status_style = "bold green" if plan.passed else "bold red"
-    console.print(
-        f"[{status_style}]Plan {plan.status}[/{status_style}] · {plan.contract_id} · {plan.period}"
-    )
-    table = Table(title="Grafo mensual")
-    table.add_column("#", justify="right")
-    table.add_column("Etapa")
-    table.add_column("Estado", justify="center")
-    table.add_column("Motivo")
-    styles = {
-        PlanStatus.READY: "cyan",
-        PlanStatus.CACHED: "green",
-        PlanStatus.STALE: "yellow",
-        PlanStatus.BLOCKED: "red",
-    }
-    for index, stage in enumerate(plan.stages, start=1):
-        style = styles[stage.status]
-        table.add_row(
-            str(index),
-            stage.stage.value,
-            f"[{style}]{stage.status.value}[/{style}]",
-            stage.reason,
-        )
-    console.print(table)
-    failed_checks = [check for check in plan.preflight.checks if check.status == "FAIL"]
-    if failed_checks:
-        checks = Table(title="Preflight · controles FAIL")
-        checks.add_column("Control")
-        checks.add_column("Resultado")
-        for check in failed_checks:
-            checks.add_row(check.check_id, check.message)
-        console.print(checks)
-
-
-def _render_stage_progress(
-    index: int,
-    total: int,
-    definition: StageDefinition,
-) -> None:
-    """Muestra el inicio de una etapa sin interferir con la salida del proceso hijo."""
-
-    console.print(
-        f"[bold cyan][{index:02d}/{total:02d}][/bold cyan] "
-        f"[bold]{definition.title}[/bold] · {definition.description}"
-    )
-
-
-def _render_run(report: WorkflowRunReport) -> None:
-    style = "bold green" if report.succeeded else "bold red"
-    console.print(
-        f"[{style}]Corrida {report.status}[/{style}] · "
-        f"{report.contract_id} · {report.period} · {report.run_id}"
-    )
-    table = Table(title="Resultado por etapa")
-    table.add_column("Etapa")
-    table.add_column("Estado", justify="center")
-    table.add_column("Duración", justify="right")
-    table.add_column("Resultado")
-    for stage in report.stages:
-        stage_style = {
-            "SUCCESS": "green",
-            "SKIPPED": "cyan",
-            "DRY_RUN": "yellow",
-            "FAILED": "red",
-        }[stage.status.value]
-        table.add_row(
-            stage.stage.value,
-            f"[{stage_style}]{stage.status.value}[/{stage_style}]",
-            f"{stage.duration_seconds:.2f} s",
-            stage.message,
-        )
-    console.print(table)
-    console.print(f"Duración total: {report.duration_seconds:.2f} s")
-    if report.error:
-        console.print(f"[bold red]Error:[/bold red] {report.error}")
-
-
 @contracts_app.command("list")
 def contracts_list_command(
     root: Annotated[
@@ -387,30 +296,22 @@ def contracts_list_command(
         typer.Option("--json", help="Entrega el catálogo en JSON."),
     ] = False,
 ) -> None:
-    """Lista perfiles contractuales disponibles."""
+    """Lista perfiles contractuales mediante la fachada compartida."""
 
     try:
-        catalog = ContractCatalog.discover(root or Path.cwd())
+        rows = AppFacade(root).list_contracts()
     except (MaDvcError, OSError, ValueError) as exc:
-        console.print(f"[bold red]No fue posible cargar contratos:[/bold red] {exc}")
+        if json_output:
+            typer.echo(
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
+            )
+        else:
+            console.print(f"[bold red]Catálogo contractual fallido:[/bold red] {exc}")
         raise typer.Exit(code=2) from exc
-    payload = [profile.to_dict(root=catalog.repo_root) for profile in catalog.profiles]
     if json_output:
-        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
-        return
-    table = Table(title="Perfiles contractuales")
-    table.add_column("contract_id")
-    table.add_column("Estado")
-    table.add_column("Vigencia")
-    table.add_column("Nombre")
-    for profile in catalog.profiles:
-        table.add_row(
-            profile.contract_id,
-            profile.status.value,
-            f"{profile.supply_start} a {profile.supply_end}",
-            profile.name,
-        )
-    console.print(table)
+        typer.echo(json.dumps([row.to_dict() for row in rows], ensure_ascii=False, indent=2))
+    else:
+        render_contracts(console, rows)
 
 
 @contracts_app.command("show")
@@ -434,45 +335,22 @@ def contracts_show_command(
         typer.Option("--json", help="Entrega el perfil en JSON."),
     ] = False,
 ) -> None:
-    """Muestra el perfil contractual seleccionado."""
+    """Muestra un perfil contractual mediante la fachada compartida."""
 
     try:
-        catalog = ContractCatalog.discover(root or Path.cwd())
-        profile = catalog.profile(selector)
-        project = load_project_configuration(
-            catalog.repo_root,
-            contract_path=profile.path,
-        )
+        detail = AppFacade(root, contract=selector).contract_detail(selector)
     except (MaDvcError, OSError, ValueError) as exc:
-        console.print(f"[bold red]Contrato inválido:[/bold red] {exc}")
+        if json_output:
+            typer.echo(
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
+            )
+        else:
+            console.print(f"[bold red]Perfil contractual fallido:[/bold red] {exc}")
         raise typer.Exit(code=2) from exc
-    payload = {
-        **profile.to_dict(root=catalog.repo_root),
-        "price_base_usd_mwh": str(project.contract.price_base_usd_mwh),
-        "pmme_usd_mwh": str(project.contract.ma.pmme_usd_mwh),
-        "offer_points": [
-            {
-                "zone": point.zone.value,
-                "bar": point.official_bar_name,
-                "tension_kv": point.tension_kv,
-            }
-            for point in project.contract.offer_points
-        ],
-        "workflow": project.contract.workflow.as_mapping(),
-    }
     if json_output:
-        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
-        return
-    table = Table(title=profile.name, show_header=False, box=None)
-    table.add_column("Campo", style="bold")
-    table.add_column("Valor")
-    table.add_row("contract_id", profile.contract_id)
-    table.add_row("Estado", profile.status.value)
-    table.add_row("Vigencia", f"{profile.supply_start} a {profile.supply_end}")
-    table.add_row("Precio base", f"{project.contract.price_base_usd_mwh} US$/MWh")
-    table.add_row("PMMe", f"{project.contract.ma.pmme_usd_mwh} US$/MWh")
-    table.add_row("Archivo", profile.path.relative_to(catalog.repo_root).as_posix())
-    console.print(table)
+        typer.echo(json.dumps(detail.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        render_contract_detail(console, detail)
 
 
 @app.command("plan")
@@ -511,35 +389,30 @@ def plan_command(
         typer.Option("--json", help="Entrega el plan en JSON."),
     ] = False,
 ) -> None:
-    """Evalúa el grafo, insumos, dependencias y caché sin ejecutar."""
+    """Construye el plan mensual sin ejecutar etapas."""
 
     try:
-        project = _load_selected_project(root, contract)
-        orchestrator = MonthlyOrchestrator(
-            project,
-            period,
-            capture_output=json_output,
-        )
-        plan = orchestrator.plan(
-            from_stage=_parse_stage(from_stage, option_name="--from"),
-            to_stage=_parse_stage(to_stage, option_name="--to"),
+        facade = AppFacade(root, contract=contract)
+        plan = facade.plan(
+            PlanRequest(
+                period=period,
+                from_stage=_parse_stage(from_stage, option_name="--from"),
+                to_stage=_parse_stage(to_stage, option_name="--to"),
+                capture_output=json_output,
+            )
         )
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
             typer.echo(
-                json.dumps(
-                    {"status": "FAIL", "error": str(exc)},
-                    ensure_ascii=False,
-                    indent=2,
-                )
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
             )
         else:
-            console.print(f"[bold red]Planificación fallida:[/bold red] {exc}")
+            console.print(f"[bold red]Plan fallido:[/bold red] {exc}")
         raise typer.Exit(code=2) from exc
     if json_output:
-        typer.echo(json.dumps(plan.to_dict(), ensure_ascii=False, indent=2))
+        typer.echo(json.dumps(plan.cli_payload(), ensure_ascii=False, indent=2))
     else:
-        _render_plan(plan)
+        render_plan(console, plan)
     raise typer.Exit(code=0 if plan.passed else 2)
 
 
@@ -636,104 +509,44 @@ def run_command(
         typer.Option("--json", help="Entrega el resultado en JSON."),
     ] = False,
 ) -> None:
-    """Ejecuta el período en una corrida inmutable por defecto."""
+    """Ejecuta un período usando la fachada común de aplicación."""
 
     try:
-        project = _load_selected_project(root, contract)
-        parsed_from = _parse_stage(from_stage, option_name="--from")
-        parsed_to = _parse_stage(to_stage, option_name="--to")
-
-        if dry_run or in_place:
-            orchestrator = MonthlyOrchestrator(
-                project,
-                period,
-                log_level=log_level,
-                capture_output=json_output,
-            )
-            if not json_output:
-                _render_plan(orchestrator.plan(from_stage=parsed_from, to_stage=parsed_to))
-            report = orchestrator.run(
-                from_stage=parsed_from,
-                to_stage=parsed_to,
+        facade = AppFacade(
+            root,
+            contract=contract,
+            runs_root=runs_dir,
+            event_sink=None if json_output else RichEventSink(console),
+        )
+        result = facade.run(
+            RunRequest(
+                period=period,
+                from_stage=_parse_stage(from_stage, option_name="--from"),
+                to_stage=_parse_stage(to_stage, option_name="--to"),
                 dry_run=dry_run,
                 resume=resume,
                 force=force,
-                progress_callback=None if json_output else _render_stage_progress,
+                parent_run_id=parent_run,
+                snapshot_mode=snapshot_mode,
+                allow_dirty=allow_dirty,
+                in_place=in_place,
+                log_level=log_level,
+                capture_output=json_output,
             )
-            if json_output:
-                typer.echo(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
-            else:
-                _render_run(report)
-            raise typer.Exit(code=report.exit_code)
-
-        service = ImmutableRunService(
-            project,
-            period,
-            runs_root=_resolved_runs_root(project, runs_dir),
-            log_level=log_level,
-            capture_output=json_output,
         )
-        result = service.execute(
-            from_stage=parsed_from,
-            to_stage=parsed_to,
-            resume=resume,
-            force=force,
-            allow_dirty=allow_dirty,
-            snapshot_mode=snapshot_mode,
-            parent_run_id=parent_run,
-            progress_callback=None if json_output else _render_stage_progress,
-        )
-    except typer.Exit:
-        raise
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
             typer.echo(
-                json.dumps(
-                    {"status": "FAIL", "error": str(exc)},
-                    ensure_ascii=False,
-                    indent=2,
-                )
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
             )
         else:
             console.print(f"[bold red]Ejecución fallida:[/bold red] {exc}")
-        raise typer.Exit(code=3) from exc
-
-    payload = {
-        "run_dir": result.run_dir.as_posix(),
-        "manifest": result.manifest.model_dump(mode="json"),
-        "workflow": result.workflow_report.to_dict(),
-        "verification": result.verification.model_dump(mode="json"),
-    }
+        raise typer.Exit(code=2) from exc
     if json_output:
-        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        typer.echo(json.dumps(result.cli_payload(), ensure_ascii=False, indent=2))
     else:
-        _render_run(result.workflow_report)
-        status_style = "bold green" if result.verification.passed else "bold red"
-        console.print(f"Corrida inmutable: {result.run_dir}")
-        console.print(f"[{status_style}]Verificación {result.verification.status}[/{status_style}]")
-        console.print(f"Cálculo: {result.manifest.status.value}")
-        if result.manifest.complete and result.verification.passed:
-            console.print(
-                "Finalización: PENDIENTE · siguiente: "
-                f"ma-dvc finalize run {result.manifest.period} --run {result.manifest.run_id}"
-            )
-        else:
-            console.print("Finalización: BLOQUEADA")
-    exit_code = result.workflow_report.exit_code
-    if result.workflow_report.succeeded and not result.verification.passed:
-        exit_code = 3
-    raise typer.Exit(code=exit_code)
-
-
-def _render_range_progress(period: str, status: str, detail: str) -> None:
-    styles = {
-        "RUNNING": "cyan",
-        "COMPLETED": "green",
-        "REUSED": "green",
-        "FAILED": "red",
-    }
-    style = styles.get(status, "white")
-    console.print(f"[{style}]{period} · {status}[/{style}] · {detail}")
+        render_run(console, result)
+    raise typer.Exit(code=result.exit_code)
 
 
 @app.command("run-range")
@@ -793,25 +606,27 @@ def run_range_command(
     ] = None,
     json_output: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
-    """Ejecuta un rango mensual secuencial con checkpoints y reanudación."""
+    """Ejecuta períodos consecutivos y reanuda batches sin repetir meses completos."""
 
     try:
-        project = _load_selected_project(root, contract)
-        service = RangeExecutionService(
-            project,
-            runs_root=_resolved_runs_root(project, runs_dir),
-            log_level=log_level,
-            capture_output=json_output,
+        facade = AppFacade(
+            root,
+            contract=contract,
+            runs_root=runs_dir,
+            event_sink=None if json_output else RichEventSink(console),
         )
-        result = service.execute(
-            start_period,
-            end_period,
-            resume=resume,
-            batch_id=batch_id,
-            continue_on_error=continue_on_error,
-            allow_dirty=allow_dirty,
-            snapshot_mode=snapshot_mode,
-            progress_callback=None if json_output else _render_range_progress,
+        result = facade.run_range(
+            RunRangeRequest(
+                start_period=start_period,
+                end_period=end_period,
+                resume=resume,
+                batch_id=batch_id,
+                continue_on_error=continue_on_error,
+                snapshot_mode=snapshot_mode,
+                allow_dirty=allow_dirty,
+                log_level=log_level,
+                capture_output=json_output,
+            )
         )
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
@@ -820,25 +635,11 @@ def run_range_command(
             )
         else:
             console.print(f"[bold red]Ejecución de rango fallida:[/bold red] {exc}")
-        raise typer.Exit(code=3) from exc
-
+        raise typer.Exit(code=2) from exc
     if json_output:
         typer.echo(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
     else:
-        style = "bold green" if result.passed else "bold yellow"
-        console.print(
-            f"[{style}]Batch {result.status}[/{style}] · "
-            f"{result.start_period}-{result.end_period} · {result.batch_id}"
-        )
-        table = Table(title="Checkpoints")
-        table.add_column("Estado")
-        table.add_column("Períodos")
-        table.add_row("Completados", ", ".join(result.completed_periods) or "-")
-        table.add_row("Fallidos", ", ".join(result.failed_periods) or "-")
-        table.add_row("Pendientes", ", ".join(result.pending_periods) or "-")
-        console.print(table)
-        console.print(f"Manifest: {result.manifest_path}")
-        console.print(f"Siguiente acción: {result.next_action}")
+        render_range(console, result)
     raise typer.Exit(code=0 if result.passed else 2)
 
 
@@ -1413,22 +1214,18 @@ def performance_assess_command(
     ] = None,
     json_output: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
-    """Reevalúa las métricas selladas sin ejecutar etapas económicas."""
+    """Reevalúa métricas selladas sin ejecutar etapas económicas."""
 
     try:
-        project = _load_selected_project(root, contract)
-        parsed = parse_period(period)
-        lifecycle = LifecycleService(
-            project,
-            runs_root=_resolved_runs_root(project, runs_dir),
+        facade = AppFacade(
+            root,
+            contract=contract,
+            runs_root=runs_dir,
+            event_sink=None if json_output else RichEventSink(console),
         )
-        stored = lifecycle.assess_performance(
-            parsed.yyyymm,
-            run_id,
-            reason=reason,
-            reuse_equivalent=False,
+        result = facade.assess_performance(
+            PerformanceRequest(period=period, run_id=run_id, reason=reason)
         )
-        lifecycle.snapshot(parsed.yyyymm, run_id, reuse_equivalent=True)
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
             typer.echo(
@@ -1437,36 +1234,11 @@ def performance_assess_command(
         else:
             console.print(f"[bold red]Evaluación de performance fallida:[/bold red] {exc}")
         raise typer.Exit(code=2) from exc
-
-    payload = {
-        "status": stored.record.status.value,
-        "record": stored.record.model_dump(mode="json"),
-        "path": stored.path.as_posix(),
-        "sha256": stored.sha256,
-    }
     if json_output:
-        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        typer.echo(json.dumps(result.cli_payload(), ensure_ascii=False, indent=2))
     else:
-        style = "bold green" if stored.record.status.value == "PASS" else "bold red"
-        console.print(
-            f"[{style}]Performance {stored.record.status.value}[/{style}] · {stored.record.run_id}"
-        )
-        table = Table(title=stored.record.budget_id)
-        table.add_column("Regla")
-        table.add_column("Estado")
-        table.add_column("Observado", justify="right")
-        table.add_column("Umbral", justify="right")
-        for check in stored.record.checks:
-            table.add_row(
-                check.rule_id,
-                check.status,
-                "" if check.observed is None else str(check.observed),
-                f"{check.operator} {check.threshold}",
-            )
-        console.print(table)
-        console.print("MA/DVC recalculado: NO")
-        console.print(f"Registro: {stored.path}")
-    raise typer.Exit(code=0 if stored.record.status.value == "PASS" else 2)
+        render_performance(console, result)
+    raise typer.Exit(code=0 if result.passed else 2)
 
 
 @finalize_app.command("run")
@@ -1512,13 +1284,14 @@ def finalize_run_command(
     """Ejecuta verify → validate → eligibility → publish → package → verify."""
 
     try:
-        project = _load_selected_project(root, contract)
-        service = FinalizationService(
-            project,
-            runs_root=_resolved_runs_root(project, runs_dir),
-            package_root=_resolved_package_root(project, output_dir),
+        facade = AppFacade(
+            root,
+            contract=contract,
+            runs_root=runs_dir,
+            package_root=output_dir,
+            event_sink=None if json_output else RichEventSink(console),
         )
-        result = service.finalize_run(period, run_id)
+        result = facade.finalize_run(FinalizeRunRequest(period=period, run_id=run_id))
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
             typer.echo(
@@ -1527,24 +1300,10 @@ def finalize_run_command(
         else:
             console.print(f"[bold red]Finalización fallida:[/bold red] {exc}")
         raise typer.Exit(code=2) from exc
-
     if json_output:
         typer.echo(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
     else:
-        style = "bold green" if result.passed else "bold red"
-        console.print(f"[{style}]Finalización {result.status}[/{style}] · {result.run_id}")
-        table = Table(title="Lifecycle")
-        table.add_column("Etapa")
-        table.add_column("Estado")
-        table.add_column("Detalle")
-        for step in result.steps:
-            table.add_row(step.step, step.status, step.detail)
-        console.print(table)
-        if result.package_path:
-            console.print(f"Package: {result.package_path}")
-        if result.blockers:
-            console.print(f"Bloqueos: {list(result.blockers)}")
-        console.print(f"Siguiente acción: {result.next_action}")
+        render_finalize_run(console, result)
     raise typer.Exit(code=0 if result.passed else 2)
 
 
@@ -1596,20 +1355,23 @@ def finalize_range_command(
     ] = None,
     json_output: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
-    """Finaliza la última corrida completa de cada mes del rango."""
+    """Finaliza las corridas seleccionadas de un rango."""
 
     try:
-        project = _load_selected_project(root, contract)
-        service = FinalizationService(
-            project,
-            runs_root=_resolved_runs_root(project, runs_dir),
-            package_root=_resolved_package_root(project, output_dir),
+        facade = AppFacade(
+            root,
+            contract=contract,
+            runs_root=runs_dir,
+            package_root=output_dir,
+            event_sink=None if json_output else RichEventSink(console),
         )
-        result = service.finalize_range(
-            start_period,
-            end_period,
-            continue_on_error=continue_on_error,
-            batch_id=batch_id,
+        result = facade.finalize_range(
+            FinalizeRangeRequest(
+                start_period=start_period,
+                end_period=end_period,
+                continue_on_error=continue_on_error,
+                batch_id=batch_id,
+            )
         )
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
@@ -1619,27 +1381,10 @@ def finalize_range_command(
         else:
             console.print(f"[bold red]Finalización de rango fallida:[/bold red] {exc}")
         raise typer.Exit(code=2) from exc
-
     if json_output:
         typer.echo(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
     else:
-        style = "bold green" if result.passed else "bold red"
-        console.print(
-            f"[{style}]Finalización rango {result.status}[/{style}] · "
-            f"{result.start_period}-{result.end_period}"
-        )
-        table = Table(title="Resultado mensual")
-        table.add_column("Período")
-        table.add_column("run_id")
-        table.add_column("Estado")
-        table.add_column("Siguiente acción")
-        for item in result.results:
-            table.add_row(item.period, item.run_id, item.status, item.next_action)
-        console.print(table)
-        if result.range_package_path:
-            reused = "REUTILIZADO" if result.range_package_reused else "CREADO"
-            console.print(f"Package de rango ({reused}): {result.range_package_path}")
-            console.print(f"SHA-256: {result.range_package_sha256}")
+        render_finalize_range(console, result)
     raise typer.Exit(code=0 if result.passed else 2)
 
 
@@ -1753,21 +1498,12 @@ def doctor_command(
     """Diagnostica Git, insumos, filesystem y espacio para snapshots."""
 
     try:
-        project = _load_selected_project(root, contract)
-        report = run_doctor(
-            project,
-            period,
-            runs_root=_resolved_runs_root(project, runs_dir),
-            minimum_free_gib=minimum_free_gib,
-        )
+        facade = AppFacade(root, contract=contract, runs_root=runs_dir)
+        report = facade.doctor(DoctorRequest(period=period, minimum_free_gib=minimum_free_gib))
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
             typer.echo(
-                json.dumps(
-                    {"status": "FAIL", "error": str(exc)},
-                    ensure_ascii=False,
-                    indent=2,
-                )
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
             )
         else:
             console.print(f"[bold red]Doctor falló:[/bold red] {exc}")
@@ -1775,21 +1511,7 @@ def doctor_command(
     if json_output:
         typer.echo(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
     else:
-        styles = {"PASS": "green", "WARNING": "yellow", "FAIL": "red"}
-        console.print(
-            f"[bold {styles[report.status]}]Doctor {report.status}[/bold {styles[report.status]}]"
-        )
-        table = Table(title=f"Entorno · {report.contract_id} · {report.period}")
-        table.add_column("Estado")
-        table.add_column("Control")
-        table.add_column("Detalle")
-        for check in report.checks:
-            table.add_row(
-                f"[{styles[check.status]}]{check.status}[/{styles[check.status]}]",
-                check.check_id,
-                check.message,
-            )
-        console.print(table)
+        render_doctor(console, report)
     raise typer.Exit(code=0 if report.passed else 2)
 
 
@@ -1831,16 +1553,18 @@ def runs_list_command(
     ] = None,
     json_output: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
-    """Lista corridas de un período, rango o de todo el catálogo instalado."""
+    """Lista corridas con estado humano, aliases y artefactos principales."""
 
     try:
-        project = _load_selected_project(root, contract)
-        catalog = RunCatalogService(
-            project,
-            runs_root=_resolved_runs_root(project, runs_dir),
-            package_root=_resolved_package_root(project, output_dir),
+        facade = AppFacade(
+            root,
+            contract=contract,
+            runs_root=runs_dir,
+            package_root=output_dir,
         )
-        rows = catalog.list_entries(period, start=start_period, end=end_period)
+        rows = facade.list_runs(
+            RunListRequest(period=period, start_period=start_period, end_period=end_period)
+        )
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
             typer.echo(
@@ -1849,39 +1573,10 @@ def runs_list_command(
         else:
             console.print(f"[bold red]Catálogo fallido:[/bold red] {exc}")
         raise typer.Exit(code=2) from exc
-
     if json_output:
         typer.echo(json.dumps([row.to_dict() for row in rows], ensure_ascii=False, indent=2))
-        return
-    table = Table(title=f"Corridas · {project.contract.contract_id}")
-    table.add_column("Período")
-    table.add_column("Fecha local")
-    table.add_column("run_id")
-    table.add_column("Alias")
-    table.add_column("Cálculo")
-    table.add_column("Economía")
-    table.add_column("Performance")
-    table.add_column("Publicable")
-    table.add_column("Publicado")
-    table.add_column("Package")
-    table.add_column("DVC [US$]", justify="right")
-    table.add_column("Siguiente")
-    for row in rows:
-        table.add_row(
-            row.period,
-            row.finished_at_local,
-            row.short_run_id,
-            ",".join(row.aliases) or "-",
-            row.calculation_status,
-            row.economic_status or "-",
-            row.performance_status or "-",
-            "SÍ" if row.publicable else "NO",
-            "SÍ" if row.published else "NO",
-            row.package_status or "-",
-            row.dvc_total_usd or "-",
-            row.next_action,
-        )
-    console.print(table)
+    else:
+        render_runs(console, facade.contract_id, rows)
 
 
 @runs_app.command("show")
@@ -1912,12 +1607,13 @@ def runs_show_command(
     """Muestra una corrida y sus rutas principales resolviendo aliases."""
 
     try:
-        project = _load_selected_project(root, contract)
-        entry = RunCatalogService(
-            project,
-            runs_root=_resolved_runs_root(project, runs_dir),
-            package_root=_resolved_package_root(project, output_dir),
-        ).show(period, run_id)
+        facade = AppFacade(
+            root,
+            contract=contract,
+            runs_root=runs_dir,
+            package_root=output_dir,
+        )
+        entry = facade.show_run(RunSelectionRequest(period=period, selector=run_id))
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
             typer.echo(
@@ -1928,29 +1624,8 @@ def runs_show_command(
         raise typer.Exit(code=2) from exc
     if json_output:
         typer.echo(json.dumps(entry.to_dict(), ensure_ascii=False, indent=2))
-        return
-    table = Table(title=entry.run_id, show_header=False, box=None)
-    table.add_column("Campo", style="bold")
-    table.add_column("Valor")
-    for label, value in (
-        ("Período", entry.period),
-        ("Fecha local", entry.finished_at_local),
-        ("Alias", ", ".join(entry.aliases) or "-"),
-        ("Versión", entry.application_version),
-        ("Commit", entry.git_commit or "-"),
-        ("Cálculo", entry.calculation_status),
-        ("Economía", entry.economic_status or "-"),
-        ("Performance", entry.performance_status or "-"),
-        ("Elegibilidad", entry.eligibility_status or "-"),
-        ("Publicable", "SÍ" if entry.publicable else "NO"),
-        ("Publicado", "SÍ" if entry.published else "NO"),
-        ("Package", entry.package_status or "-"),
-        ("DVC [US$]", entry.dvc_total_usd or "-"),
-        ("Siguiente", entry.next_action),
-        ("Ruta", entry.artifacts.run_dir),
-    ):
-        table.add_row(label, str(value))
-    console.print(table)
+    else:
+        render_run_detail(console, entry)
 
 
 @runs_app.command("use")
@@ -1974,10 +1649,8 @@ def runs_use_command(
     """Selecciona explícitamente la corrida current sin crear symlinks."""
 
     try:
-        project = _load_selected_project(root, contract)
-        index = RunCatalogService(project, runs_root=_resolved_runs_root(project, runs_dir)).use(
-            period, run_id
-        )
+        facade = AppFacade(root, contract=contract, runs_root=runs_dir)
+        index = facade.select_current(RunSelectionRequest(period=period, selector=run_id))
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
             typer.echo(
@@ -1986,13 +1659,10 @@ def runs_use_command(
         else:
             console.print(f"[bold red]Selección fallida:[/bold red] {exc}")
         raise typer.Exit(code=2) from exc
-    payload = index.model_dump(mode="json")
     if json_output:
-        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        typer.echo(json.dumps(index.to_dict(), ensure_ascii=False, indent=2))
     else:
-        console.print(
-            f"[bold green]current actualizado[/bold green] · {index.period} · {index.current}"
-        )
+        render_alias_index(console, index)
 
 
 @runs_app.command("open")
@@ -2046,14 +1716,17 @@ def runs_open_command(
             f"Artefacto inválido: {artifact!r}. Disponibles: {sorted(allowed)}"
         )
     try:
-        project = _load_selected_project(root, contract)
-        path = RunCatalogService(
-            project,
-            runs_root=_resolved_runs_root(project, runs_dir),
-            package_root=_resolved_package_root(project, output_dir),
-        ).artifact_path(period, run_id, artifact)
+        facade = AppFacade(
+            root,
+            contract=contract,
+            runs_root=runs_dir,
+            package_root=output_dir,
+        )
+        located = facade.locate_artifact(
+            ArtifactRequest(period=period, selector=run_id, artifact=artifact)
+        )
         if not reveal_only and not json_output:
-            open_path(path)
+            open_path(Path(located.path))
     except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
             typer.echo(
@@ -2062,11 +1735,11 @@ def runs_open_command(
         else:
             console.print(f"[bold red]No fue posible abrir el artefacto:[/bold red] {exc}")
         raise typer.Exit(code=2) from exc
-    payload = {"status": "PASS", "artifact": artifact, "path": path.as_posix()}
+    payload = {"status": "PASS", **located.to_dict()}
     if json_output:
         typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
-        console.print(path)
+        console.print(located.path)
 
 
 @workspace_app.command("show")
@@ -2089,25 +1762,21 @@ def workspace_show_command(
 ) -> None:
     """Muestra el workspace que utilizarán las operaciones por defecto."""
 
-    layout = resolve_workspace(workspace_root)
-    if prepare:
-        layout = layout.prepare()
-    payload: dict[str, object] = {
-        "status": "PASS",
-        "environment_variable": WORKSPACE_ENV,
-        "prepared": prepare,
-        **layout.to_dict(),
-    }
+    try:
+        workspace = AppFacade.workspace_view(workspace_root, prepare=prepare)
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
+            )
+        else:
+            console.print(f"[bold red]Workspace fallido:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+    payload = {"status": "PASS", **workspace.to_dict()}
     if json_output:
         typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
-        return
-    table = Table(title="Workspace operacional", show_header=False, box=None)
-    table.add_column("Campo", style="bold")
-    table.add_column("Ruta")
-    for key in ("root", "runs", "packages", "logs", "exports"):
-        table.add_row(key, str(payload[key]))
-    table.add_row("Variable", WORKSPACE_ENV)
-    console.print(table)
+    else:
+        render_workspace(console, workspace)
 
 
 @config_app.command("check")
@@ -2134,59 +1803,20 @@ def config_check_command(
         typer.Option("--json", help="Entrega el informe completo en JSON."),
     ] = False,
 ) -> None:
-    """Valida configuración, hashes, vigencias y cobertura del contrato."""
+    """Valida el contrato, las referencias y la compatibilidad de ejecución."""
 
     try:
-        catalog = ContractCatalog.discover(root or Path.cwd())
-        contract_path = catalog.resolve(contract)
-        report = validate_project_configuration(
-            catalog.repo_root,
-            contract_path=contract_path,
-        )
-    except (MaDvcError, ValueError) as exc:
+        report = AppFacade(root, contract=contract).configuration()
+    except (MaDvcError, OSError, ValueError) as exc:
         if json_output:
             typer.echo(
-                json.dumps(
-                    {"status": "FAIL", "error": str(exc)},
-                    ensure_ascii=False,
-                    indent=2,
-                )
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
             )
         else:
             console.print(f"[bold red]Configuración inválida:[/bold red] {exc}")
         raise typer.Exit(code=2) from exc
-
     if json_output:
         typer.echo(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
-        raise typer.Exit(code=0 if report.passed else 2)
-
-    status_style = {"PASS": "bold green", "WARNING": "bold yellow", "FAIL": "bold red"}
-    report_style = status_style[report.status]
-    console.print(
-        f"[{report_style}]Configuración {report.status}[/{report_style}] · {report.contract_id}"
-    )
-
-    summary = Table(title="Parámetros contractuales", show_header=False, box=None)
-    summary.add_column("Campo", style="bold")
-    summary.add_column("Valor")
-    summary.add_row("Precio base", f"{report.summary['price_base_usd_mwh']} US$/MWh")
-    summary.add_row("PMMe", f"{report.summary['pmme_usd_mwh']} US$/MWh")
-    summary.add_row("Último CPI", str(report.summary["latest_cpi_month"]))
-    summary.add_row(
-        "Último precio calculable",
-        str(report.summary["latest_calculable_price_period"]),
-    )
-    console.print(summary)
-
-    checks_table = Table(title="Controles", show_lines=False)
-    checks_table.add_column("Estado", justify="center")
-    checks_table.add_column("Control")
-    checks_table.add_column("Resultado")
-    for check in report.checks:
-        checks_table.add_row(
-            f"[{status_style[check.status]}]{check.status}[/{status_style[check.status]}]",
-            check.check_id,
-            check.message,
-        )
-    console.print(checks_table)
+    else:
+        render_configuration(console, report)
     raise typer.Exit(code=0 if report.passed else 2)

@@ -22,11 +22,12 @@ La arquitectura separa reglas económicas, orquestación, persistencia y present
 ```text
 src/licitacion_2025_02/
 ├── domain/          reglas, tipos, invariantes y errores puros
-├── application/     casos de uso y coordinación
+├── application/     casos de uso, AppFacade, eventos y modelos de vista
 ├── infrastructure/  archivos, Git, Excel, hashes, ZIP y logging
+├── presentation/    adaptadores CLI y, posteriormente, GUI Flet
 ├── steps/           adaptadores operativos de las etapas mensuales
 ├── pipelines/       orquestadores técnicos existentes
-├── cli.py           interfaz Typer
+├── cli.py           definición pública de comandos Typer
 └── __main__.py      entrada python -m
 ```
 
@@ -77,6 +78,20 @@ Aísla:
 ### 3.4 Steps
 
 Los steps adaptan los procesos voluminosos y artefactos existentes al contrato de la aplicación. No deben redefinir reglas económicas que ya existen en `domain/`.
+
+### 3.5 Presentación y fachada compartida
+
+`AppFacade` expone requests tipados y devuelve modelos de vista inmutables. Los flujos primarios de Typer consumen esa fachada; Rich se limita a renderizar resultados y eventos bajo `presentation/cli/`.
+
+La interfaz Flet consumirá el mismo contrato. No ejecutará `ma-dvc` como subprocess, no analizará stdout y no accederá directamente a repositorios de corridas. Los comandos forenses o de compatibilidad que aún no requiera la GUI pueden conservar su adaptador CLI directo mientras mantengan aislamiento y contrato público.
+
+```text
+CLI Typer/Rich ─┐
+                ├── AppFacade → servicios de aplicación → dominio/infraestructura
+GUI Flet/MD3  ──┘
+```
+
+La navegación, estados visuales, eventos e incidencias se especifican en [Experiencia de usuario y contrato de presentación](GUI_UX.md).
 
 ## 4. Grafo mensual
 

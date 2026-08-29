@@ -17,6 +17,7 @@ REQUIRED_FILES = (
     Path(".github/CODEOWNERS"),
     Path(".github/PULL_REQUEST_TEMPLATE.md"),
     Path("docs/GUIA_OPERADOR.md"),
+    Path("docs/GUI_UX.md"),
     Path("docs/ESPECIFICACION_METODOLOGICA.md"),
     Path("docs/CONTRATO_DATOS.md"),
     Path("docs/ARQUITECTURA.md"),
@@ -48,7 +49,7 @@ NUMBERED_PHASE_RE = re.compile(r"\b[Ff]ase\s+\d+\b")
 FORBIDDEN_PLACEHOLDER_RE = re.compile(r"\b(?:TODO|TBD|FIXME)\b")
 PERSONAL_PATH_RE = re.compile(r"(?i)(?:[A-Z]:\\Users\\|/home/[^/]+/)")
 MAX_README_LINES = 220
-MAX_DOCUMENTATION_LINES = 3800
+MAX_DOCUMENTATION_LINES = 4300
 
 
 @dataclass(frozen=True, slots=True)

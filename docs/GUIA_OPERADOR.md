@@ -31,6 +31,12 @@ Microsoft Excel solo para revisión o validación COM opcional
 ```
 
 En Windows use exclusivamente CMD. El CLI inicializa UTF-8 estricto y no requiere `chcp`, `PYTHONUTF8` ni `PYTHONIOENCODING`.
+
+### 3.1 Interfaces operacionales
+
+La CLI `ma-dvc` permanece disponible y soportada para automatización, soporte y operación avanzada. La aplicación gráfica utilizará exactamente los mismos casos de uso mediante `AppFacade`; no sustituirá la CLI, no la invocará como proceso hijo y no implementará un cálculo alternativo.
+
+Durante la implementación visual, los comandos de esta guía continúan siendo el procedimiento operacional completo. El contrato de pantallas y navegación está en [Experiencia de usuario y contrato de presentación](GUI_UX.md).
 ## 4. Instalación y comprobación
 
 ```bat

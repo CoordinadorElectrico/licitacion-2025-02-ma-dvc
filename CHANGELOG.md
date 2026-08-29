@@ -8,6 +8,10 @@ Todos los cambios relevantes del producto se documentan en este archivo. El proy
 ### Lifecycle y operación multiperíodo
 - separa cálculo, validez económica, performance, elegibilidad, publicación y package mediante registros inmutables; permite reevaluar performance sin recalcular MA/DVC;
 - incorpora batches secuenciales reanudables, catálogo humano, aliases `latest/current/published`, apertura directa de artefactos y `finalize range` con índice/package consolidado.
+### Fachada y presentación
+- incorpora `AppFacade`, requests tipados, modelos de vista inmutables y eventos estructurados para compartir casos de uso entre CLI y GUI;
+- mantiene Typer/Rich como interfaz estable y mueve el renderizado a `presentation/cli/`, sin subprocess hacia la propia CLI ni dependencia Flet anticipada;
+- define navegación, estados, flujos, incidencias y wireframes de la aplicación de escritorio.
 ## [0.4.10] — 2026-08-27
 ### Códigos contractuales e informe oficial
 - reconstruye `codigo_cne` desde contexto confiable, homologa aliases y valida contra una whitelist literal de 24 códigos; las ambigüedades bloquean la corrida y quedan auditadas;
