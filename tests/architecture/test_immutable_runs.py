@@ -78,10 +78,14 @@ def test_runtime_models_reject_unknown_fields() -> None:
 def test_runs_are_ignored_and_in_place_mode_is_explicitly_transitional() -> None:
     gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     cli = (ROOT / "src" / "licitacion_2025_02" / "cli.py").read_text(encoding="utf-8")
+    facade = (ROOT / "src" / "licitacion_2025_02" / "application" / "app_facade.py").read_text(
+        encoding="utf-8"
+    )
 
     assert "runs/" in gitignore
     assert '"--in-place"' in cli
-    assert "ImmutableRunService" in cli
+    assert "AppFacade" in cli
+    assert "ImmutableRunService" in facade
     assert "Modo transitorio que escribe en data/ y reports/" in cli
 
 
