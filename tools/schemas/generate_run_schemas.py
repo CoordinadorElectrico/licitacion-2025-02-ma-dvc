@@ -10,6 +10,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from licitacion_2025_02.domain.batches import BatchManifest, RangePackageManifest, RunAliasIndex
 from licitacion_2025_02.domain.lifecycle import (
     EconomicValidationRecord,
     PackageRecord,
@@ -30,6 +31,9 @@ type RunSchemaModel = type[BaseModel]
 MODELS: tuple[RunSchemaModel, ...] = (
     RunManifest,
     RunManifestV2,
+    BatchManifest,
+    RunAliasIndex,
+    RangePackageManifest,
     EconomicValidationRecord,
     PerformanceAssessmentRecord,
     PublicationEligibilityDecision,
@@ -41,6 +45,9 @@ MODELS: tuple[RunSchemaModel, ...] = (
 FILE_NAMES: dict[str, str] = {
     "RunManifest": "run_manifest_v1.schema.json",
     "RunManifestV2": "run_manifest_v2.schema.json",
+    "BatchManifest": "batch_manifest_v1.schema.json",
+    "RunAliasIndex": "run_alias_index_v1.schema.json",
+    "RangePackageManifest": "range_package_manifest_v1.schema.json",
     "EconomicValidationRecord": "economic_validation_record_v1.schema.json",
     "PerformanceAssessmentRecord": "performance_assessment_record_v1.schema.json",
     "PublicationEligibilityDecision": "publication_eligibility_decision_v1.schema.json",
@@ -52,6 +59,9 @@ FILE_NAMES: dict[str, str] = {
 SCHEMA_IDS: dict[str, str] = {
     "RunManifest": "run_manifest@1.0.0",
     "RunManifestV2": "run_manifest@2.0.0",
+    "BatchManifest": "batch_manifest@1.0.0",
+    "RunAliasIndex": "run_alias_index@1.0.0",
+    "RangePackageManifest": "range_package_manifest@1.0.0",
     "EconomicValidationRecord": "economic_validation_record@1.0.0",
     "PerformanceAssessmentRecord": "performance_assessment_record@1.0.0",
     "PublicationEligibilityDecision": "publication_eligibility_decision@1.0.0",

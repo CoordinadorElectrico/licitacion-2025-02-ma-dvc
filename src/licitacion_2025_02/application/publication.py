@@ -39,7 +39,12 @@ def verify_target(
     if resolved.is_file() and resolved.suffix.lower() == ".zip":
         try:
             with zipfile.ZipFile(resolved) as archive:
-                if "manifest/package_manifest.json" in archive.namelist():
+                names = set(archive.namelist())
+                if "manifest/range_manifest.json" in names:
+                    from .range_package import verify_range_package
+
+                    return verify_range_package(resolved)
+                if "manifest/package_manifest.json" in names:
                     return verify_official_package(resolved)
         except zipfile.BadZipFile:
             pass

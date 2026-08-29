@@ -1,0 +1,229 @@
+{
+  "$defs": {
+    "BatchPeriodRecord": {
+      "additionalProperties": false,
+      "description": "Checkpoint de un período perteneciente a un batch.",
+      "properties": {
+        "period": {
+          "pattern": "^\\d{6}$",
+          "title": "Period",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/BatchPeriodStatus",
+          "default": "PENDING"
+        },
+        "attempts": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Id"
+        },
+        "started_at_utc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Started At Utc"
+        },
+        "finished_at_utc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finished At Utc"
+        },
+        "reused": {
+          "default": false,
+          "title": "Reused",
+          "type": "boolean"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "next_action": {
+          "default": "run",
+          "minLength": 1,
+          "title": "Next Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "period"
+      ],
+      "title": "BatchPeriodRecord",
+      "type": "object"
+    },
+    "BatchPeriodStatus": {
+      "enum": [
+        "PENDING",
+        "RUNNING",
+        "COMPLETED",
+        "FAILED"
+      ],
+      "title": "BatchPeriodStatus",
+      "type": "string"
+    },
+    "BatchStatus": {
+      "enum": [
+        "PLANNED",
+        "RUNNING",
+        "PARTIAL",
+        "COMPLETED",
+        "FAILED"
+      ],
+      "title": "BatchStatus",
+      "type": "string"
+    },
+    "SnapshotMode": {
+      "description": "Política empleada para inmovilizar insumos.",
+      "enum": [
+        "content_store",
+        "reference"
+      ],
+      "title": "SnapshotMode",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Manifest mutable por reemplazo atómico hasta completar el rango.",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "batch_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Batch Id",
+      "type": "string"
+    },
+    "contract_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Contract Id",
+      "type": "string"
+    },
+    "start_period": {
+      "pattern": "^\\d{6}$",
+      "title": "Start Period",
+      "type": "string"
+    },
+    "end_period": {
+      "pattern": "^\\d{6}$",
+      "title": "End Period",
+      "type": "string"
+    },
+    "created_at_utc": {
+      "minLength": 1,
+      "title": "Created At Utc",
+      "type": "string"
+    },
+    "updated_at_utc": {
+      "minLength": 1,
+      "title": "Updated At Utc",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/BatchStatus"
+    },
+    "revision": {
+      "minimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "sealed": {
+      "default": false,
+      "title": "Sealed",
+      "type": "boolean"
+    },
+    "continue_on_error": {
+      "default": false,
+      "title": "Continue On Error",
+      "type": "boolean"
+    },
+    "snapshot_mode": {
+      "$ref": "#/$defs/SnapshotMode",
+      "default": "content_store"
+    },
+    "allow_dirty": {
+      "default": false,
+      "title": "Allow Dirty",
+      "type": "boolean"
+    },
+    "application_version": {
+      "minLength": 1,
+      "title": "Application Version",
+      "type": "string"
+    },
+    "git_commit": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{7,64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Git Commit"
+    },
+    "periods": {
+      "items": {
+        "$ref": "#/$defs/BatchPeriodRecord"
+      },
+      "title": "Periods",
+      "type": "array"
+    }
+  },
+  "required": [
+    "batch_id",
+    "contract_id",
+    "start_period",
+    "end_period",
+    "created_at_utc",
+    "updated_at_utc",
+    "status",
+    "revision",
+    "application_version",
+    "periods"
+  ],
+  "title": "batch_manifest@1.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:batch_manifest@1.0.0",
+  "x-schema-version": "1.0.0"
+}
