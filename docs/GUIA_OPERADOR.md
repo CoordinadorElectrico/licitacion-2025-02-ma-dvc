@@ -187,9 +187,9 @@ Estados principales:
 
 | Estado | Significado |
 |---|---|
-| `VALIDATED` | completa, validada y elegible para publicación |
-| `COMPLETED` | completa pero no publicable por política |
-| `FAILED` | sellada con error y evidencia disponible |
+| `COMPLETED` | cálculo completo y sellado; lifecycle pendiente |
+| `VALIDATED` | compatibilidad histórica de corridas anteriores a v0.5.0 |
+| `FAILED` | cálculo sellado con error y evidencia disponible |
 
 Use `--allow-dirty` o `--snapshot-mode reference` solo para diagnóstico; esas corridas no son publicables.
 
@@ -233,13 +233,20 @@ validation_report.csv
 validation_report.xlsx
 ```
 
-La decisión pre-sellado y la verificación post-sellado se mantienen separadas. Para publicar se exige corrida completa, `VALIDATED`, manifest íntegro y gates de política en PASS.
-
-## 14. Publicación
+La validación económica no incluye performance. Para reevaluar únicamente las métricas selladas:
 
 ```bat
-ma-dvc publish %PERIOD% --contract %CONTRACT% --run <run_id>
+ma-dvc performance assess %PERIOD% --contract %CONTRACT% --run <run_id>
 ```
+
+## 14. Finalización y publicación
+
+```bat
+ma-dvc finalize run %PERIOD% --contract %CONTRACT% --run <run_id>
+ma-dvc finalize range 2026-01 2026-06 --contract %CONTRACT%
+```
+
+La finalización ejecuta verify, validación económica, performance, elegibilidad, publicación, package y verificación. Es idempotente y conserva todos los registros previos. `publish` permanece disponible tras una decisión de elegibilidad vigente.
 
 La publicación crea una copia inmutable bajo:
 
@@ -250,6 +257,8 @@ runs/_published/{contract_id}/{YYYYMM}/{run_id}/
 `current.json` identifica la publicación vigente; las anteriores permanecen disponibles. Nunca elimine una publicación reemplazada mientras sea parte de la trazabilidad.
 
 ## 15. Paquete oficial
+
+`finalize run` construye o reutiliza el package oficial. El comando directo continúa disponible:
 
 ```bat
 ma-dvc package %PERIOD% --contract %CONTRACT% --run <run_id>

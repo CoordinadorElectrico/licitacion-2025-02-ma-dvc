@@ -26,6 +26,9 @@ RUNNER = CliRunner()
         ["workspace", "show", "--help"],
         ["runs", "list", "--help"],
         ["runs", "show", "--help"],
+        ["performance", "assess", "--help"],
+        ["finalize", "run", "--help"],
+        ["finalize", "range", "--help"],
     ],
 )
 def test_phase9_commands_expose_help(arguments: list[str]) -> None:

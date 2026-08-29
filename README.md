@@ -91,17 +91,17 @@ uv run --locked ma-dvc doctor 2026-06 --contract licitacion_2025_02
 uv run --locked ma-dvc run 2026-06 --contract licitacion_2025_02
 uv run --locked ma-dvc runs list 2026-06 --contract licitacion_2025_02
 uv run --locked ma-dvc validate run 2026-06 --contract licitacion_2025_02 --run <run_id>
-uv run --locked ma-dvc publish 2026-06 --contract licitacion_2025_02 --run <run_id>
-uv run --locked ma-dvc package 2026-06 --contract licitacion_2025_02 --run <run_id>
+uv run --locked ma-dvc performance assess 2026-06 --contract licitacion_2025_02 --run <run_id>
+uv run --locked ma-dvc finalize run 2026-06 --contract licitacion_2025_02 --run <run_id>
 ```
 
 El runtime negocia UTF-8 estricto automáticamente. En Windows, corridas y packages se escriben por defecto bajo `%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc`; `MA_DVC_WORKSPACE` permite fijar otra raíz externa.
 
 ```text
-run técnico → VALIDATED → publicación inmutable → current.json → package oficial
+cálculo COMPLETED → validación económica → performance → elegibilidad → publicación → package
 ```
 
-`publish` y `package` rechazan corridas incompletas, no verificables, generadas con Git dirty, construidas desde inputs no inmovilizados o asociadas a un workbook que requiera edición manual.
+`finalize run` ejecuta verify → validate → eligibility → publish → package → verify de forma idempotente. La reevaluación de performance utiliza métricas selladas y nunca recalcula MA/DVC.
 
 ## Repositorio, seguridad y calidad
 

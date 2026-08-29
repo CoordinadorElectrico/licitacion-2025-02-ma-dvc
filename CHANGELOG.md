@@ -5,7 +5,8 @@ Todos los cambios relevantes del producto se documentan en este archivo. El proy
 ## [Unreleased]
 ### Runtime y operación Windows
 - inicializa UTF-8 estricto, gobierna procesos hijos e I/O sin reemplazos, usa pywin32 para Excel COM y separa corridas, packages, logs y exports en un workspace externo.
-
+### Lifecycle y finalización
+- separa cálculo, validez económica, performance, elegibilidad, publicación y package mediante registros inmutables; permite reevaluar performance sin recalcular MA/DVC e incorpora `finalize run/range` idempotente.
 ## [0.4.10] — 2026-08-27
 ### Códigos contractuales e informe oficial
 - reconstruye `codigo_cne` desde contexto confiable, homologa aliases y valida contra una whitelist literal de 24 códigos; las ambigüedades bloquean la corrida y quedan auditadas;

@@ -13,6 +13,11 @@ from licitacion_2025_02.application.project_configuration import ProjectConfigur
 from licitacion_2025_02.application.publication import publish_run, verify_target
 from licitacion_2025_02.application.run_workspace import combined_file_set_hash
 from licitacion_2025_02.domain.errors import DataContractError
+from licitacion_2025_02.domain.lifecycle import (
+    LifecycleRecordReference,
+    PublicationEligibilityDecision,
+    PublicationEligibilityStatus,
+)
 from licitacion_2025_02.domain.runs import (
     FileRole,
     GitMetadata,
@@ -25,6 +30,7 @@ from licitacion_2025_02.domain.runs import (
     SnapshotMode,
 )
 from licitacion_2025_02.infrastructure.hashing import sha256_file
+from licitacion_2025_02.infrastructure.lifecycle_repository import LifecycleRepository
 from licitacion_2025_02.infrastructure.run_repository import RunRepository
 
 _DIGEST = "a" * 64
@@ -139,10 +145,81 @@ def test_publish_run_creates_immutable_publication_and_current_pointer(
 def test_publish_run_rejects_completed_but_nonpublishable_run(tmp_path: Path) -> None:
     repository, run_id, _ = _create_run(tmp_path, publishable=False)
 
-    with pytest.raises(DataContractError, match="publicable"):
+    with pytest.raises(DataContractError, match="decisión vigente de elegibilidad"):
         publish_run(
             _project(tmp_path),
             "202606",
             run_id,
             runs_root=repository.runs_root,
         )
+
+
+def _eligibility(run_id: str, manifest_sha256: str) -> PublicationEligibilityDecision:
+    return PublicationEligibilityDecision(
+        decision_id="eligibility-test-1",
+        contract_id="licitacion_2025_02",
+        period="202606",
+        run_id=run_id,
+        generated_at_utc="2026-08-28T12:00:00+00:00",
+        operator="alvaro",
+        run_manifest_sha256=manifest_sha256,
+        economic_validation=LifecycleRecordReference(
+            record_id="economic-test-1",
+            sha256=_DIGEST,
+        ),
+        performance_assessment=LifecycleRecordReference(
+            record_id="performance-test-1",
+            sha256=_DIGEST,
+        ),
+        policy_id="test",
+        policy_sha256=_DIGEST,
+        run_verification_status="PASS",
+        calculation_complete=True,
+        calculation_sealed=True,
+        git_clean=True,
+        snapshot_immutable=True,
+        performance_required=True,
+        status=PublicationEligibilityStatus.ELIGIBLE,
+        accepted=True,
+        input_fingerprint_sha256=_DIGEST,
+    )
+
+
+def test_publish_run_accepts_completed_run_with_lifecycle_eligibility(tmp_path: Path) -> None:
+    repository, run_id, run_dir = _create_run(tmp_path, publishable=False)
+    eligibility = _eligibility(run_id, sha256_file(run_dir / "run_manifest.json"))
+
+    record, destination = publish_run(
+        _project(tmp_path),
+        "202606",
+        run_id,
+        runs_root=repository.runs_root,
+        eligibility=eligibility,
+    )
+
+    assert record.status == "PUBLISHED"
+    assert (destination / "publication_eligibility.json").is_file()
+    assert repository.verify_run(destination).passed
+
+
+def test_publish_run_loads_latest_accepted_eligibility(tmp_path: Path) -> None:
+    repository, run_id, run_dir = _create_run(tmp_path, publishable=False)
+    eligibility = _eligibility(run_id, sha256_file(run_dir / "run_manifest.json"))
+    LifecycleRepository(repository.runs_root).append(
+        contract_id="licitacion_2025_02",
+        period="202606",
+        run_id=run_id,
+        kind="publication_eligibility",
+        record_id=eligibility.decision_id,
+        record=eligibility,
+    )
+
+    record, destination = publish_run(
+        _project(tmp_path),
+        "202606",
+        run_id,
+        runs_root=repository.runs_root,
+    )
+
+    assert record.run_id == run_id
+    assert (destination / "publication_eligibility.json").is_file()

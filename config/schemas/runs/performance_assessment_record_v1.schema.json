@@ -1,0 +1,201 @@
+{
+  "$defs": {
+    "PerformanceAssessmentCheck": {
+      "additionalProperties": false,
+      "description": "Resultado congelado de una regla de presupuesto de rendimiento.",
+      "properties": {
+        "rule_id": {
+          "minLength": 1,
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "MISSING"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "metric_path": {
+          "minLength": 1,
+          "title": "Metric Path",
+          "type": "string"
+        },
+        "observed": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Observed"
+        },
+        "threshold": {
+          "title": "Threshold",
+          "type": "number"
+        },
+        "operator": {
+          "enum": [
+            "ge",
+            "le"
+          ],
+          "title": "Operator",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "status",
+        "metric_path",
+        "threshold",
+        "operator",
+        "unit"
+      ],
+      "title": "PerformanceAssessmentCheck",
+      "type": "object"
+    },
+    "PerformanceAssessmentStatus": {
+      "enum": [
+        "PASS",
+        "FAIL"
+      ],
+      "title": "PerformanceAssessmentStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Evaluación inmutable del presupuesto sin recalcular MA ni DVC.",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "assessment_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Assessment Id",
+      "type": "string"
+    },
+    "contract_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Contract Id",
+      "type": "string"
+    },
+    "period": {
+      "pattern": "^\\d{6}$",
+      "title": "Period",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "generated_at_utc": {
+      "minLength": 1,
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "operator": {
+      "minLength": 1,
+      "title": "Operator",
+      "type": "string"
+    },
+    "source": {
+      "const": "recorded_metrics",
+      "default": "recorded_metrics",
+      "title": "Source",
+      "type": "string"
+    },
+    "reason": {
+      "minLength": 1,
+      "title": "Reason",
+      "type": "string"
+    },
+    "run_manifest_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Run Manifest Sha256",
+      "type": "string"
+    },
+    "metrics_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Metrics Sha256",
+      "type": "string"
+    },
+    "budget_id": {
+      "minLength": 1,
+      "title": "Budget Id",
+      "type": "string"
+    },
+    "budget_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Budget Sha256",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/PerformanceAssessmentStatus"
+    },
+    "enforcement": {
+      "minLength": 1,
+      "title": "Enforcement",
+      "type": "string"
+    },
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/PerformanceAssessmentCheck"
+      },
+      "title": "Checks",
+      "type": "array"
+    },
+    "supersedes_assessment_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Supersedes Assessment Id"
+    },
+    "input_fingerprint_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Input Fingerprint Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "assessment_id",
+    "contract_id",
+    "period",
+    "run_id",
+    "generated_at_utc",
+    "operator",
+    "reason",
+    "run_manifest_sha256",
+    "metrics_sha256",
+    "budget_id",
+    "budget_sha256",
+    "status",
+    "enforcement",
+    "checks",
+    "input_fingerprint_sha256"
+  ],
+  "title": "performance_assessment_record@1.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:performance_assessment_record@1.0.0",
+  "x-schema-version": "1.0.0"
+}

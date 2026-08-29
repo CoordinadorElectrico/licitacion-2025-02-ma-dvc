@@ -25,10 +25,10 @@ config check
   → validación formal pre-sellado
   → manifest y sellado
   → verificación post-sellado
-  → validate run
-  → publish
-  → package
-  → verify package
+  → validate run [economía]
+  → performance assess [métricas selladas]
+  → publication eligibility
+  → finalize run [publish + package + verify]
 ```
 
 ### 3.1 Validación pre-sellado
@@ -60,7 +60,7 @@ Comprueba:
 ma-dvc validate run <periodo> --contract <contract_id> --run <run_id>
 ```
 
-Integra la validación formal con la verificación de la corrida sellada. Esta es la evidencia que debe revisarse antes de publicar.
+Registra la validez económica/funcional sin mezclar performance. `performance assess` crea evaluaciones inmutables desde métricas ya selladas; una evaluación nueva conserva la anterior y no recalcula MA/DVC. La elegibilidad combina ambos estados con integridad, Git y snapshot.
 
 ## 4. Controles de configuración
 
@@ -386,12 +386,11 @@ El smoke install verifica el wheel en un entorno vacío y ejecuta el CLI instala
 
 Antes de publicar:
 
-- run `VALIDATED`;
-- manifest completo y publicable;
-- Git de cálculo limpio;
-- inputs inmovilizados;
-- presupuesto de rendimiento aprobado;
-- verificación post-sellado PASS.
+- cálculo `COMPLETED`, completo y sellado;
+- `EconomicValidationRecord` PASS;
+- evaluación vigente de performance PASS;
+- `PublicationEligibilityDecision` ELIGIBLE;
+- Git limpio, inputs inmovilizados y verificación post-sellado PASS.
 
 Antes de distribuir el paquete:
 

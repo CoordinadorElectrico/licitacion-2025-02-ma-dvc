@@ -256,20 +256,11 @@ class ImmutableRunService:
                 output_dir=workspace.run_paths.validation,
                 portable_root=workspace.run_paths.run_dir,
             )
-        formal_eligible = formal_report is not None and formal_report.decision.preseal_eligible
-        publishable = (
-            complete
-            and git.available
-            and not git.dirty
-            and snapshot_mode == SnapshotMode.CONTENT_STORE
-            and performance_gate.passed
-            and formal_eligible
-        )
-        status = (
-            RunStatus.VALIDATED
-            if publishable
-            else (RunStatus.COMPLETED if success else RunStatus.FAILED)
-        )
+        # El manifest sellado describe exclusivamente el cálculo. La validez
+        # económica, el rendimiento y la elegibilidad se registran después en
+        # el lifecycle append-only, sin reabrir ni reescribir la corrida.
+        publishable = False
+        status = RunStatus.COMPLETED if success else RunStatus.FAILED
         if not git.available:
             warnings.append("Git no estuvo disponible; la corrida no puede publicarse.")
         if git.dirty:
@@ -279,9 +270,15 @@ class ImmutableRunService:
         if not full_run:
             warnings.append("La corrida es parcial y no puede publicarse.")
         if not performance_gate.passed:
-            warnings.append("No se aprobaron los presupuestos de rendimiento para publicar.")
-        if full_run and formal_report is not None and not formal_report.decision.preseal_eligible:
-            warnings.append("La validación formal no aprobó la elegibilidad previa al sellado.")
+            warnings.append(
+                "La evaluación inicial de rendimiento quedó FAIL; puede reevaluarse "
+                "sin recalcular MA/DVC mediante ma-dvc performance assess."
+            )
+        if full_run and formal_report is not None and formal_report.status.value != "PASS":
+            warnings.append(
+                "La validación formal inicial no quedó PASS; la decisión económica "
+                "se emitirá como registro separado del lifecycle."
+            )
 
         sealing_clock = perf_counter()
         records = (

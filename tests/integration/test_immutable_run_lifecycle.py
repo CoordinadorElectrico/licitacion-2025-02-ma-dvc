@@ -244,11 +244,13 @@ def test_full_immutable_run_becomes_validated_and_verifiable(
         capture_output=True,
     ).execute()
 
-    assert result.manifest.status is RunStatus.VALIDATED
-    assert result.manifest.publishable
+    assert result.manifest.status is RunStatus.COMPLETED
+    assert result.manifest.publishable is False
     assert result.manifest.complete
     assert result.manifest.source_set_sha256 != "0" * 64
     assert result.verification.passed
     assert (result.run_dir / "run_manifest.json").is_file()
     assert (result.run_dir / "run_manifest.sha256").is_file()
     assert not (result.run_dir / ".running.lock").exists()
+    lifecycle_root = repo_root / "runs" / "_lifecycle"
+    assert not lifecycle_root.exists()

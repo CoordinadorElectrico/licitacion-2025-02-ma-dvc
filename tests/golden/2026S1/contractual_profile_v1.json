@@ -15,7 +15,7 @@
     "target_supplier_id": "ENEL_GENERACION",
     "contract_code_prefix": "2025/02",
     "catalog_path": "inputs/master/dvc/dimensiones_contractuales_licitacion_2025_02.csv",
-    "catalog_sha256": "e2bca30acc43337a720b621b6cf2f82120df042e5453bf3f1254e5329680a4c4",
+    "catalog_sha256": "bb98a8ee5bf20c4c92c74611f72a3e3bc724ad0186f716fa75bdb17c78539397",
     "legacy_owners_path": "inputs/master/dvc/propietarios_objetivo_licitacion_2025_02.csv",
     "legacy_owners_sha256": "fb1d02f9aee8930fa82a0e69fae989566f329f70c884f7f96a5e923df8613357"
   },
