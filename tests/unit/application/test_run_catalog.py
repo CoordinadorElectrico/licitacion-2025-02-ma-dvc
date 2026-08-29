@@ -12,7 +12,11 @@ from typing import Any, cast
 import pytest
 
 from licitacion_2025_02.application.project_configuration import ProjectConfiguration
-from licitacion_2025_02.application.run_catalog import RunCatalogService
+from licitacion_2025_02.application.run_catalog import (
+    RunCatalogService,
+    _lifecycle_values,
+    _load_dvc_total,
+)
 from licitacion_2025_02.domain.errors import DataContractError
 from licitacion_2025_02.domain.packages import (
     OfficialPackageFile,
@@ -221,3 +225,154 @@ def test_official_report_extraction_rejects_tampering(tmp_path: Path) -> None:
 
     with pytest.raises(DataContractError, match="no coincide"):
         RunCatalogService._extract_official_report(package)
+
+
+@pytest.mark.parametrize(
+    ("state", "expected"),
+    [
+        (
+            SimpleNamespace(
+                economic=None,
+                performance=None,
+                eligibility=None,
+                publication=None,
+                package=SimpleNamespace(
+                    record=SimpleNamespace(status=SimpleNamespace(value="VERIFIED"))
+                ),
+            ),
+            "completed",
+        ),
+        (
+            SimpleNamespace(
+                economic=None,
+                performance=None,
+                eligibility=None,
+                publication=object(),
+                package=None,
+            ),
+            "package",
+        ),
+        (
+            SimpleNamespace(
+                economic=None,
+                performance=None,
+                eligibility=SimpleNamespace(
+                    record=SimpleNamespace(
+                        accepted=True,
+                        status=SimpleNamespace(value="ELIGIBLE"),
+                    )
+                ),
+                publication=None,
+                package=None,
+            ),
+            "publish",
+        ),
+        (
+            SimpleNamespace(
+                economic=None,
+                performance=None,
+                eligibility=None,
+                publication=None,
+                package=None,
+            ),
+            "validate_economic",
+        ),
+        (
+            SimpleNamespace(
+                economic=SimpleNamespace(
+                    record=SimpleNamespace(status=SimpleNamespace(value="FAIL"))
+                ),
+                performance=None,
+                eligibility=None,
+                publication=None,
+                package=None,
+            ),
+            "resolve_economic_validation",
+        ),
+        (
+            SimpleNamespace(
+                economic=SimpleNamespace(
+                    record=SimpleNamespace(status=SimpleNamespace(value="PASS"))
+                ),
+                performance=None,
+                eligibility=None,
+                publication=None,
+                package=None,
+            ),
+            "assess_performance",
+        ),
+        (
+            SimpleNamespace(
+                economic=SimpleNamespace(
+                    record=SimpleNamespace(status=SimpleNamespace(value="PASS"))
+                ),
+                performance=SimpleNamespace(
+                    record=SimpleNamespace(status=SimpleNamespace(value="FAIL"))
+                ),
+                eligibility=None,
+                publication=None,
+                package=None,
+            ),
+            "reevaluate_performance",
+        ),
+        (
+            SimpleNamespace(
+                economic=SimpleNamespace(
+                    record=SimpleNamespace(status=SimpleNamespace(value="PASS"))
+                ),
+                performance=SimpleNamespace(
+                    record=SimpleNamespace(status=SimpleNamespace(value="PASS"))
+                ),
+                eligibility=None,
+                publication=None,
+                package=None,
+            ),
+            "decide_publication_eligibility",
+        ),
+    ],
+)
+def test_lifecycle_next_action_covers_operational_states(
+    state: Any,
+    expected: str,
+) -> None:
+    assert _lifecycle_values(cast(Any, state))["next_action"] == expected
+
+
+def test_catalog_discovery_serialization_and_missing_artifacts(tmp_path: Path) -> None:
+    service, old_id, new_id = _catalog(tmp_path)
+    (service.repository.runs_root / service.contract_id / "not-a-period").mkdir()
+
+    assert service.discover_periods() == ("202606",)
+    entries = service.list_entries("202606")
+    assert entries[0].to_dict()["aliases"] == ["latest", "current"]
+    run_dir = entries[0].artifacts.to_dict()["run_dir"]
+    assert run_dir is not None
+    assert run_dir.endswith(new_id)
+
+    with pytest.raises(ValueError, match="Artefacto no soportado"):
+        service.artifact_path("202606", old_id, "desconocido")
+    with pytest.raises(FileNotFoundError, match="no registra el artefacto"):
+        service.artifact_path("202606", old_id, "package")
+    with pytest.raises(FileNotFoundError, match="no registra un package oficial"):
+        service.artifact_path("202606", old_id, "official")
+
+
+def test_dvc_total_reader_rejects_missing_or_malformed_summaries(tmp_path: Path) -> None:
+    period = "202606"
+    outputs = tmp_path / "outputs"
+
+    assert _load_dvc_total(tmp_path, period) is None
+
+    outputs.mkdir()
+    summary = outputs / f"dvc_resumen__{period}.json"
+    summary.write_text("{", encoding="utf-8")
+    assert _load_dvc_total(tmp_path, period) is None
+
+    summary.write_text("[]\n", encoding="utf-8")
+    assert _load_dvc_total(tmp_path, period) is None
+
+    summary.write_text(json.dumps({"metrics": []}) + "\n", encoding="utf-8")
+    assert _load_dvc_total(tmp_path, period) is None
+
+    summary.write_text(json.dumps({"metrics": {}}) + "\n", encoding="utf-8")
+    assert _load_dvc_total(tmp_path, period) is None
