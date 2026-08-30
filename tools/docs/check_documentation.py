@@ -49,7 +49,7 @@ NUMBERED_PHASE_RE = re.compile(r"\b[Ff]ase\s+\d+\b")
 FORBIDDEN_PLACEHOLDER_RE = re.compile(r"\b(?:TODO|TBD|FIXME)\b")
 PERSONAL_PATH_RE = re.compile(r"(?i)(?:[A-Z]:\\Users\\|/home/[^/]+/)")
 MAX_README_LINES = 220
-MAX_DOCUMENTATION_LINES = 4300
+MAX_DOCUMENTATION_LINES = 4500
 
 
 @dataclass(frozen=True, slots=True)

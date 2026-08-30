@@ -11,6 +11,7 @@ pytestmark = pytest.mark.architecture
 ROOT = Path(__file__).resolve().parents[2]
 CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 EXCEL_WORKFLOW = ROOT / ".github" / "workflows" / "excel-com.yml"
+WINDOWS_PORTABLE_WORKFLOW = ROOT / ".github" / "workflows" / "windows-portable.yml"
 SMOKE_BUDGET = ROOT / "config" / "performance" / "ci_smoke.toml"
 
 
@@ -96,3 +97,32 @@ def test_ci_performance_budget_is_explicitly_non_authoritative() -> None:
     assert len(benchmarks) == 3
     assert all(int(item["rows"]) > 0 for item in benchmarks)
     assert all(float(item["minimum"]) > 0 for item in benchmarks)
+
+
+def test_windows_portable_workflow_builds_verifies_and_smokes_without_powershell() -> None:
+    workflow = WINDOWS_PORTABLE_WORKFLOW.read_text(encoding="utf-8")
+
+    required_fragments = (
+        "windows-2022",
+        "shell: cmd",
+        "uv sync --locked --extra dev",
+        "flet --version",
+        "python -m tools.build.windows_portable",
+        "python -m tools.build.verify_portable",
+        "python -m tools.build.portable_smoke",
+        "--require-signing",
+        "--require-antivirus",
+        "WINDOWS_SIGNING_PFX_BASE64",
+        "WINDOWS_SIGNING_PFX_PASSWORD",
+        "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+        "_dist/windows-portable",
+    )
+    for fragment in required_fragments:
+        assert fragment in workflow
+
+    assert "powershell" not in workflow.casefold()
+    assert "fetch-depth: 0" in workflow
+    assert "push:" in workflow
+    assert "branches: [dev]" in workflow
+    assert "release_candidate" in workflow
+    assert "if-no-files-found: error" in workflow

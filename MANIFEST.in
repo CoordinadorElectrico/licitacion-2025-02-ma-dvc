@@ -9,6 +9,8 @@ include requirements.txt
 include uv.lock
 include .pre-commit-config.yaml
 include .python-version
+include src/portable_main.py
+include assets/windows/icon_windows.png
 
 recursive-include docs *.md
 recursive-include tests *.py *.json *.md

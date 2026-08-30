@@ -341,3 +341,15 @@ La exportación no recalcula y no constituye una metodología alternativa.
 8. En **Diagnóstico**, revise configuración, workspace y evidencias antes de reintentar una operación fallida.
 
 La cancelación es cooperativa: la solicitud se respeta en el siguiente punto seguro del núcleo. El log visible es incremental; el log técnico completo permanece en el workspace.
+
+## Distribución Windows portable
+
+1. Verifique el sidecar SHA-256 externo del ZIP.
+2. Descomprima la carpeta completa en una ruta escribible; no extraiga solamente `MA-DVC.exe`.
+3. Inicie `MA-DVC.exe` con doble clic.
+4. Seleccione los insumos mensuales desde su ubicación operacional externa.
+5. Conserve `CHECKSUMS.sha256`, `PROVENANCE.json`, `VERSION.json`, `SBOM.spdx.json`, `SIGNING.json` y `ANTIVIRUS.json` junto al producto.
+
+La distribución soporta Windows x64 y no requiere Python, uv, Git, PowerShell ni elevación. El workspace se crea fuera de la aplicación bajo `%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc`, salvo que `MA_DVC_WORKSPACE` defina otra carpeta. Si se mueve el producto, debe trasladarse la carpeta completa, incluidas DLL y `data/`.
+
+El artifact descargado desde GitHub Actions se valida y desempaqueta desde CMD con `python -m tools.build.consume_ci_artifact`; el resultado útil queda en la subcarpeta `delivery`, junto al sidecar SHA-256 y la evidencia del build.

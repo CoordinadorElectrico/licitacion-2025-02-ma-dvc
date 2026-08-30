@@ -272,3 +272,16 @@ uv run --locked python -m tools.git.check_authorship audit-range --base v0.4.0 -
 ```
 
 El reporte debe quedar en `PASS`, listar todos los authors y committers y no contener identidades denegadas ni `Co-authored-by` no autorizados. Los commits históricos alcanzados hasta `cdb85b968a33b303d569a978c65c6e6e44b2080e` se evalúan con la allowlist histórica; los posteriores exigen la identidad personal canónica autorizada o la excepción estricta de merge creada por GitHub.
+
+## Distribución Windows candidata a release
+
+El workflow `Windows portable` debe ejecutarse con `release_candidate=true`. La evidencia aceptada exige:
+
+- `SIGNING.json.status = SIGNED` y verificación Authenticode;
+- `ANTIVIRUS.json.status = PASS` mediante Microsoft Defender;
+- ZIP y sidecar SHA-256 externo consistentes;
+- `CHECKSUMS.sha256` completo, SBOM SPDX y provenance del commit;
+- smoke del EXE desde ruta con espacios y acentos, con workspace externo;
+- ausencia de Python, uv, Git, PowerShell, privilegios administrativos y raw inputs como requisitos del operador.
+
+El artifact descargado desde GitHub Actions se prueba en un usuario Windows limpio antes de asociarlo a la release.

@@ -331,3 +331,15 @@ Flet/MD3 ───┘
 ```
 
 `presentation/gui` contiene rutas, sistema visual, estado, controlador, bridge de fachada y vistas. Flet no se importa desde dominio, aplicación o infraestructura. Las tareas largas se ejecutan fuera del hilo visual; el controlador admite una sola operación productiva activa y consume eventos estructurados del núcleo.
+
+## Distribución Windows autocontenida
+
+`tools/build/windows_portable.py` crea un proyecto Flet mínimo desde el código versionado, fija Python/Flet/Flutter, compila la aplicación Windows y copia el bundle completo. Luego agrega únicamente configuración, referencias y plantillas autorizadas; excluye datos mensuales, runs, outputs y artefactos locales.
+
+```text
+commit limpio → staging mínimo → flet build windows → bundle x64
+→ runtime VC++ app-local → recursos autorizados → firma/antivirus
+→ SBOM + provenance + checksums → ZIP determinista → smoke sin Python externo
+```
+
+`portable.py` resuelve la raíz junto al EXE, valida recursos y crea un workspace externo sin modificar el directorio de instalación. La CI Windows ejecuta el build real, verificación estructural y smoke desde una ruta con espacios y acentos.
