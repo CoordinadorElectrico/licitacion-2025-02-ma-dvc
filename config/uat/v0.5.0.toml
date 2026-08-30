@@ -1,0 +1,41 @@
+schema_version = "1.0.0"
+uat_id = "ma-dvc-v0.5.0"
+release_version = "0.5.0"
+candidate_version = "0.5.0rc1"
+contract_id = "licitacion_2025_02"
+baseline_start = "2026-01"
+baseline_end = "2026-06"
+first_new_period = "2026-07"
+
+[acceptance]
+require_gui = true
+require_cli = true
+require_portable = true
+require_monthly_history = true
+require_cne_breakdown = true
+require_official_workbook = true
+require_publication = true
+require_package = true
+require_authorship_audit = true
+
+[tolerances]
+dvc_total_usd = "0.01"
+energy_mwh = "0.000001"
+price_usd_mwh = "0.000001"
+
+[release]
+previous_tag = "v0.4.10"
+tag = "v0.5.0"
+require_signed_windows = true
+require_antivirus = true
+require_clean_git = true
+require_main_dev_sync = true
+[evidence]
+inventory = "inventory-202607.json"
+catalog = "catalog-202601-202607.json"
+comparison = "compare-202607.json"
+portable_verify = "portable-verify.json"
+portable_smoke = "portable-smoke.json"
+manual_acceptance = "manual-acceptance.json"
+screenshot = "gui-dashboard-v0.5.0.png"
+bundle = "UAT-v0.5.0-sanitizado.json"
