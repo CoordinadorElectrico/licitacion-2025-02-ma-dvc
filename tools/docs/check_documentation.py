@@ -17,6 +17,7 @@ REQUIRED_FILES = (
     Path(".github/CODEOWNERS"),
     Path(".github/PULL_REQUEST_TEMPLATE.md"),
     Path("docs/GUIA_OPERADOR.md"),
+    Path("docs/INICIO_RAPIDO.md"),
     Path("docs/GUI_UX.md"),
     Path("docs/ESPECIFICACION_METODOLOGICA.md"),
     Path("docs/CONTRATO_DATOS.md"),
@@ -45,6 +46,7 @@ ROOT_GOVERNANCE_FILES = (
     "NOTICE.md",
 )
 LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
+HTML_H1_RE = re.compile(r"^\s*<h1(?:\s+[^>]*)?>.*</h1>\s*$", re.IGNORECASE)
 NUMBERED_PHASE_RE = re.compile(r"\b[Ff]ase\s+\d+\b")
 FORBIDDEN_PLACEHOLDER_RE = re.compile(r"\b(?:TODO|TBD|FIXME)\b")
 PERSONAL_PATH_RE = re.compile(r"(?i)(?:[A-Z]:\\Users\\|/home/[^/]+/)")
@@ -88,7 +90,7 @@ def _check_document(repo: Path, path: Path, findings: list[DocumentationFinding]
     text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
     relative = path.relative_to(repo)
-    h1_count = sum(1 for line in lines if line.startswith("# "))
+    h1_count = sum(1 for line in lines if line.startswith("# ") or HTML_H1_RE.match(line))
     if h1_count != 1:
         _add(findings, relative, f"se esperaba exactamente un H1; observado={h1_count}")
     if FORBIDDEN_PLACEHOLDER_RE.search(text):

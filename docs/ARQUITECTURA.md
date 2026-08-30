@@ -343,3 +343,21 @@ commit limpio → staging mínimo → flet build windows → bundle x64
 ```
 
 `portable.py` resuelve la raíz junto al EXE, valida recursos y crea un workspace externo sin modificar el directorio de instalación. La CI Windows ejecuta el build real, verificación estructural y smoke desde una ruta con espacios y acentos.
+
+## Runtime operacional de la distribución portable
+
+El EXE, sus DLL y recursos forman un bundle verificable y no se modifican durante la operación. Al iniciar, `operational_root.prepare_operational_root()` materializa código y recursos versionados en el workspace externo, bajo `runtime/<version>`. La GUI construye `AppFacade` desde esa raíz escribible; los inputs mensuales se incorporan allí y las corridas/packages permanecen en carpetas hermanas del workspace.
+
+```text
+MA-DVC.exe + bundle verificado
+        │ bootstrap
+        ▼
+workspace/runtime/0.5.0  ← inputs operacionales
+        │ AppFacade
+        ├── workspace/runs
+        ├── workspace/packages
+        ├── workspace/logs
+        └── workspace/exports
+```
+
+Este límite evita alterar checksums del producto, permite actualizar el portable sin perder histórico y mantiene CLI/GUI sobre el mismo layout.
