@@ -1,0 +1,65 @@
+schema_version = "1.0.0"
+distribution_id = "ma-dvc-windows-portable-v1"
+product_name = "MA/DVC · Licitaciones de Suministro"
+artifact_name = "MA-DVC"
+company_name = "Coordinador Electrico Nacional"
+copyright = "Copyright © 2026 Coordinador Electrico Nacional"
+architecture = "x64"
+python_version = "3.12"
+flet_version = "0.86.5"
+flutter_version = "3.44.8"
+portable_marker = "MA-DVC.portable.json"
+output_name_template = "MA-DVC-{version}-windows-x64"
+
+[runtime]
+required_files = [
+  "config/contracts/licitacion_2025_02.toml",
+  "config/tenders/licitacion_2025_02.toml",
+  "config/calendar/exceptions.toml",
+  "config/references/cpi.toml",
+  "config/references/modulation.toml",
+  "config/validation/default.toml",
+  "templates/ma/MA_Licitacion2025_02_template.xlsx",
+  "inputs/reference/cpi/cpi_cne.csv",
+  "inputs/reference/modulation/modulacion_energia__ds_20t_2025.csv",
+  "inputs/master/dvc/dimensiones_contractuales_licitacion_2025_02.csv",
+]
+resource_directories = [
+  "config",
+  "templates",
+  "inputs/reference",
+  "inputs/master",
+  "inputs/annual",
+  "inputs/semester",
+]
+forbidden_prefixes = [
+  ".git/",
+  ".venv/",
+  "_ci/",
+  "_runs/",
+  "build/",
+  "data/raw/",
+  "inputs/monthly/",
+  "dist/",
+  "logs/",
+  "outputs/",
+  "packages/",
+  "reports/",
+  "runs/",
+  "tests/",
+]
+vc_runtime_dlls = ["msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"]
+
+[signing]
+policy = "optional_during_development_required_for_release"
+timestamp_url = "http://timestamp.digicert.com"
+pfx_base64_env = "WINDOWS_SIGNING_PFX_BASE64"
+pfx_password_env = "WINDOWS_SIGNING_PFX_PASSWORD"
+
+[antivirus]
+provider = "Microsoft Defender"
+required_for_release = true
+
+[smoke]
+timeout_seconds = 120
+accent_path = "Prueba portátil con espacios y acentos áéíóú"

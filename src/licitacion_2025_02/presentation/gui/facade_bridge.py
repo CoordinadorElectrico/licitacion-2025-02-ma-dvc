@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping, MutableMapping
 from dataclasses import asdict, is_dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, get_type_hints
+from typing import Any, cast, get_type_hints
 
 
 class GuiOperation(StrEnum):
@@ -80,7 +80,7 @@ class FacadeBridge:
         for name in _CANDIDATES[operation]:
             method = getattr(self.facade, name, None)
             if callable(method):
-                return method
+                return cast(Callable[..., Any], method)
         raise FacadeOperationUnavailable(
             f"La fachada no expone {operation.value}. Actualice el producto o revise la configuración."
         )

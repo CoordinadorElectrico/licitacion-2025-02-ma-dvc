@@ -169,7 +169,8 @@ def _run_flet(root: Path, *, web: bool = False) -> None:
     if callable(runner):
         runner(target, **kwargs)
     else:  # pragma: no cover - compatibilidad con Flet anterior
-        ft.app(target=target, **kwargs)
+        legacy_app: Callable[..., Any] = ft.app
+        legacy_app(target=target, **kwargs)
 
 
 def main(argv: list[str] | None = None) -> int:

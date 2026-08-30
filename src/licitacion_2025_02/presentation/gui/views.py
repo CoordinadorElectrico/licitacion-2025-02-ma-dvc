@@ -789,6 +789,14 @@ def _run_row(ft: Any, row: Mapping[str, Any], cb: ViewCallbacks) -> Any:
     alias_text = (
         ", ".join(map(str, aliases)) if isinstance(aliases, (list, tuple)) else str(aliases)
     )
+
+    def open_detail(_: Any) -> None:
+        cb.select_run(run_id)
+        cb.execute(
+            GuiOperation.RUNS_SHOW,
+            {"period": period, "run_id": run_id or "current"},
+        )
+
     return ft.Container(
         content=ft.Row(
             [
@@ -820,13 +828,7 @@ def _run_row(ft: Any, row: Mapping[str, Any], cb: ViewCallbacks) -> Any:
                 ft.IconButton(
                     icon=icon(ft, "CHEVRON_RIGHT"),
                     tooltip="Abrir detalle",
-                    on_click=lambda _, selected=run_id: (
-                        cb.select_run(selected),
-                        cb.execute(
-                            GuiOperation.RUNS_SHOW,
-                            {"period": period, "run_id": selected or "current"},
-                        ),
-                    ),
+                    on_click=open_detail,
                 ),
             ]
         ),

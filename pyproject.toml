@@ -100,6 +100,7 @@ markers = [
   "performance: presupuestos sintéticos de rendimiento y no regresión",
   "golden: regresión contra resultados técnicos aprobados y versionados",
   "excel_com: integración opcional con Microsoft Excel COM en Windows",
+  "distribution: build, verificación y smoke de distribuciones Windows portables",
 ]
 xfail_strict = true
 
@@ -193,6 +194,8 @@ files = [
   "src/licitacion_2025_02/domain",
   "src/licitacion_2025_02/infrastructure",
   "src/licitacion_2025_02/application",
+  "src/licitacion_2025_02/presentation/gui",
+  "src/portable_main.py",
   "tests/unit",
   "tests/smoke",
   "tests/architecture",
