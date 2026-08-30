@@ -7,12 +7,11 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from .portable_common import load_portable_config, sha256_file, write_json
+from .portable_common import is_windows_runtime, load_portable_config, sha256_file, write_json
 from .verify_portable import verify_portable_archive
 
 
@@ -33,7 +32,7 @@ def run_portable_smoke(
     output_dir: Path,
     keep: bool = False,
 ) -> dict[str, Any]:
-    if sys.platform != "win32":
+    if not is_windows_runtime():
         raise RuntimeError("El smoke del ejecutable portable solo se ejecuta en Windows.")
     config = load_portable_config(repo_root / "config/distribution/windows_portable.toml")
     structural = verify_portable_archive(archive_path, config)

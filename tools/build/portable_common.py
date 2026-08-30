@@ -297,10 +297,16 @@ def deterministic_zip(source_root: Path, destination: Path, archive_root: str) -
             )
 
 
+def is_windows_runtime() -> bool:
+    """Indica en runtime si el proceso se ejecuta en Windows."""
+
+    return sys.platform == "win32"
+
+
 def copy_vc_runtime(portable_root: Path, names: tuple[str, ...]) -> tuple[str, ...]:
     """Incluye el runtime MSVC app-local cuando Windows lo expone en System32."""
 
-    if sys.platform != "win32":
+    if not is_windows_runtime():
         return ()
     system_root = Path(os.environ.get("SYSTEMROOT", r"C:\Windows"))
     copied: list[str] = []
@@ -337,6 +343,7 @@ __all__ = [
     "copy_vc_runtime",
     "deterministic_zip",
     "git_text",
+    "is_windows_runtime",
     "iter_files",
     "load_portable_config",
     "locked_versions",

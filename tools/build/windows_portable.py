@@ -19,6 +19,7 @@ from .portable_common import (
     copy_vc_runtime,
     deterministic_zip,
     git_text,
+    is_windows_runtime,
     load_portable_config,
     locked_versions,
     project_metadata,
@@ -392,7 +393,7 @@ def build_windows_portable(
     require_signing: bool,
     require_antivirus: bool,
 ) -> dict[str, Any]:
-    if sys.platform != "win32":
+    if not is_windows_runtime():
         raise RuntimeError("flet build windows debe ejecutarse en Windows.")
     config = load_portable_config(repo_root / "config/distribution/windows_portable.toml")
     project_name, version = project_metadata(repo_root)
