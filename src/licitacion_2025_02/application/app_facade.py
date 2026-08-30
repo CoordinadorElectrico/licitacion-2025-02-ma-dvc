@@ -25,6 +25,9 @@ from .events import (
     EventSink,
 )
 from .finalization import FinalizationService, FinalizeRangeResult, FinalizeRunResult
+from .input_intake import import_input as import_operational_input
+from .input_intake import inventory as operational_input_inventory
+from .input_intake import sync_inputs as sync_operational_inputs
 from .lifecycle_service import LifecycleService
 from .monthly_orchestrator import MonthlyOrchestrator, WorkflowPlan, WorkflowRunReport
 from .project_configuration import ProjectConfiguration, load_project_configuration
@@ -45,6 +48,9 @@ from .view_models import (
     FinalizeRangeViewModel,
     FinalizeRunViewModel,
     IncidentViewModel,
+    InputImportViewModel,
+    InputInventoryViewModel,
+    InputRequirementViewModel,
     NavigationViewModel,
     OfferPointViewModel,
     PerformanceAssessmentViewModel,
@@ -63,6 +69,27 @@ from .view_models import (
 
 APPLICATION_NAME = "ma-dvc"
 APPLICATION_TITLE = "MA/DVC · Licitaciones de Suministro"
+
+
+@dataclass(frozen=True, slots=True)
+class InputInventoryRequest:
+    period: str
+
+
+@dataclass(frozen=True, slots=True)
+class InputImportRequest:
+    period: str
+    key: str
+    source: str
+    replace: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class InputSyncRequest:
+    source_root: Path
+    start_period: str
+    end_period: str
+    replace: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -237,6 +264,41 @@ class AppFacade:
             details={"contract_id": view.contract_id},
         )
         return view
+
+    def input_inventory(self, request: InputInventoryRequest) -> InputInventoryViewModel:
+        report = operational_input_inventory(self.project.repo_root, request.period)
+        return _input_inventory_view(report)
+
+    def import_input(self, request: InputImportRequest) -> InputImportViewModel:
+        result = import_operational_input(
+            self.project.repo_root,
+            request.period,
+            request.key,
+            Path(request.source),
+            replace=request.replace,
+        )
+        inventory_view = self.input_inventory(InputInventoryRequest(period=request.period))
+        return InputImportViewModel(
+            status="PASS",
+            period=parse_period(request.period).yyyymm,
+            key=result.key,
+            source=result.source,
+            destination=result.destination,
+            mode=result.mode,
+            size_bytes=result.size_bytes,
+            sha256=result.sha256,
+            inventory=inventory_view,
+        )
+
+    def sync_inputs(self, request: InputSyncRequest) -> dict[str, object]:
+        report = sync_operational_inputs(
+            self.project.repo_root,
+            request.source_root,
+            request.start_period,
+            request.end_period,
+            replace=request.replace,
+        )
+        return report.to_dict()
 
     def plan(self, request: PlanRequest) -> WorkflowPlanViewModel:
         parsed = parse_period(request.period)
@@ -698,6 +760,44 @@ def _contract_detail(
     )
 
 
+def _input_inventory_view(report: dict[str, object]) -> InputInventoryViewModel:
+    raw_items = report.get("items")
+    items: list[InputRequirementViewModel] = []
+    if isinstance(raw_items, list):
+        for raw in raw_items:
+            if not isinstance(raw, dict):
+                continue
+            extensions = raw.get("extensions")
+            items.append(
+                InputRequirementViewModel(
+                    key=str(raw.get("key") or ""),
+                    label=str(raw.get("label") or ""),
+                    destination=str(raw.get("destination") or ""),
+                    path=str(raw.get("path") or ""),
+                    extensions=tuple(str(value) for value in extensions)
+                    if isinstance(extensions, list)
+                    else (),
+                    category=str(raw.get("category") or ""),
+                    required=bool(raw.get("required", True)),
+                    exists=bool(raw.get("exists", False)),
+                    size_bytes=int(raw["size_bytes"])
+                    if isinstance(raw.get("size_bytes"), int)
+                    else None,
+                    sha256=str(raw["sha256"]) if raw.get("sha256") else None,
+                )
+            )
+    missing = report.get("missing")
+    return InputInventoryViewModel(
+        status=str(report.get("status") or "BLOCKED"),
+        period=str(report.get("period") or ""),
+        root=str(report.get("root") or ""),
+        items=tuple(items),
+        missing=tuple(str(value) for value in missing) if isinstance(missing, list) else (),
+        ready=bool(report.get("ready", False)),
+        next_action=str(report.get("next_action") or "Importar insumos faltantes"),
+    )
+
+
 def _plan_view(plan: WorkflowPlan) -> WorkflowPlanViewModel:
     return WorkflowPlanViewModel(
         contract_id=plan.contract_id,
@@ -883,6 +983,9 @@ __all__ = [
     "DoctorRequest",
     "FinalizeRangeRequest",
     "FinalizeRunRequest",
+    "InputImportRequest",
+    "InputInventoryRequest",
+    "InputSyncRequest",
     "PerformanceRequest",
     "PlanRequest",
     "RunListRequest",

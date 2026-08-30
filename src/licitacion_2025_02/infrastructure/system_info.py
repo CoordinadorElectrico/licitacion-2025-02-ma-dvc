@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import importlib.metadata
+import json
 import os
 import platform
+import re
 import shutil
 import socket
 import subprocess
@@ -35,12 +37,41 @@ def _git(repo_root: Path, *arguments: str) -> str | None:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
+_COMMIT = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _portable_git_metadata(repo_root: Path) -> GitMetadata | None:
+    provenance = repo_root / "PROVENANCE.json"
+    if not provenance.is_file():
+        return None
+    try:
+        payload = json.loads(provenance.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    commit = payload.get("commit")
+    dirty = payload.get("dirty")
+    if not isinstance(commit, str) or _COMMIT.fullmatch(commit) is None or dirty is not False:
+        return None
+    return GitMetadata(
+        available=True,
+        commit=commit,
+        short_commit=commit[:12],
+        branch="portable",
+        dirty=False,
+        status_sha256=sha256_text(""),
+        diff_sha256=sha256_text(""),
+    )
+
+
 def collect_git_metadata(repo_root: Path) -> GitMetadata:
-    """Obtiene commit, rama y huellas del working tree."""
+    """Obtiene identidad Git o provenance verificable del portable."""
 
     commit = _git(repo_root, "rev-parse", "HEAD")
     if commit is None:
-        return GitMetadata(available=False, dirty=False)
+        portable = _portable_git_metadata(repo_root)
+        return portable if portable is not None else GitMetadata(available=False, dirty=False)
     status = _git(repo_root, "status", "--porcelain=v1", "--untracked-files=all") or ""
     diff = _git(repo_root, "diff", "--binary", "--no-ext-diff", "HEAD") or ""
     return GitMetadata(

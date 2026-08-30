@@ -14,6 +14,8 @@ from typing import Any, cast, get_type_hints
 class GuiOperation(StrEnum):
     CONTRACTS_LIST = "contracts.list"
     CONTRACTS_SHOW = "contracts.show"
+    INPUTS_LIST = "inputs.list"
+    INPUTS_IMPORT = "inputs.import"
     PLAN = "plan"
     RUN = "run"
     RUN_RANGE = "run_range"
@@ -32,6 +34,8 @@ class GuiOperation(StrEnum):
 _CANDIDATES: Mapping[GuiOperation, tuple[str, ...]] = {
     GuiOperation.CONTRACTS_LIST: ("contracts_list", "list_contracts"),
     GuiOperation.CONTRACTS_SHOW: ("contracts_show", "show_contract"),
+    GuiOperation.INPUTS_LIST: ("input_inventory", "inputs_list"),
+    GuiOperation.INPUTS_IMPORT: ("import_input", "inputs_import"),
     GuiOperation.PLAN: ("plan", "plan_run", "preflight"),
     GuiOperation.RUN: ("run", "run_month", "execute_run"),
     GuiOperation.RUN_RANGE: ("run_range", "execute_range"),

@@ -19,6 +19,9 @@ from .application.app_facade import (
     DoctorRequest,
     FinalizeRangeRequest,
     FinalizeRunRequest,
+    InputImportRequest,
+    InputInventoryRequest,
+    InputSyncRequest,
     PerformanceRequest,
     PlanRequest,
     RunListRequest,
@@ -114,6 +117,16 @@ contracts_app = typer.Typer(
     pretty_exceptions_enable=False,
 )
 app.add_typer(contracts_app, name="contracts")
+
+inputs_app = typer.Typer(
+    name="inputs",
+    help="Inventaría e importa insumos operacionales al layout canónico.",
+    no_args_is_help=True,
+    add_completion=False,
+    rich_markup_mode="rich",
+    pretty_exceptions_enable=False,
+)
+app.add_typer(inputs_app, name="inputs")
 
 runs_app = typer.Typer(
     name="runs",
@@ -277,6 +290,193 @@ def _resolved_export_root(
     if run_id is None:
         return layout.exports / "v0.3" / parsed.yyyymm
     return layout.exports / "v0.3" / project.contract.contract_id / parsed.yyyymm / run_id
+
+
+@inputs_app.command("list")
+def inputs_list_command(
+    period: Annotated[str, typer.Argument(help="Período YYYY-MM, YYYYMM o YYMM.")],
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz operacional que contiene config, inputs y data.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    contract: Annotated[str | None, typer.Option("--contract")] = None,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Muestra rutas esperadas, hashes y faltantes del período."""
+
+    try:
+        report = AppFacade(root, contract=contract).input_inventory(
+            InputInventoryRequest(period=period)
+        )
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
+            )
+        else:
+            console.print(f"[bold red]Inventario de inputs fallido:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    if json_output:
+        typer.echo(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        table = Table(title=f"Inputs operacionales · {report.period}")
+        table.add_column("Estado")
+        table.add_column("Insumo")
+        table.add_column("Destino")
+        table.add_column("SHA-256", overflow="fold")
+        for item in report.items:
+            table.add_row(
+                "PASS" if item.exists else "FALTA",
+                item.label,
+                item.destination,
+                item.sha256 or "—",
+            )
+        console.print(table)
+        console.print(f"Raíz: {report.root}")
+        console.print(f"Siguiente acción: {report.next_action}")
+    raise typer.Exit(code=0 if report.ready else 2)
+
+
+@inputs_app.command("import")
+def inputs_import_command(
+    period: Annotated[str, typer.Argument(help="Período YYYY-MM, YYYYMM o YYMM.")],
+    key: Annotated[str, typer.Option("--key", help="Clave informada por inputs list.")],
+    source: Annotated[
+        Path,
+        typer.Option(
+            "--source",
+            help="Archivo oficial a incorporar.",
+            exists=True,
+            file_okay=True,
+            dir_okay=False,
+            resolve_path=True,
+        ),
+    ],
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz operacional que contiene config, inputs y data.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    contract: Annotated[str | None, typer.Option("--contract")] = None,
+    replace: Annotated[
+        bool, typer.Option("--replace", help="Reemplaza solo con confirmación explícita.")
+    ] = False,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Incorpora un input por hardlink o copia atómica y conserva su SHA-256."""
+
+    try:
+        result = AppFacade(root, contract=contract).import_input(
+            InputImportRequest(
+                period=period,
+                key=key,
+                source=str(source),
+                replace=replace,
+            )
+        )
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
+            )
+        else:
+            console.print(f"[bold red]Importación de input fallida:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    payload = result.to_dict()
+    if json_output:
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        console.print(f"[bold green]Input incorporado:[/bold green] {result.key}")
+        console.print(f"Destino: {result.destination}")
+        console.print(f"Modo: {result.mode}")
+        console.print(f"SHA-256: {result.sha256}")
+        console.print(f"Siguiente acción: {result.inventory.next_action}")
+
+
+@inputs_app.command("sync")
+def inputs_sync_command(
+    source_root: Annotated[
+        Path,
+        typer.Argument(
+            help="Raíz fuente que ya contiene data/raw e inputs por período.",
+            exists=True,
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ],
+    start_period: Annotated[str, typer.Argument(help="Primer período del rango.")],
+    end_period: Annotated[str, typer.Argument(help="Último período del rango.")],
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help="Raíz operacional destino preparada para CLI/GUI.",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = None,
+    contract: Annotated[str | None, typer.Option("--contract")] = None,
+    replace: Annotated[
+        bool, typer.Option("--replace", help="Reemplaza destinos distintos de forma explícita.")
+    ] = False,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Sincroniza un rango completo preservando layout, hashes e idempotencia."""
+
+    try:
+        facade = AppFacade(root, contract=contract)
+        payload = facade.sync_inputs(
+            InputSyncRequest(
+                source_root=source_root,
+                start_period=start_period,
+                end_period=end_period,
+                replace=replace,
+            )
+        )
+    except (MaDvcError, OSError, ValueError) as exc:
+        if json_output:
+            typer.echo(
+                json.dumps({"status": "FAIL", "error": str(exc)}, ensure_ascii=False, indent=2)
+            )
+        else:
+            console.print(f"[bold red]Sincronización de inputs fallida:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    if json_output:
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        console.print(f"Estado: {payload['status']}")
+        imported = payload.get("imported")
+        reused = payload.get("reused")
+        missing = payload.get("missing")
+        if not isinstance(imported, list):
+            raise RuntimeError("Respuesta inválida de inputs sync: imported no es una lista.")
+        if not isinstance(reused, list):
+            raise RuntimeError("Respuesta inválida de inputs sync: reused no es una lista.")
+        if not isinstance(missing, list):
+            raise RuntimeError("Respuesta inválida de inputs sync: missing no es una lista.")
+        console.print(f"Importados: {len(imported)}")
+        console.print(f"Reutilizados: {len(reused)}")
+        if missing:
+            console.print("[bold red]Faltantes:[/bold red]")
+            for item in missing:
+                console.print(f"- {item}")
+    raise typer.Exit(code=0 if payload["status"] == "PASS" else 2)
 
 
 @contracts_app.command("list")

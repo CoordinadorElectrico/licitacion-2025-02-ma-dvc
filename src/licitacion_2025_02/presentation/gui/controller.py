@@ -52,6 +52,8 @@ class GuiController:
         contract_id: str | None = None,
         period: str | None = None,
         end_period: str | None = None,
+        force_recalculation: bool | None = None,
+        resume_range: bool | None = None,
     ) -> None:
         self._set(
             replace(
@@ -59,6 +61,14 @@ class GuiController:
                 contract_id=contract_id if contract_id is not None else self.state.contract_id,
                 period=period if period is not None else self.state.period,
                 end_period=end_period if end_period is not None else self.state.end_period,
+                force_recalculation=(
+                    force_recalculation
+                    if force_recalculation is not None
+                    else self.state.force_recalculation
+                ),
+                resume_range=(
+                    resume_range if resume_range is not None else self.state.resume_range
+                ),
             )
         )
 
@@ -98,15 +108,26 @@ class GuiController:
         diagnostics = await self._safe_invoke(
             GuiOperation.DOCTOR, {"contract_id": self.state.contract_id}
         )
+        inputs = await self._safe_invoke(GuiOperation.INPUTS_LIST, {"period": self.state.period})
         self._set(
             replace(
                 self.state,
                 contracts=_items(contracts),
                 runs=_items(runs),
                 diagnostics=diagnostics,
-                next_action=_next_action(runs, diagnostics),
+                input_inventory=inputs,
+                input_items=_items(inputs),
+                next_action=_next_action(runs, diagnostics, inputs),
             )
         )
+
+    async def refresh_inputs(self) -> Mapping[str, Any]:
+        result = await self.perform(
+            GuiOperation.INPUTS_LIST,
+            {"period": self.state.period},
+        )
+        self.navigate(GuiRoute.INPUTS)
+        return result
 
     async def perform(
         self, operation: GuiOperation, payload: Mapping[str, Any] | None = None
@@ -225,6 +246,14 @@ class GuiController:
         }
         if operation is GuiOperation.CONTRACTS_LIST:
             updates["contracts"] = _items(result)
+        elif operation in {GuiOperation.INPUTS_LIST, GuiOperation.INPUTS_IMPORT}:
+            inventory = (
+                result.get("inventory") if operation is GuiOperation.INPUTS_IMPORT else result
+            )
+            if isinstance(inventory, Mapping):
+                updates["input_inventory"] = inventory
+                updates["input_items"] = _items(inventory)
+                updates["next_action"] = str(inventory.get("next_action") or "Ejecutar preflight")
         elif operation is GuiOperation.RUNS_LIST:
             updates["runs"] = _items(result)
         elif operation is GuiOperation.RUNS_SHOW:
@@ -260,7 +289,13 @@ def _items(payload: Mapping[str, Any]) -> tuple[Mapping[str, Any], ...]:
     return ()
 
 
-def _next_action(runs: Mapping[str, Any], diagnostics: Mapping[str, Any]) -> str:
+def _next_action(
+    runs: Mapping[str, Any],
+    diagnostics: Mapping[str, Any],
+    inputs: Mapping[str, Any] | None = None,
+) -> str:
+    if inputs is not None and not bool(inputs.get("ready", False)):
+        return "Importar insumos faltantes"
     if str(diagnostics.get("status", "PASS")).upper() in {"FAIL", "ERROR", "INVALID"}:
         return "Resolver diagnóstico"
     items = _items(runs)

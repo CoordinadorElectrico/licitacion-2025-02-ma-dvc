@@ -8,6 +8,7 @@ from enum import StrEnum
 
 class GuiRoute(StrEnum):
     HOME = "/"
+    INPUTS = "/inputs"
     EXECUTE = "/execute"
     PROGRESS = "/progress"
     RUNS = "/runs"
@@ -28,6 +29,13 @@ class NavigationItem:
 
 NAVIGATION: tuple[NavigationItem, ...] = (
     NavigationItem(GuiRoute.HOME, "Inicio", "HOME_OUTLINED", "HOME", "Resumen operacional"),
+    NavigationItem(
+        GuiRoute.INPUTS,
+        "Insumos",
+        "DRIVE_FOLDER_UPLOAD_OUTLINED",
+        "DRIVE_FOLDER_UPLOAD",
+        "Archivos mensuales y semestrales",
+    ),
     NavigationItem(
         GuiRoute.EXECUTE,
         "Ejecutar",

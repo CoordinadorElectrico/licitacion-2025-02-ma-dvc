@@ -19,6 +19,7 @@ from licitacion_2025_02._version import display_version
         ("0.4.0", "0.4.0"),
         ("0.4.9", "0.4.9"),
         ("0.4.10", "0.4.10"),
+        ("0.5.0", "0.5.0"),
     ],
 )
 def test_display_version(package_version: str, expected: str) -> None:
@@ -34,4 +35,4 @@ def test_installed_version_uses_fallback_when_metadata_is_unavailable(
 
     monkeypatch.setattr(version_module, "version", raise_package_not_found)
 
-    assert version_module.installed_version() == "0.4.10"
+    assert version_module.installed_version() == "0.5.0rc1"

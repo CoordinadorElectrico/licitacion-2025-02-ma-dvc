@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import runpy
 import sys
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from ...application.project_configuration import load_project_configuration
+from ...infrastructure.operational_root import prepare_operational_root
 from ...infrastructure.workspace import (
     WORKSPACE_ENV,
     assert_workspace_separated,
@@ -77,24 +79,26 @@ def portable_health_check(root: Path) -> dict[str, Any]:
         PORTABLE_MARKER: marker.is_file() or source_mode,
     }
 
-    configuration_status = "PASS"
-    configuration_error: str | None = None
-    try:
-        load_project_configuration(portable_root)
-    except Exception as exc:  # el reporte debe conservar el diagnóstico completo
-        configuration_status = "FAIL"
-        configuration_error = str(exc)
-
     workspace_status = "PASS"
     workspace_error: str | None = None
     workspace_root = ""
+    operational_root = portable_root
     try:
         workspace = resolve_workspace(environment=dict(os.environ)).prepare()
         assert_workspace_separated(portable_root, workspace)
         workspace_root = str(workspace.root)
+        operational_root = prepare_operational_root(portable_root, workspace_root=workspace.root)
     except Exception as exc:
         workspace_status = "FAIL"
         workspace_error = str(exc)
+
+    configuration_status = "PASS"
+    configuration_error: str | None = None
+    try:
+        load_project_configuration(operational_root)
+    except Exception as exc:  # el reporte debe conservar el diagnóstico completo
+        configuration_status = "FAIL"
+        configuration_error = str(exc)
 
     checks_pass = (
         gui_report.get("status") == "PASS"
@@ -108,6 +112,7 @@ def portable_health_check(root: Path) -> dict[str, Any]:
         "status": "PASS" if checks_pass else "FAIL",
         "mode": "source" if source_mode else "portable",
         "portable_root": str(portable_root),
+        "operational_root": str(operational_root),
         "executable": sys.executable,
         "python_runtime": sys.version.split()[0],
         "gui": gui_report,
@@ -141,6 +146,28 @@ def _write_report(path: Path, report: Mapping[str, Any]) -> None:
     )
 
 
+def run_worker_script(script: Path, arguments: list[str]) -> int:
+    """Ejecuta un step Python dentro del runtime embebido del EXE portable."""
+
+    resolved = script.expanduser().resolve()
+    if not resolved.is_file() or resolved.suffix.casefold() != ".py":
+        raise FileNotFoundError(f"No existe el script worker portable: {resolved}")
+    previous_argv = sys.argv[:]
+    try:
+        sys.argv = [str(resolved), *arguments]
+        runpy.run_path(str(resolved), run_name="__main__")
+    except SystemExit as exc:
+        if exc.code is None:
+            return 0
+        if isinstance(exc.code, int):
+            return exc.code
+        print(str(exc.code), file=sys.stderr)
+        return 1
+    finally:
+        sys.argv = previous_argv
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="MA/DVC Windows portable")
     parser.add_argument("--root", type=Path, default=None)
@@ -156,7 +183,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args, _unknown = build_parser().parse_known_args(argv)
+    args, unknown = build_parser().parse_known_args(argv)
+    if unknown and Path(unknown[0]).suffix.casefold() == ".py":
+        return run_worker_script(Path(unknown[0]), unknown[1:])
     root = resolve_portable_root(args.root)
     environment_check = os.environ.get(PORTABLE_CHECK_ENV, "").strip()
     report_path = args.portable_check or (Path(environment_check) if environment_check else None)
@@ -165,7 +194,8 @@ def main(argv: list[str] | None = None) -> int:
         _write_report(report_path, report)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0 if report["status"] == "PASS" else 1
-    _run_flet(root, web=args.web)
+    operational_root = prepare_operational_root(root)
+    _run_flet(operational_root, web=args.web)
     return 0
 
 
@@ -177,4 +207,5 @@ __all__ = [
     "main",
     "portable_health_check",
     "resolve_portable_root",
+    "run_worker_script",
 ]

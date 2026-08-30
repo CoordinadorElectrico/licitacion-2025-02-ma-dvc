@@ -37,6 +37,7 @@ class ViewTone(StrEnum):
 
 class ScreenId(StrEnum):
     HOME = "home"
+    INPUTS = "inputs"
     EXECUTE = "execute"
     RUNS = "runs"
     RESULTS = "results"
@@ -65,6 +66,13 @@ class NavigationViewModel(ViewModel):
         return cls(
             primary=(
                 NavigationDestinationViewModel(ScreenId.HOME, "/", "Inicio", "home", "primary"),
+                NavigationDestinationViewModel(
+                    ScreenId.INPUTS,
+                    "/inputs",
+                    "Insumos",
+                    "drive_folder_upload",
+                    "primary",
+                ),
                 NavigationDestinationViewModel(
                     ScreenId.EXECUTE,
                     "/execute",
@@ -481,6 +489,44 @@ class ConfigurationViewModel(ViewModel):
 
 
 @dataclass(frozen=True, slots=True)
+class InputRequirementViewModel(ViewModel):
+    key: str
+    label: str
+    destination: str
+    path: str
+    extensions: tuple[str, ...]
+    category: str
+    required: bool
+    exists: bool
+    size_bytes: int | None
+    sha256: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class InputInventoryViewModel(ViewModel):
+    status: str
+    period: str
+    root: str
+    items: tuple[InputRequirementViewModel, ...]
+    missing: tuple[str, ...]
+    ready: bool
+    next_action: str
+
+
+@dataclass(frozen=True, slots=True)
+class InputImportViewModel(ViewModel):
+    status: str
+    period: str
+    key: str
+    source: str
+    destination: str
+    mode: str
+    size_bytes: int
+    sha256: str
+    inventory: InputInventoryViewModel
+
+
+@dataclass(frozen=True, slots=True)
 class ApplicationShellViewModel(ViewModel):
     application: str
     title: str
@@ -534,6 +580,9 @@ __all__ = [
     "FinalizeRangeViewModel",
     "FinalizeRunViewModel",
     "IncidentViewModel",
+    "InputImportViewModel",
+    "InputInventoryViewModel",
+    "InputRequirementViewModel",
     "NavigationDestinationViewModel",
     "NavigationViewModel",
     "OfferPointViewModel",

@@ -34,6 +34,7 @@ def test_navigation_defines_product_routes_without_flet_types() -> None:
 
     assert [item.route for item in navigation.primary] == [
         "/",
+        "/inputs",
         "/execute",
         "/runs",
         "/results",

@@ -457,3 +457,82 @@ def test_facade_maps_performance_finalization_and_doctor(
     assert finalized.package_path == "C:/package.zip"
     assert range_result.range_package_path == "C:/range.zip"
     assert doctor.status == "WARNING"
+
+
+def test_facade_maps_input_inventory_and_import(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        facade_module,
+        "operational_input_inventory",
+        lambda root, period: {
+            "status": "PASS",
+            "period": "202607",
+            "root": Path(root).as_posix(),
+            "items": [
+                {
+                    "key": "cmg_15min",
+                    "label": "CMg",
+                    "destination": "data/raw/202607/cmg/cmg2607.csv",
+                    "path": "C:/runtime/data/raw/202607/cmg/cmg2607.csv",
+                    "extensions": ["csv"],
+                    "category": "Mensual",
+                    "required": True,
+                    "exists": True,
+                    "size_bytes": 10,
+                    "sha256": "a" * 64,
+                }
+            ],
+            "missing": [],
+            "ready": True,
+            "next_action": "Ejecutar preflight",
+        },
+    )
+    monkeypatch.setattr(
+        facade_module,
+        "import_operational_input",
+        lambda *args, **kwargs: SimpleNamespace(
+            key="cmg_15min",
+            source="C:/source.csv",
+            destination="C:/runtime/cmg.csv",
+            mode="COPY",
+            size_bytes=10,
+            sha256="a" * 64,
+        ),
+    )
+    monkeypatch.setattr(
+        facade_module,
+        "sync_operational_inputs",
+        lambda *args, **kwargs: SimpleNamespace(
+            to_dict=lambda: {
+                "status": "PASS",
+                "imported": [{"key": "cmg_15min"}],
+                "reused": [],
+                "missing": [],
+            }
+        ),
+    )
+
+    facade = _facade(tmp_path)
+    inventory = facade.input_inventory(facade_module.InputInventoryRequest("2026-07"))
+    imported = facade.import_input(
+        facade_module.InputImportRequest(
+            period="2026-07",
+            key="cmg_15min",
+            source="C:/source.csv",
+        )
+    )
+    synced = facade.sync_inputs(
+        facade_module.InputSyncRequest(
+            source_root=tmp_path / "source",
+            start_period="2026-01",
+            end_period="2026-07",
+        )
+    )
+
+    assert inventory.ready
+    assert inventory.items[0].key == "cmg_15min"
+    assert imported.mode == "COPY"
+    assert imported.inventory.ready
+    assert synced["status"] == "PASS"
