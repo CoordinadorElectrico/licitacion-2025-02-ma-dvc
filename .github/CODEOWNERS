@@ -15,6 +15,10 @@
 /tools/ @AlvaroArteaga
 /.github/workflows/ @AlvaroArteaga
 /templates/ @AlvaroArteaga
+/assets/windows/ @AlvaroArteaga
+/config/distribution/ @AlvaroArteaga
+/tools/build/ @AlvaroArteaga
+/tests/distribution/ @AlvaroArteaga
 
 # Documentación y gobernanza
 /README.md @AlvaroArteaga
