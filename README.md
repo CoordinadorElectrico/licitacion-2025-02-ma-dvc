@@ -152,3 +152,16 @@ uv run --locked ma-dvc-gui
 ```
 
 La aplicación ofrece dashboard, preflight, ejecución mensual o por rango, progreso estructurado, catálogo de corridas, resultados MA/DVC, desglose CNE, finalización, apertura de artefactos y diagnóstico. La CLI continúa disponible sin cambios mediante `ma-dvc`.
+
+## Distribución Windows portable
+
+El producto operativo se entrega como un ZIP `MA-DVC-<versión>-windows-x64.zip`. La carpeta descomprimida contiene `MA-DVC.exe`, runtime embebido, DLL, `data/`, configuración contractual, referencias, plantilla Excel, SBOM, provenance y checksums. El operador inicia por doble clic y no necesita Python, uv, Git, PowerShell, privilegios administrativos ni el repositorio.
+
+```bat
+uv run --locked python -m tools.build.windows_portable --clean
+uv run --locked python -m tools.build.verify_portable --archive "<ZIP>"
+uv run --locked python -m tools.build.portable_smoke --archive "<ZIP>"
+uv run --locked python -m tools.build.consume_ci_artifact --artifact "<ARTIFACT_ACTIONS.zip>" --output-dir "<DESTINO>"
+```
+
+Los insumos mensuales permanecen externos. El ZIP y su sidecar `.sha256.txt` se distribuyen juntos; la firma Authenticode y Microsoft Defender son gates obligatorios del candidato final de release.
