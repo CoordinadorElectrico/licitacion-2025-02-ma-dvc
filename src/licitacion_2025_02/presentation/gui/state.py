@@ -51,6 +51,8 @@ class GuiState:
     contract_id: str = "licitacion_2025_02"
     period: str = "2026-06"
     end_period: str = "2026-06"
+    force_recalculation: bool = False
+    resume_range: bool = False
     selected_run_id: str = ""
     operation: str = ""
     operation_phase: OperationPhase = OperationPhase.IDLE
@@ -59,6 +61,8 @@ class GuiState:
     stages: tuple[StageState, ...] = ()
     logs: tuple[str, ...] = ()
     incidents: tuple[IncidentState, ...] = ()
+    input_inventory: Mapping[str, Any] = field(default_factory=dict)
+    input_items: tuple[Mapping[str, Any], ...] = ()
     contracts: tuple[Mapping[str, Any], ...] = ()
     runs: tuple[Mapping[str, Any], ...] = ()
     selected_run: Mapping[str, Any] = field(default_factory=dict)

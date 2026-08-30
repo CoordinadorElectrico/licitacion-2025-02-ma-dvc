@@ -176,3 +176,7 @@ Conservar dentro de `runs/_published` las publicaciones históricas y el puntero
 El software y el paquete aportan trazabilidad y reproducibilidad. No constituyen por sí mismos un pronunciamiento regulatorio ni reemplazan la aprobación que corresponda a CNE, Coordinador u otra autoridad.
 
 La distribución se rige por [NOTICE.md](../NOTICE.md). La replicación se documenta en [REPLICABILIDAD_EXTERNA.md](REPLICABILIDAD_EXTERNA.md).
+
+## Publicación desde GUI y CLI
+
+La pantalla **Publicar** y `ma-dvc finalize run` ejecutan el mismo servicio idempotente. La corrida técnica no se modifica: validación, performance, elegibilidad, publicación y package son registros separados. El catálogo conserva simultáneamente `latest`, `current` y `published`, por lo que un recálculo no desplaza automáticamente la publicación vigente.

@@ -118,3 +118,7 @@ _benchmarks/
 
 # Paquetes oficiales reproducibles generados desde runs/_published.
 /packages/
+
+# Evidencia local UAT y staging de assets de release.
+_uat/
+_release/

@@ -62,3 +62,10 @@ def test_controller_loads_runs_and_contractual_results() -> None:
         assert controller.state.cne_rows[0]["dvc_total_usd"] == "1"
 
     asyncio.run(scenario())
+
+
+def test_controller_updates_recalculation_and_resume_options() -> None:
+    controller = GuiController(FakeBridge())  # type: ignore[arg-type]
+    controller.set_execution_fields(force_recalculation=True, resume_range=True)
+    assert controller.state.force_recalculation is True
+    assert controller.state.resume_range is True

@@ -172,7 +172,7 @@ Versionado independiente por artefacto. La versión de la aplicación no reempla
 
 ### Release
 
-Para publicar `v0.4.0` se exige:
+Para publicar `v0.5.0` se exige:
 
 ```text
 [ ] Fase documental y gobernanza cerrada
@@ -296,3 +296,7 @@ Deben resolverse antes de una publicación abierta o entrega generalizada del re
 ```
 
 Mientras estén pendientes, se mantiene el aviso restrictivo de `NOTICE.md`.
+
+## Release `v0.5.0`
+
+La auditoría final cubre `v0.4.10..release_sha`. La rama `release/v0.5.0` admite únicamente fixes de UAT, metadata, documentación y evidencia sanitizada. La distribución asociada a la GitHub Release debe provenir del tag, tener checksum externo, SBOM, provenance, antivirus PASS y firma Authenticode o excepción institucional explícita.

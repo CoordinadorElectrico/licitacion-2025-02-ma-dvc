@@ -108,6 +108,72 @@ def build_desktop_app(
     def execute(operation: GuiOperation, payload: Mapping[str, Any]) -> None:
         spawn(lambda: controller.perform(operation, payload))
 
+    async def pick_input_file(requirement: Mapping[str, Any]) -> None:
+        raw_extensions = requirement.get("extensions")
+        extensions = (
+            [str(value).lstrip(".") for value in raw_extensions]
+            if isinstance(raw_extensions, (list, tuple))
+            else None
+        )
+        files = await ft.FilePicker().pick_files(
+            dialog_title=f"Seleccionar {requirement.get('label') or requirement.get('key')}",
+            file_type=ft.FilePickerFileType.CUSTOM if extensions else ft.FilePickerFileType.ANY,
+            allowed_extensions=extensions,
+            allow_multiple=False,
+        )
+        if not files:
+            return
+        source = getattr(files[0], "path", None)
+        if not source:
+            raise RuntimeError("La selección de archivos local no está disponible en modo web.")
+        payload = {
+            "period": controller.state.period,
+            "key": str(requirement.get("key") or ""),
+            "source": str(source),
+            "replace": bool(requirement.get("exists", False)),
+        }
+
+        if not payload["replace"]:
+            await controller.perform(GuiOperation.INPUTS_IMPORT, payload)
+            return
+
+        dialog: Any | None = None
+
+        def close_dialog() -> None:
+            if dialog is None:
+                return
+            if hasattr(page, "close"):
+                page.close(dialog)
+            else:
+                dialog.open = False
+                page.update()
+
+        def confirm(_: Any) -> None:
+            close_dialog()
+            spawn(lambda: controller.perform(GuiOperation.INPUTS_IMPORT, payload))
+
+        def cancel(_: Any) -> None:
+            close_dialog()
+
+        dialog = ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Confirmar reemplazo"),
+            content=ft.Text(
+                "Ya existe un archivo distinto en la ruta canónica. "
+                "El reemplazo quedará registrado con un nuevo SHA-256."
+            ),
+            actions=[
+                ft.TextButton("Cancelar", on_click=cancel),
+                ft.FilledButton("Reemplazar", on_click=confirm),
+            ],
+        )
+        if hasattr(page, "open"):
+            page.open(dialog)
+        else:
+            page.dialog = dialog
+            dialog.open = True
+            page.update()
+
     callbacks = ViewCallbacks(
         navigate=navigate,
         execute=execute,
@@ -115,9 +181,15 @@ def build_desktop_app(
         set_contract=lambda value: controller.set_execution_fields(contract_id=value),
         set_period=lambda value: controller.set_execution_fields(period=value),
         set_end_period=lambda value: controller.set_execution_fields(end_period=value),
+        set_force_recalculation=lambda value: controller.set_execution_fields(
+            force_recalculation=value
+        ),
+        set_resume_range=lambda value: controller.set_execution_fields(resume_range=value),
         select_run=controller.select_run,
         set_filter=controller.set_filter,
         set_table_page=controller.set_table_page,
+        pick_input=lambda requirement: spawn(lambda: pick_input_file(requirement)),
+        refresh_inputs=lambda: spawn(controller.refresh_inputs),
     )
 
     def render(state: GuiState) -> None:

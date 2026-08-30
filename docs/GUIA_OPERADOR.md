@@ -34,9 +34,14 @@ En Windows use exclusivamente CMD. El CLI inicializa UTF-8 estricto y no requier
 
 ### 3.1 Interfaces operacionales
 
-La CLI `ma-dvc` permanece disponible y soportada para automatización, soporte y operación avanzada. La aplicación gráfica utilizará exactamente los mismos casos de uso mediante `AppFacade`; no sustituirá la CLI, no la invocará como proceso hijo y no implementará un cálculo alternativo.
+`v0.5.0` ofrece dos interfaces soportadas sobre la misma `AppFacade`:
 
-Durante la implementación visual, los comandos de esta guía continúan siendo el procedimiento operacional completo. El contrato de pantallas y navegación está en [Experiencia de usuario y contrato de presentación](GUI_UX.md).
+- **GUI Flet portable** para ingreso de insumos, preflight, ejecución, progreso, historial, resultados, publicación y diagnóstico;
+- **CLI `ma-dvc`** para automatización, soporte, operación avanzada y reproducción exacta.
+
+La GUI no invoca la CLI como proceso hijo y ninguna presentación contiene fórmulas económicas. Consulte [Inicio rápido para operadores](INICIO_RAPIDO.md) y [Experiencia de usuario](GUI_UX.md).
+
+En modo portable, el bundle del producto se conserva intacto. Código y recursos se materializan en `%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc\runtime\0.5.0`; inputs mensuales y semestrales se incorporan allí mediante la pantalla **Insumos**. Runs, packages, logs y exportaciones permanecen en el workspace externo.
 ## 4. Instalación y comprobación
 
 ```bat
@@ -353,3 +358,26 @@ La cancelación es cooperativa: la solicitud se respeta en el siguiente punto se
 La distribución soporta Windows x64 y no requiere Python, uv, Git, PowerShell ni elevación. El workspace se crea fuera de la aplicación bajo `%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc`, salvo que `MA_DVC_WORKSPACE` defina otra carpeta. Si se mueve el producto, debe trasladarse la carpeta completa, incluidas DLL y `data/`.
 
 El artifact descargado desde GitHub Actions se valida y desempaqueta desde CMD con `python -m tools.build.consume_ci_artifact`; el resultado útil queda en la subcarpeta `delivery`, junto al sidecar SHA-256 y la evidencia del build.
+
+## 18. Ingreso auditable de insumos
+
+Antes de ejecutar un período, use la pantalla **Insumos** o los comandos:
+
+```bat
+ma-dvc inputs sync "<raíz-fuente>" 2026-01 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
+ma-dvc inputs list 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
+ma-dvc inputs import 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02 --key <clave> --source "<archivo>"
+```
+
+`inputs sync` recorre un rango, deduplica los insumos semestrales y conserva el mismo contrato idempotente. El inventario declara ruta canónica, extensión, tamaño y SHA-256. El ingreso reutiliza un archivo idéntico, intenta hardlink en el mismo volumen y usa copia atómica como fallback. Un archivo distinto no se reemplaza sin confirmación explícita. La corrida posterior inmoviliza sus inputs en el snapshot de contenido.
+
+Para julio–diciembre se requieren además los tres insumos semestrales `YYYYS2`. No continúe mientras el inventario esté `BLOCKED`.
+
+## 19. Histórico y recálculo
+
+Cada ejecución crea un `run_id` inmutable. En CLI, `--force` recalcula en una corrida nueva y conserva la anterior. En GUI, **Recalcular desde cero** expone el mismo contrato; **Reanudar rango** usa checkpoints y no repite meses completos. El catálogo muestra DVC total, versión, commit, estados de lifecycle y rutas. `current`, `latest` y `published` son índices JSON auditables.
+
+```bat
+ma-dvc runs list 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
+ma-dvc runs use 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02 --run <run_id>
+```

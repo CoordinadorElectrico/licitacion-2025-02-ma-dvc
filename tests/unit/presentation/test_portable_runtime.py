@@ -97,3 +97,28 @@ def test_portable_main_accepts_environment_health_check(
     assert exit_code == 0
     assert json.loads(report_path.read_text(encoding="utf-8")) == expected
     assert json.loads(capsys.readouterr().out) == expected
+
+
+def test_worker_script_executes_inside_portable_runtime(tmp_path: Path) -> None:
+    output = tmp_path / "worker.json"
+    script = tmp_path / "worker.py"
+    script.write_text(
+        "import json, pathlib, sys\n"
+        "pathlib.Path(sys.argv[1]).write_text(json.dumps(sys.argv[2:]), encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+
+    exit_code = portable.main([str(script), str(output), "áéíóú", "argumento con espacios"])
+
+    assert exit_code == 0
+    assert json.loads(output.read_text(encoding="utf-8")) == [
+        "áéíóú",
+        "argumento con espacios",
+    ]
+
+
+def test_worker_script_propagates_system_exit(tmp_path: Path) -> None:
+    script = tmp_path / "worker.py"
+    script.write_text("raise SystemExit(7)\n", encoding="utf-8")
+
+    assert portable.run_worker_script(script, []) == 7

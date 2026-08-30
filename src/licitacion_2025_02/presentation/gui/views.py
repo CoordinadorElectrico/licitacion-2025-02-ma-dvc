@@ -29,14 +29,19 @@ class ViewCallbacks:
     set_contract: Callable[[str], None]
     set_period: Callable[[str], None]
     set_end_period: Callable[[str], None]
+    set_force_recalculation: Callable[[bool], None]
+    set_resume_range: Callable[[bool], None]
     select_run: Callable[[str], None]
     set_filter: Callable[[str], None]
     set_table_page: Callable[[int], None]
+    pick_input: Callable[[Mapping[str, Any]], None]
+    refresh_inputs: Callable[[], None]
 
 
 def build_content(ft: Any, state: GuiState, callbacks: ViewCallbacks) -> Any:
     builders = {
         GuiRoute.HOME: _dashboard,
+        GuiRoute.INPUTS: _inputs,
         GuiRoute.EXECUTE: _execute,
         GuiRoute.PROGRESS: _progress,
         GuiRoute.RUNS: _runs,
@@ -198,6 +203,133 @@ def _dashboard(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
     )
 
 
+def _inputs(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
+    inventory = state.input_inventory
+    ready = bool(inventory.get("ready", False))
+    status = str(inventory.get("status") or "BLOCKED")
+    root = str(inventory.get("root") or "—")
+    controls: list[Any] = [
+        section_card(
+            ft,
+            ft.Column(
+                [
+                    _section_header(
+                        ft,
+                        "Período e inventario",
+                        "Los archivos se incorporan a la raíz operacional; las corridas se guardan en el workspace externo.",
+                        "DRIVE_FOLDER_UPLOAD",
+                    ),
+                    ft.Row(
+                        [
+                            ft.TextField(
+                                label="Período",
+                                value=state.period,
+                                width=180,
+                                on_change=lambda event: cb.set_period(str(event.control.value)),
+                            ),
+                            ft.FilledButton(
+                                "Actualizar inventario",
+                                icon=icon(ft, "REFRESH"),
+                                on_click=lambda _: cb.refresh_inputs(),
+                            ),
+                            status_badge(ft, "LISTO" if ready else status, status),
+                        ],
+                        wrap=True,
+                    ),
+                    ft.Text(f"Raíz operacional: {root}", size=12, selectable=True),
+                    ft.Text(
+                        "Seleccione cada archivo oficial. La importación conserva SHA-256 y nunca reemplaza silenciosamente un archivo distinto.",
+                        size=12,
+                        color=PALETTE.ink_muted,
+                    ),
+                ],
+                spacing=SPACE.md,
+            ),
+        )
+    ]
+
+    if not state.input_items:
+        controls.append(
+            section_card(
+                ft,
+                ft.Text(
+                    "Actualice el inventario para ver los insumos requeridos.",
+                    color=PALETTE.ink_muted,
+                ),
+            )
+        )
+    for item in state.input_items:
+        exists = bool(item.get("exists", False))
+        extensions = item.get("extensions")
+        extension_text = (
+            ", ".join(map(str, extensions)) if isinstance(extensions, (list, tuple)) else ""
+        )
+        detail = str(item.get("destination") or item.get("path") or "")
+        sha = str(item.get("sha256") or "—")
+        controls.append(
+            section_card(
+                ft,
+                ft.Row(
+                    [
+                        ft.Container(
+                            ft.Icon(
+                                icon(ft, "CHECK_CIRCLE" if exists else "UPLOAD_FILE"),
+                                color=PALETTE.green if exists else PALETTE.electric,
+                            ),
+                            width=44,
+                            height=44,
+                            border_radius=12,
+                            bgcolor=PALETTE.green_container
+                            if exists
+                            else PALETTE.electric_container,
+                            alignment=ft.Alignment.CENTER,
+                        ),
+                        ft.Column(
+                            [
+                                ft.Text(
+                                    str(item.get("label") or item.get("key")),
+                                    weight=ft.FontWeight.W_600,
+                                ),
+                                ft.Text(detail, size=11, selectable=True, color=PALETTE.ink_muted),
+                                ft.Text(
+                                    f"Extensión: {extension_text or '—'} · SHA-256: {sha}",
+                                    size=10,
+                                    selectable=True,
+                                ),
+                            ],
+                            spacing=2,
+                            expand=True,
+                        ),
+                        status_badge(
+                            ft, "DISPONIBLE" if exists else "FALTA", "PASS" if exists else "WARNING"
+                        ),
+                        ft.OutlinedButton(
+                            "Reemplazar" if exists else "Seleccionar archivo",
+                            icon=icon(ft, "FOLDER_OPEN"),
+                            on_click=lambda _, selected=item: cb.pick_input(selected),
+                        ),
+                    ],
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
+            )
+        )
+
+    if ready:
+        controls.append(
+            ft.FilledButton(
+                "Continuar a preflight",
+                icon=icon(ft, "ARROW_FORWARD"),
+                on_click=lambda _: cb.navigate(GuiRoute.EXECUTE),
+            )
+        )
+    return _page(
+        ft,
+        "Insumos",
+        "Ingreso auditable de archivos mensuales y semestrales sin editar rutas manualmente.",
+        controls,
+    )
+
+
 def _execute(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
     form = section_card(
         ft,
@@ -234,6 +366,30 @@ def _execute(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                     ],
                     spacing=SPACE.md,
                     run_spacing=SPACE.md,
+                ),
+                ft.Row(
+                    [
+                        ft.Checkbox(
+                            label="Recalcular desde cero (ignorar caché)",
+                            value=state.force_recalculation,
+                            disabled=state.busy,
+                            on_change=lambda event: cb.set_force_recalculation(
+                                bool(event.control.value)
+                            ),
+                        ),
+                        ft.Checkbox(
+                            label="Reanudar rango sin repetir meses completos",
+                            value=state.resume_range,
+                            disabled=state.busy or state.period == state.end_period,
+                            on_change=lambda event: cb.set_resume_range(bool(event.control.value)),
+                        ),
+                    ],
+                    wrap=True,
+                ),
+                ft.Text(
+                    "Recalcular crea una corrida nueva e inmutable. Reanudar aplica solo a rangos y conserva los meses ya completados.",
+                    size=12,
+                    color=PALETTE.ink_muted,
                 ),
                 ft.Row(
                     [
@@ -789,6 +945,14 @@ def _run_row(ft: Any, row: Mapping[str, Any], cb: ViewCallbacks) -> Any:
     alias_text = (
         ", ".join(map(str, aliases)) if isinstance(aliases, (list, tuple)) else str(aliases)
     )
+    dvc_total = row.get("dvc_total_usd")
+    detail_parts = []
+    if dvc_total not in {None, ""}:
+        detail_parts.append(f"DVC {_money(dvc_total)}")
+    if alias_text:
+        detail_parts.append(alias_text)
+    detail_parts.append(str(row.get("next_action") or "Revisar corrida"))
+    detail_text = " · ".join(detail_parts)
 
     def open_detail(_: Any) -> None:
         cb.select_run(run_id)
@@ -816,7 +980,7 @@ def _run_row(ft: Any, row: Mapping[str, Any], cb: ViewCallbacks) -> Any:
                             selectable=True,
                         ),
                         ft.Text(
-                            alias_text or str(row.get("next_action") or "Sin alias"),
+                            detail_text,
                             size=12,
                             color=PALETTE.ink_muted,
                         ),
@@ -898,6 +1062,8 @@ def _execution_payload(state: GuiState) -> Mapping[str, Any]:
         "period": state.period,
         "start_period": state.period,
         "end_period": state.end_period,
+        "force": state.force_recalculation,
+        "resume": state.resume_range if state.period != state.end_period else False,
     }
 
 

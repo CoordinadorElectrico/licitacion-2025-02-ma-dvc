@@ -424,3 +424,7 @@ No se omite, silencia ni relaja un control para completar una publicación. Si u
 3. corregir la causa;
 4. ejecutar nuevamente los controles afectados;
 5. repetir la evidencia económica cuando el runtime haya cambiado.
+
+## Gate de aceptación `v0.5.0`
+
+La aceptación agrega pruebas de inventario/importación, raíz operacional portable, paridad CLI/GUI, historial inmutable, recálculo de julio, comparación entre corridas, rango/reanudación, build Windows firmado, antivirus, SBOM, provenance y smoke sin entorno de desarrollo. Los controles económicos 2026S1 permanecen sin cambios.

@@ -18,9 +18,13 @@ def _callbacks() -> ViewCallbacks:
         set_contract=lambda value: None,
         set_period=lambda value: None,
         set_end_period=lambda value: None,
+        set_force_recalculation=lambda value: None,
+        set_resume_range=lambda value: None,
         select_run=lambda value: None,
         set_filter=lambda value: None,
         set_table_page=lambda value: None,
+        pick_input=lambda item: None,
+        refresh_inputs=lambda: None,
     )
 
 
@@ -49,3 +53,11 @@ def test_execute_callback_contract_accepts_gui_operation() -> None:
     control = build_content(ft, replace(GuiState(), route=GuiRoute.EXECUTE), callbacks)
     assert control is not None
     assert observed == []
+
+
+def test_execution_options_are_reflected_in_state() -> None:
+    state = GuiState(
+        force_recalculation=True, resume_range=True, period="2026-01", end_period="2026-07"
+    )
+    control = build_content(ft, replace(state, route=GuiRoute.EXECUTE), _callbacks())
+    assert control is not None
