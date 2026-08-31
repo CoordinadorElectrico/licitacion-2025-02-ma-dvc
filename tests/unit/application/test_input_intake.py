@@ -24,12 +24,14 @@ def test_requirements_cover_monthly_and_second_semester_inputs() -> None:
         "balance_norte",
         "balance_sur",
         "asignacion_dx",
+        "losses_annual",
     }
     assert {item.key for item in july} == {
         "cmg_15min",
         "balance_norte",
         "balance_sur",
         "asignacion_dx",
+        "losses_annual",
         "fr_semester",
         "withdrawal_dictionary",
         "purchase_points",
@@ -44,7 +46,7 @@ def test_inventory_blocks_until_all_required_files_exist(tmp_path: Path) -> None
     assert first["ready"] is False
     missing = first["missing"]
     assert isinstance(missing, list)
-    assert len(missing) == 7
+    assert len(missing) == 8
 
     for requirement in requirements_for_period("2026-07"):
         destination = requirement.destination_path(tmp_path)
@@ -126,4 +128,4 @@ def test_sync_inputs_reports_missing_without_partial_success_claim(tmp_path: Pat
 
     assert not report.passed
     assert report.status == "FAIL"
-    assert len(report.missing) == 7
+    assert len(report.missing) == 8

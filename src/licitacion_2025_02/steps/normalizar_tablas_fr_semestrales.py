@@ -12,6 +12,9 @@ from typing import Any, Dict, List, Optional
 
 from openpyxl import load_workbook
 
+from licitacion_2025_02.application.reference_input_validation import (
+    detect_fr_sheet_layout,
+)
 from licitacion_2025_02.application.run_context import utc_now_iso
 from licitacion_2025_02.domain.period import period_ids_full as period_ids
 from licitacion_2025_02.domain.period import semester_id_from_year_month
@@ -91,35 +94,30 @@ def normalize_fr_workbook(
 
         ws = wb[sheet_name]
 
-        try:
-            header = next(ws.iter_rows(min_row=1, max_row=1, values_only=True))
-        except StopIteration:
-            LOGGER.warning("Hoja vacía omitida: %s", sheet_name)
-            hojas_procesadas.append(
-                {
-                    "sheet_name": sheet_name,
-                    "sistema": sistema,
-                    "status": "EMPTY",
-                    "rows_emitted": 0,
-                    "barras_retiro": 0,
-                }
-            )
-            continue
-
-        barras_pto_compra = [
-            str(value).strip() if value is not None else ""
-            for value in header[1:]
-        ]
+        layout = detect_fr_sheet_layout(ws)
+        barras_pto_compra = layout.purchase_columns
 
         rows_emitted_sheet = 0
         barras_retiro_sheet: set[str] = set()
 
-        for row in ws.iter_rows(min_row=2, values_only=True):
+        for row in ws.iter_rows(
+            min_row=layout.header_row + 1,
+            values_only=True,
+        ):
             if not row:
                 empty_rows_omitted += 1
                 continue
 
-            barra_retiro = str(row[0]).strip() if row[0] is not None else ""
+            raw_barra_retiro = (
+                row[layout.withdrawal_column]
+                if layout.withdrawal_column < len(row)
+                else None
+            )
+            barra_retiro = (
+                str(raw_barra_retiro).strip()
+                if raw_barra_retiro is not None
+                else ""
+            )
             if not barra_retiro:
                 empty_rows_omitted += 1
                 continue
@@ -138,7 +136,7 @@ def normalize_fr_workbook(
 
             entries_local: List[Dict[str, Any]] = []
 
-            for idx, barra_pto_compra in enumerate(barras_pto_compra, start=1):
+            for idx, barra_pto_compra in barras_pto_compra:
                 if not barra_pto_compra:
                     blank_pto_compra_headers += 1
                     continue
@@ -187,6 +185,13 @@ def normalize_fr_workbook(
                 "rows_emitted": rows_emitted_sheet,
                 "barras_retiro": len(barras_retiro_sheet),
             }
+        )
+
+    wb.close()
+    if not rows_out:
+        raise ValueError(
+            "[FR_WORKBOOK_EMPTY] El workbook FR no produjo factores utilizables: "
+            f"{workbook_path}"
         )
 
     rows_out.sort(

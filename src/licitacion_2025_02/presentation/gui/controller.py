@@ -8,7 +8,7 @@ from dataclasses import replace
 from typing import Any
 
 from .data_preview import extract_rows
-from .facade_bridge import FacadeBridge, FacadeOperationUnavailable, GuiOperation
+from .facade_bridge import FacadeBridge, GuiOperation
 from .routes import GuiRoute
 from .state import GuiState, IncidentSeverity, IncidentState, OperationPhase, apply_event
 
@@ -100,24 +100,31 @@ class GuiController:
         self._set(replace(self.state, initialized=True))
 
     async def refresh_dashboard(self) -> None:
+        about = await self._safe_invoke(GuiOperation.ABOUT, {})
         contracts = await self._safe_invoke(GuiOperation.CONTRACTS_LIST, {})
         runs = await self._safe_invoke(
             GuiOperation.RUNS_LIST,
             {"period": self.state.period, "contract_id": self.state.contract_id},
         )
-        diagnostics = await self._safe_invoke(
-            GuiOperation.DOCTOR, {"contract_id": self.state.contract_id}
+        doctor = await self._safe_invoke(
+            GuiOperation.DOCTOR,
+            {"period": self.state.period, "contract_id": self.state.contract_id},
         )
-        inputs = await self._safe_invoke(GuiOperation.INPUTS_LIST, {"period": self.state.period})
+        workspace = await self._safe_invoke(GuiOperation.WORKSPACE_SHOW, {})
+        inputs = await self._safe_invoke(
+            GuiOperation.INPUTS_LIST,
+            {"period": self.state.period},
+        )
         self._set(
             replace(
                 self.state,
+                application_info=about,
                 contracts=_items(contracts),
                 runs=_items(runs),
-                diagnostics=diagnostics,
+                diagnostics={"doctor": doctor, "workspace": workspace},
                 input_inventory=inputs,
                 input_items=_items(inputs),
-                next_action=_next_action(runs, diagnostics, inputs),
+                next_action=_next_action(runs, doctor, inputs),
             )
         )
 
@@ -157,6 +164,7 @@ class GuiController:
                     operation_message=f"Ejecutando {operation.value}",
                     progress=0.02,
                     stages=(),
+                    logs=(),
                     incidents=(),
                 )
             )
@@ -213,13 +221,20 @@ class GuiController:
 
     async def load_diagnostics(self) -> None:
         doctor, config, workspace = await asyncio.gather(
-            self._safe_invoke(GuiOperation.DOCTOR, {"contract_id": self.state.contract_id}),
-            self._safe_invoke(GuiOperation.CONFIG_CHECK, {"contract_id": self.state.contract_id}),
+            self._safe_invoke(
+                GuiOperation.DOCTOR,
+                {"period": self.state.period, "contract_id": self.state.contract_id},
+            ),
+            self._safe_invoke(
+                GuiOperation.CONFIG_CHECK,
+                {"contract_id": self.state.contract_id},
+            ),
             self._safe_invoke(GuiOperation.WORKSPACE_SHOW, {}),
         )
         self._set(
             replace(
-                self.state, diagnostics={"doctor": doctor, "config": config, "workspace": workspace}
+                self.state,
+                diagnostics={"doctor": doctor, "config": config, "workspace": workspace},
             )
         )
         self.navigate(GuiRoute.DIAGNOSTICS)
@@ -231,20 +246,43 @@ class GuiController:
             return {"status": "UNAVAILABLE", "operation": operation.value}
         try:
             return await self.bridge.invoke(operation, payload, emit=self._on_event)
-        except (FacadeOperationUnavailable, FileNotFoundError, ValueError, RuntimeError) as exc:
+        except (OSError, ValueError, RuntimeError) as exc:
             return {"status": "WARNING", "operation": operation.value, "message": str(exc)}
 
     def _on_event(self, event: Mapping[str, Any]) -> None:
         self._set(apply_event(self.state, event))
 
     def _set_result(self, operation: GuiOperation, result: Mapping[str, Any]) -> None:
+        failure_sensitive = operation in {
+            GuiOperation.PLAN,
+            GuiOperation.RUN,
+            GuiOperation.RUN_RANGE,
+            GuiOperation.PERFORMANCE_ASSESS,
+            GuiOperation.FINALIZE_RUN,
+            GuiOperation.FINALIZE_RANGE,
+            GuiOperation.DOCTOR,
+            GuiOperation.CONFIG_CHECK,
+        }
+        failed = failure_sensitive and _result_failed(result)
+        message = _result_message(operation, result, failed=failed)
+        progress = max(self.state.progress, 0.02) if failed else 1.0
         updates: dict[str, Any] = {
             "last_result": result,
-            "operation_phase": OperationPhase.COMPLETED,
-            "operation_message": "Operación completada",
-            "progress": 1.0,
+            "operation_phase": OperationPhase.FAILED if failed else OperationPhase.COMPLETED,
+            "operation_message": message,
+            "progress": progress,
         }
-        if operation is GuiOperation.CONTRACTS_LIST:
+
+        if operation is GuiOperation.ABOUT:
+            updates["application_info"] = result
+        elif operation is GuiOperation.PLAN:
+            updates["preflight"] = result
+            updates["next_action"] = (
+                str(result.get("next_action") or "Resolver preflight")
+                if failed
+                else "Ejecutar período"
+            )
+        elif operation is GuiOperation.CONTRACTS_LIST:
             updates["contracts"] = _items(result)
         elif operation in {GuiOperation.INPUTS_LIST, GuiOperation.INPUTS_IMPORT}:
             inventory = (
@@ -262,15 +300,37 @@ class GuiController:
             updates["cne_rows"] = extract_rows(
                 result, "cne_rows", "dvc_cne", "contractual_rows", "rows"
             )
+        elif operation in {GuiOperation.RUN, GuiOperation.RUN_RANGE}:
+            updates["next_action"] = str(
+                result.get("next_action") or ("Revisar falla" if failed else "Revisar corrida")
+            )
         elif operation in {GuiOperation.FINALIZE_RUN, GuiOperation.FINALIZE_RANGE}:
             updates["publications"] = result
-            updates["next_action"] = str(result.get("next_action") or "Abrir package oficial")
+            updates["next_action"] = str(
+                result.get("next_action")
+                or ("Resolver bloqueos" if failed else "Abrir package oficial")
+            )
         elif operation in {
             GuiOperation.DOCTOR,
             GuiOperation.CONFIG_CHECK,
             GuiOperation.WORKSPACE_SHOW,
         }:
             updates["diagnostics"] = result
+
+        if failed:
+            incident = IncidentState(
+                code=_result_code(result),
+                severity=IncidentSeverity.ERROR,
+                message=message,
+                stage=operation.value,
+                action=str(
+                    result.get("next_action")
+                    or "Revise Diagnóstico y el log técnico antes de reintentar."
+                ),
+                evidence_path=_result_evidence_path(result),
+            )
+            updates["incidents"] = (*self.state.incidents, incident)[-50:]
+
         self._set(replace(self.state, **updates))
 
     def _set(self, state: GuiState) -> None:
@@ -287,6 +347,90 @@ def _items(payload: Mapping[str, Any]) -> tuple[Mapping[str, Any], ...]:
     if payload and not {"status", "message", "operation"}.issuperset(payload):
         return (payload,)
     return ()
+
+
+def _result_failed(result: Mapping[str, Any]) -> bool:
+    if result.get("passed") is False:
+        return True
+    for payload in _result_mappings(result):
+        exit_code = payload.get("exit_code")
+        if isinstance(exit_code, int) and exit_code != 0:
+            return True
+        for key in (
+            "status",
+            "calculation_status",
+            "verification_status",
+            "economic_status",
+            "eligibility_status",
+        ):
+            if str(payload.get(key) or "").upper() in {
+                "FAIL",
+                "FAILED",
+                "ERROR",
+                "BLOCKED",
+                "INVALID",
+                "NOT_PUBLICABLE",
+            }:
+                return True
+    return False
+
+
+def _result_message(
+    operation: GuiOperation,
+    result: Mapping[str, Any],
+    *,
+    failed: bool,
+) -> str:
+    if failed:
+        for payload in _result_mappings(result):
+            value = payload.get("error") or payload.get("message")
+            if isinstance(value, str) and value.strip():
+                lines = [line.strip() for line in value.splitlines() if line.strip()]
+                if lines:
+                    return lines[-1]
+        status = _first_status(result)
+        return f"{operation.value} terminó con estado {status or 'FAILED'}."
+    if operation is GuiOperation.PLAN:
+        return f"Preflight {str(result.get('status') or 'PASS').upper()}."
+    return "Operación completada"
+
+
+def _result_mappings(result: Mapping[str, Any]) -> tuple[Mapping[str, Any], ...]:
+    values: list[Mapping[str, Any]] = [result]
+    for key in ("workflow", "manifest", "verification", "record"):
+        value = result.get(key)
+        if isinstance(value, Mapping):
+            values.append(value)
+    return tuple(values)
+
+
+def _first_status(result: Mapping[str, Any]) -> str:
+    for payload in _result_mappings(result):
+        for key in ("calculation_status", "verification_status", "status"):
+            value = payload.get(key)
+            if value:
+                return str(value)
+    return ""
+
+
+def _result_code(result: Mapping[str, Any]) -> str:
+    for payload in _result_mappings(result):
+        value = payload.get("code")
+        if value:
+            return str(value)
+        error = payload.get("error")
+        if isinstance(error, str) and error.startswith("[") and "]" in error:
+            return error[1 : error.index("]")]
+    return "GUI-RESULT-FAILED"
+
+
+def _result_evidence_path(result: Mapping[str, Any]) -> str:
+    for payload in _result_mappings(result):
+        for key in ("run_dir", "manifest_path", "record_path", "path"):
+            value = payload.get(key)
+            if value:
+                return str(value)
+    return ""
 
 
 def _next_action(

@@ -9,6 +9,7 @@ from .._version import __version__, __version_label__
 from ..domain.period import Period, parse_period
 from ..domain.runs import SnapshotMode
 from ..domain.workflow import StageDefinition, WorkflowStage
+from ..infrastructure.system_info import collect_git_metadata
 from ..infrastructure.workspace import (
     WORKSPACE_ENV,
     default_package_root,
@@ -32,6 +33,7 @@ from .lifecycle_service import LifecycleService
 from .monthly_orchestrator import MonthlyOrchestrator, WorkflowPlan, WorkflowRunReport
 from .project_configuration import ProjectConfiguration, load_project_configuration
 from .range_service import RangeExecutionResult, RangeExecutionService
+from .reference_input_validation import assert_reference_inputs_ready
 from .run_catalog import RunCatalogEntry, RunCatalogService
 from .run_service import ImmutableRunResult, ImmutableRunService
 from .view_models import (
@@ -213,6 +215,12 @@ class AppFacade:
     def contract_id(self) -> str:
         return self.project.contract.contract_id
 
+    def replace_event_sink(self, event_sink: EventSink | None) -> EventSink | None:
+        # Permite que la GUI conecte eventos sin ejecutar la CLI.
+        previous = self._event_sink
+        self._event_sink = event_sink
+        return previous
+
     def shell(self) -> ApplicationShellViewModel:
         return ApplicationShellViewModel(
             application=APPLICATION_NAME,
@@ -221,6 +229,25 @@ class AppFacade:
             package_version=__version__,
             navigation=NavigationViewModel.product_default(),
         )
+
+    def about(self) -> dict[str, object]:
+        # Entrega versión, provenance y workspace para la pantalla Acerca de.
+        git = collect_git_metadata(self.project.repo_root)
+        workspace = self.workspace()
+        return {
+            "application": APPLICATION_NAME,
+            "title": APPLICATION_TITLE,
+            "version": __version_label__,
+            "package_version": __version__,
+            "contract_id": self.contract_id,
+            "project_root": self.project.repo_root.as_posix(),
+            "workspace_root": workspace.root,
+            "git_available": git.available,
+            "git_commit": git.commit,
+            "git_short_commit": git.short_commit,
+            "git_branch": git.branch,
+            "git_dirty": git.dirty,
+        }
 
     def list_contracts(self) -> tuple[ContractSummaryViewModel, ...]:
         return tuple(
@@ -305,6 +332,7 @@ class AppFacade:
         publisher = self._publisher("workflow.plan")
         publisher.started("Preparando plan mensual.", period=parsed.yyyymm)
         try:
+            assert_reference_inputs_ready(self.project, parsed)
             plan = MonthlyOrchestrator(
                 self.project,
                 parsed,
@@ -339,6 +367,7 @@ class AppFacade:
             )
 
         try:
+            assert_reference_inputs_ready(self.project, parsed)
             if request.dry_run or request.in_place:
                 orchestrator = MonthlyOrchestrator(
                     self.project,
@@ -434,6 +463,8 @@ class AppFacade:
             )
 
         try:
+            for period in period_positions:
+                assert_reference_inputs_ready(self.project, period)
             result = RangeExecutionService(
                 self.project,
                 runs_root=self.runs_root,

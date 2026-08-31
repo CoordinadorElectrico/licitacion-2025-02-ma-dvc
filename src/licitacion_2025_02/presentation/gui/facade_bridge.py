@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 from collections.abc import Callable, Mapping, MutableMapping
+from contextvars import ContextVar
 from dataclasses import asdict, is_dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import Any, cast, get_type_hints
 
 
 class GuiOperation(StrEnum):
+    ABOUT = "about"
     CONTRACTS_LIST = "contracts.list"
     CONTRACTS_SHOW = "contracts.show"
     INPUTS_LIST = "inputs.list"
@@ -32,8 +34,9 @@ class GuiOperation(StrEnum):
 
 
 _CANDIDATES: Mapping[GuiOperation, tuple[str, ...]] = {
+    GuiOperation.ABOUT: ("about", "shell"),
     GuiOperation.CONTRACTS_LIST: ("contracts_list", "list_contracts"),
-    GuiOperation.CONTRACTS_SHOW: ("contracts_show", "show_contract"),
+    GuiOperation.CONTRACTS_SHOW: ("contracts_show", "show_contract", "contract_detail"),
     GuiOperation.INPUTS_LIST: ("input_inventory", "inputs_list"),
     GuiOperation.INPUTS_IMPORT: ("import_input", "inputs_import"),
     GuiOperation.PLAN: ("plan", "plan_run", "preflight"),
@@ -41,14 +44,14 @@ _CANDIDATES: Mapping[GuiOperation, tuple[str, ...]] = {
     GuiOperation.RUN_RANGE: ("run_range", "execute_range"),
     GuiOperation.RUNS_LIST: ("runs_list", "list_runs"),
     GuiOperation.RUNS_SHOW: ("runs_show", "show_run"),
-    GuiOperation.RUNS_USE: ("runs_use", "use_run"),
-    GuiOperation.RUNS_OPEN: ("runs_open", "open_run"),
+    GuiOperation.RUNS_USE: ("runs_use", "use_run", "select_current"),
+    GuiOperation.RUNS_OPEN: ("runs_open", "open_run", "locate_artifact"),
     GuiOperation.PERFORMANCE_ASSESS: ("performance_assess", "assess_performance"),
     GuiOperation.FINALIZE_RUN: ("finalize_run",),
     GuiOperation.FINALIZE_RANGE: ("finalize_range",),
     GuiOperation.DOCTOR: ("doctor",),
-    GuiOperation.WORKSPACE_SHOW: ("workspace_show", "show_workspace"),
-    GuiOperation.CONFIG_CHECK: ("config_check", "check_config"),
+    GuiOperation.WORKSPACE_SHOW: ("workspace", "workspace_show", "show_workspace"),
+    GuiOperation.CONFIG_CHECK: ("config_check", "check_config", "configuration"),
 }
 
 
@@ -59,6 +62,18 @@ class FacadeOperationUnavailable(RuntimeError):
 class FacadeBridge:
     def __init__(self, facade: Any) -> None:
         self.facade = facade
+        self._emit_context: ContextVar[
+            tuple[Callable[[Mapping[str, Any]], None], asyncio.AbstractEventLoop] | None
+        ] = ContextVar(f"ma_dvc_gui_emit_{id(self)}", default=None)
+        setter = getattr(self.facade, "replace_event_sink", None)
+        if callable(setter):
+            setter(self._dispatch_event)
+
+    def _dispatch_event(self, event: Any) -> None:
+        context = self._emit_context.get()
+        if context is not None:
+            emit, loop = context
+            loop.call_soon_threadsafe(emit, normalize_result(event))
 
     async def invoke(
         self,
@@ -67,15 +82,21 @@ class FacadeBridge:
         *,
         emit: Callable[[Mapping[str, Any]], None] | None = None,
     ) -> Mapping[str, Any]:
-        method = self._resolve(operation)
-        call_args, call_kwargs = self._bind(method, dict(payload or {}), emit)
-        if inspect.iscoroutinefunction(method):
-            result = await method(*call_args, **call_kwargs)
-        else:
-            result = await asyncio.to_thread(method, *call_args, **call_kwargs)
-            if inspect.isawaitable(result):
-                result = await result
-        return normalize_result(result)
+        loop = asyncio.get_running_loop()
+        token = self._emit_context.set((emit, loop) if emit is not None else None)
+        try:
+            method = self._resolve(operation)
+            call_args, call_kwargs = self._bind(method, dict(payload or {}), emit)
+            if inspect.iscoroutinefunction(method):
+                result = await method(*call_args, **call_kwargs)
+            else:
+                result = await asyncio.to_thread(method, *call_args, **call_kwargs)
+                if inspect.isawaitable(result):
+                    result = await result
+            await asyncio.sleep(0)
+            return normalize_result(result)
+        finally:
+            self._emit_context.reset(token)
 
     def supports(self, operation: GuiOperation) -> bool:
         return any(callable(getattr(self.facade, name, None)) for name in _CANDIDATES[operation])
@@ -97,6 +118,10 @@ class FacadeBridge:
     ) -> tuple[tuple[Any, ...], dict[str, Any]]:
         signature = inspect.signature(method)
         parameters = tuple(signature.parameters.values())
+        if "run_id" in payload and "selector" not in payload:
+            payload["selector"] = payload["run_id"]
+        if "contract_id" in payload and "selector" not in payload:
+            payload["selector"] = payload["contract_id"]
         if emit is not None:
             for name in ("event_sink", "emit", "on_event", "progress_sink"):
                 if name in signature.parameters:

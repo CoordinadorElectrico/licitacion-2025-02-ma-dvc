@@ -103,6 +103,7 @@ def extract_perdidas_monthly(
     rows_skipped_invalid_month = 0
     rows_skipped_invalid_factor = 0
     rows_skipped_without_system = 0
+    available_months: set[str] = set()
 
     for row_idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
         rows_read += 1
@@ -129,6 +130,7 @@ def extract_perdidas_monthly(
             continue
 
         rows_with_valid_month += 1
+        available_months.add(mes_cell.strftime("%Y-%m"))
 
         if mes_cell.year != year or mes_cell.month != month:
             continue
@@ -167,6 +169,21 @@ def extract_perdidas_monthly(
                 "sistema": sistema,
                 "factor_perdidas": f"{factor:.12f}",
             }
+        )
+
+    wb.close()
+    target_month = f"{year}-{month:02d}"
+    available = ", ".join(sorted(available_months)) or "ninguno"
+    if rows_matching_month == 0:
+        raise ValueError(
+            "[LOSSES_MONTH_MISSING] El workbook de pérdidas no contiene "
+            f"filas para {target_month}. Períodos disponibles: {available}. "
+            "Reemplace el archivo oficial antes de calcular."
+        )
+    if not rows_out:
+        raise ValueError(
+            "[LOSSES_MONTH_INVALID] Existen filas para "
+            f"{target_month}, pero ninguna contiene sistema y factor válidos."
         )
 
     rows_out.sort(key=lambda item: str(item["sistema"]))
@@ -223,6 +240,7 @@ def extract_perdidas_monthly(
         "factor_max": max(factor_values) if factor_values else None,
         "factor_promedio_simple": sum(factor_values) / len(factor_values) if factor_values else None,
         "diagnostics_count": len(diagnostics),
+        "available_periods": sorted(available_months),
         "metrics": {
             "rows_read": rows_read,
             "rows_with_valid_month": rows_with_valid_month,

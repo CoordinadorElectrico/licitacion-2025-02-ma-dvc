@@ -1,4 +1,4 @@
-"""Ingreso auditable de insumos mensuales y semestrales desde la GUI portable."""
+"""Ingreso auditable de insumos mensuales, semestrales y anuales."""
 
 from __future__ import annotations
 
@@ -136,6 +136,16 @@ def requirements_for_period(period: str | Period) -> tuple[InputRequirement, ...
             destination=(f"inputs/monthly/{yyyymm}/dvc/asignacion_dx/Asignacion DX {yymm}Def.csv"),
             extensions=("csv",),
             category="Mensual",
+        ),
+        InputRequirement(
+            key="losses_annual",
+            label=f"Factores de pérdidas zonales {parsed.year}",
+            destination=(
+                f"inputs/annual/{parsed.year}/dvc/perdidas_zonales/"
+                f"{parsed.year}-ART-Perdidas Zonales.xlsx"
+            ),
+            extensions=("xlsx",),
+            category="Anual",
         ),
     ]
 

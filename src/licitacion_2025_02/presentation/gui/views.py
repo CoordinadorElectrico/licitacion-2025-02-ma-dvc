@@ -330,6 +330,75 @@ def _inputs(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
     )
 
 
+def _preflight_rows(ft: Any, state: GuiState) -> list[Any]:
+    if state.operation == GuiOperation.PLAN.value and state.operation_phase.value == "FAILED":
+        return [
+            _check_row(
+                ft,
+                "Preflight bloqueado",
+                state.operation_message,
+                "FAIL",
+            )
+        ]
+
+    result = state.preflight
+    if not result:
+        return [
+            _check_row(
+                ft,
+                "Configuración contractual",
+                "Se validará al ejecutar preflight",
+                "PENDING",
+            ),
+            _check_row(
+                ft,
+                "Inputs y referencias",
+                "Incluye cobertura semántica de FR y pérdidas",
+                "PENDING",
+            ),
+            _check_row(
+                ft,
+                "Workspace escribible",
+                "Outputs fuera del código fuente",
+                "PENDING",
+            ),
+            _check_row(
+                ft,
+                "Operación única",
+                "No se permiten dos ejecuciones productivas simultáneas",
+                "PASS",
+            ),
+        ]
+
+    status = str(
+        result.get("preflight_status")
+        or result.get("status")
+        or ("PASS" if result.get("passed") is True else "PENDING")
+    ).upper()
+    rows = [
+        _check_row(
+            ft,
+            "Resultado del preflight",
+            "Listo para ejecutar" if status == "PASS" else "Revise los controles bloqueados",
+            status,
+        )
+    ]
+    raw_checks = result.get("preflight_checks")
+    if isinstance(raw_checks, (list, tuple)):
+        for raw in raw_checks:
+            if not isinstance(raw, Mapping):
+                continue
+            rows.append(
+                _check_row(
+                    ft,
+                    str(raw.get("check_id") or "Control"),
+                    str(raw.get("message") or "Sin detalle"),
+                    str(raw.get("status") or "PENDING"),
+                )
+            )
+    return rows
+
+
 def _execute(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
     form = section_card(
         ft,
@@ -428,22 +497,10 @@ def _execute(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                 _section_header(
                     ft,
                     "Controles previos",
-                    "La GUI no oculta precondiciones ni provenance",
+                    "El resultado real del preflight queda visible y bloquea el cálculo",
                     "SECURITY",
                 ),
-                _check_row(
-                    ft, "Configuración contractual", "Validación tipada y hashes efectivos", "PASS"
-                ),
-                _check_row(ft, "Inputs del período", "Se comprueban antes de calcular", "PENDING"),
-                _check_row(
-                    ft, "Workspace escribible", "Outputs fuera del código fuente", "PENDING"
-                ),
-                _check_row(
-                    ft,
-                    "Operación única",
-                    "No se permiten dos ejecuciones productivas simultáneas",
-                    "PASS",
-                ),
+                *_preflight_rows(ft, state),
             ],
             spacing=SPACE.md,
         ),
@@ -531,7 +588,13 @@ def _progress(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                 ft.Container(
                     content=ft.ListView(
                         [
-                            ft.Text(line, size=12, selectable=True, font_family="Consolas")
+                            ft.Text(
+                                line,
+                                size=12,
+                                selectable=True,
+                                font_family="Consolas",
+                                color="#E6EDF3",
+                            )
                             for line in state.logs[-80:]
                         ],
                         spacing=4,
@@ -546,11 +609,39 @@ def _progress(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
             spacing=SPACE.md,
         ),
     )
+    controls: list[Any] = [progress, timeline]
+    if state.incidents:
+        controls.append(
+            section_card(
+                ft,
+                ft.Column(
+                    [
+                        _section_header(
+                            ft,
+                            "Incidencias",
+                            "Errores reales y siguiente acción",
+                            "ERROR_OUTLINE",
+                        ),
+                        *[
+                            _check_row(
+                                ft,
+                                incident.code,
+                                f"{incident.message} Acción: {incident.action}",
+                                incident.severity.value,
+                            )
+                            for incident in state.incidents
+                        ],
+                    ],
+                    spacing=SPACE.md,
+                ),
+            )
+        )
+    controls.append(logs)
     return _page(
         ft,
         "Progreso",
         "Una operación productiva a la vez, sin bloquear la interfaz.",
-        [progress, timeline, logs],
+        controls,
     )
 
 
@@ -845,32 +936,55 @@ def _diagnostics(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
 
 
 def _about(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
-    del state, cb
+    del cb
+    data = state.application_info
+    version = str(data.get("version") or "—")
+    package_version = str(data.get("package_version") or "—")
+    commit = str(data.get("git_short_commit") or data.get("git_commit") or "—")
+    branch = str(data.get("git_branch") or "—")
+    dirty = bool(data.get("git_dirty", False))
     card = section_card(
         ft,
         ft.Column(
             [
                 ft.Icon(icon(ft, "ELECTRIC_BOLT"), size=54, color=PALETTE.electric),
-                ft.Text("MA/DVC · Licitaciones de suministro", size=24, weight=ft.FontWeight.W_700),
                 ft.Text(
-                    "Producto auditable para el cálculo, revisión y publicación mensual.",
+                    "MA/DVC · Licitaciones de suministro",
+                    size=24,
+                    weight=ft.FontWeight.W_700,
+                ),
+                ft.Text(
+                    f"Versión {version} · paquete {package_version}",
                     color=PALETTE.ink_muted,
+                    selectable=True,
                 ),
                 ft.Divider(),
                 _check_row(
-                    ft, "Núcleo compartido", "CLI Typer/Rich y GUI Flet consumen AppFacade", "PASS"
-                ),
-                _check_row(
-                    ft, "Material Design 3", "Sistema visual responsive de escritorio", "PASS"
-                ),
-                _check_row(
                     ft,
-                    "Provenance",
-                    "Versión, commit, configuración e inputs permanecen trazables",
+                    "Núcleo compartido",
+                    "CLI Typer/Rich y GUI Flet consumen AppFacade",
                     "PASS",
                 ),
                 _check_row(
-                    ft, "Autoría", "Commits corporativos bajo identidad humana autorizada", "PASS"
+                    ft,
+                    "Provenance Git",
+                    f"Commit {commit} · rama {branch}",
+                    "WARNING" if dirty else "PASS",
+                ),
+                _check_row(
+                    ft,
+                    "Workspace operacional",
+                    str(data.get("workspace_root") or "No disponible"),
+                    "PASS" if data.get("workspace_root") else "WARNING",
+                ),
+                _mapping_view(
+                    ft,
+                    {
+                        "project_root": data.get("project_root") or "—",
+                        "contract_id": data.get("contract_id") or "—",
+                        "git_commit": data.get("git_commit") or "—",
+                        "git_dirty": dirty,
+                    },
                 ),
             ],
             spacing=SPACE.md,
@@ -878,7 +992,10 @@ def _about(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
         ),
     )
     return _page(
-        ft, "Acerca de", "Arquitectura, seguridad operacional y responsabilidad humana.", [card]
+        ft,
+        "Acerca de",
+        "Versión, commit, workspace y responsabilidad humana.",
+        [card],
     )
 
 

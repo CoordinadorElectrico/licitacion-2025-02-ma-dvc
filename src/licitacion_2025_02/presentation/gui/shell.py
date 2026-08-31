@@ -31,11 +31,6 @@ def build_shell(ft: Any, state: GuiState, content: Any, callbacks: ShellCallback
                     tooltip="Actualizar vista",
                     on_click=lambda _: callbacks.refresh(),
                 ),
-                ft.IconButton(
-                    icon=icon(ft, "LIGHT_MODE" if state.dark_mode else "DARK_MODE"),
-                    tooltip="Cambiar tema",
-                    on_click=lambda _: callbacks.toggle_theme(),
-                ),
             ],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         ),
