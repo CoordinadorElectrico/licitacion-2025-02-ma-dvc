@@ -12,6 +12,7 @@ from ..domain.errors import WorkspaceError
 WORKSPACE_ENV = "MA_DVC_WORKSPACE"
 _VENDOR = "CoordinadorElectrico"
 _PRODUCT = "ma-dvc"
+_WINDOWS_PRODUCT = "MA-DVC"
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,7 +68,7 @@ def default_workspace_root(
             if local_app_data
             else resolved_home / "AppData" / "Local"
         )
-        return (base / _VENDOR / _PRODUCT).resolve()
+        return (base / _WINDOWS_PRODUCT).resolve()
 
     xdg_state = env.get("XDG_STATE_HOME", "").strip()
     base = Path(xdg_state).expanduser() if xdg_state else resolved_home / ".local" / "state"

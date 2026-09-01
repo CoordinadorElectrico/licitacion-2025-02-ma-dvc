@@ -498,7 +498,9 @@ class RunRepository:
         if destination.exists():
             raise ExecutionError(f"La publicación ya existe: {destination}")
         destination.parent.mkdir(parents=True, exist_ok=True)
-        temporary = Path(tempfile.mkdtemp(prefix=f".{record.run_id}.", dir=destination.parent))
+        staging_root = self.publication_root / "_staging"
+        staging_root.mkdir(parents=True, exist_ok=True)
+        temporary = Path(tempfile.mkdtemp(prefix=".p.", dir=staging_root))
         try:
             for name in ("inputs", "intermediate", "outputs", "logs", "validation"):
                 source = source_run / name
@@ -518,7 +520,7 @@ class RunRepository:
                     temporary / "publication_eligibility.json",
                     eligibility.model_dump(mode="json"),
                 )
-            temporary.rename(destination)
+            os.replace(temporary, destination)
             current_payload: dict[str, object] = {
                 "schema_version": "1.0.0",
                 "status": "PUBLISHED",

@@ -681,6 +681,7 @@ class AppFacade:
             self.project,
             request.period,
             runs_root=self.runs_root,
+            package_root=self.package_root,
             minimum_free_gib=request.minimum_free_gib,
         )
         return DoctorViewModel(

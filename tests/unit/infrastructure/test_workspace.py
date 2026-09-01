@@ -22,7 +22,8 @@ def test_windows_default_uses_local_app_data_and_accepts_accents(tmp_path: Path)
         home=tmp_path,
         os_name="nt",
     )
-    assert root == (tmp_path / "Operación á" / "CoordinadorElectrico" / "ma-dvc").resolve()
+    assert root == (tmp_path / "Operación á" / "MA-DVC").resolve()
+    assert "CoordinadorElectrico" not in str(root)
 
 
 def test_environment_override_is_canonical(tmp_path: Path) -> None:

@@ -14,6 +14,7 @@ from ..domain.period import Period, parse_period
 from ..infrastructure.run_repository import RunRepository
 from ..infrastructure.runtime_encoding import runtime_encoding_report
 from ..infrastructure.system_info import collect_git_metadata
+from ..infrastructure.windows_path_policy import assess_windows_path_budget
 from .monthly_workflow import MonthlyWorkflowBuilder
 from .performance_gate import load_performance_budget
 from .project_configuration import ProjectConfiguration
@@ -91,6 +92,7 @@ def run_doctor(
     period: str | Period,
     *,
     runs_root: Path | None = None,
+    package_root: Path | None = None,
     minimum_free_gib: float = 10.0,
 ) -> DoctorReport:
     """Comprueba entorno, insumos y capacidad de snapshot antes de ejecutar."""
@@ -223,29 +225,24 @@ def run_doctor(
         )
     )
 
-    sample_run_path = repository.paths(
-        project.contract.contract_id,
-        parsed.yyyymm,
-        f"{parsed.yyyymm}-YYYYMMDDTHHMMSSZ-abcdef123456",
-    ).run_dir
-    if os.name == "nt" and len(str(sample_run_path)) >= 220:
-        path_status: CheckStatus = "WARNING"
-        path_message = (
-            "La ruta estimada de corrida se aproxima al límite histórico de Windows; "
-            "considere un --runs-dir más corto."
-        )
-    else:
-        path_status = "PASS"
-        path_message = "La longitud estimada de rutas es segura."
+    effective_package_root = (
+        package_root.expanduser().resolve()
+        if package_root is not None
+        else (repository.runs_root.parent / "packages" / "official").resolve()
+    )
+    path_budget = assess_windows_path_budget(
+        runs_root=repository.runs_root,
+        package_root=effective_package_root,
+        contract_id=project.contract.contract_id,
+        period=parsed.yyyymm,
+    )
+    path_status: CheckStatus = "PASS" if path_budget.safe else "FAIL"
     checks.append(
         DoctorCheck(
             check_id="filesystem.path_length",
             status=path_status,
-            message=path_message,
-            details={
-                "sample_path": sample_run_path.as_posix(),
-                "characters": len(str(sample_run_path)),
-            },
+            message=path_budget.detail,
+            details=path_budget.to_dict(),
         )
     )
 
