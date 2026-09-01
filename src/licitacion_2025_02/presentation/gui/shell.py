@@ -6,9 +6,17 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from .design_system import BREAKPOINT_COMPACT, PALETTE, SPACE, brand_lockup, icon, status_badge
+from .design_system import (
+    BREAKPOINT_COMPACT,
+    PALETTE,
+    SPACE,
+    brand_lockup,
+    icon,
+    status_badge,
+)
 from .routes import NAVIGATION, GuiRoute, navigation_index
 from .state import GuiState
+from .theme_runtime import apply_visual_mode
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,11 +33,20 @@ def build_shell(ft: Any, state: GuiState, content: Any, callbacks: ShellCallback
             [
                 brand_lockup(ft, compact=compact),
                 ft.Container(expand=True),
-                status_badge(ft, state.operation_phase.value, state.operation_phase.value),
+                status_badge(
+                    ft,
+                    state.operation_phase.value,
+                    state.operation_phase.value,
+                ),
                 ft.IconButton(
                     icon=icon(ft, "REFRESH"),
                     tooltip="Actualizar vista",
                     on_click=lambda _: callbacks.refresh(),
+                ),
+                ft.IconButton(
+                    icon=icon(ft, "LIGHT_MODE" if state.dark_mode else "DARK_MODE"),
+                    tooltip=("Usar tema claro" if state.dark_mode else "Usar tema oscuro"),
+                    on_click=lambda _: callbacks.toggle_theme(),
                 ),
             ],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -38,7 +55,12 @@ def build_shell(ft: Any, state: GuiState, content: Any, callbacks: ShellCallback
         bgcolor=PALETTE.white,
         border=ft.Border.only(bottom=ft.BorderSide(1, PALETTE.outline)),
     )
-    body = ft.Container(content=content, expand=True, padding=SPACE.xl, bgcolor=PALETTE.surface)
+    body = ft.Container(
+        content=content,
+        expand=True,
+        padding=SPACE.xl,
+        bgcolor=PALETTE.surface,
+    )
     if compact:
         compact_navigation = (
             NAVIGATION[0],
@@ -64,7 +86,8 @@ def build_shell(ft: Any, state: GuiState, content: Any, callbacks: ShellCallback
                 compact_navigation[event.control.selected_index].route
             ),
         )
-        return ft.Column([top, body, navigation], spacing=0, expand=True)
+        shell = ft.Column([top, body, navigation], spacing=0, expand=True)
+        return apply_visual_mode(shell, dark=state.dark_mode)
 
     rail = ft.NavigationRail(
         selected_index=navigation_index(state.route),
@@ -89,6 +112,9 @@ def build_shell(ft: Any, state: GuiState, content: Any, callbacks: ShellCallback
         border=ft.Border.only(right=ft.BorderSide(1, PALETTE.outline)),
         padding=ft.Padding.symmetric(vertical=SPACE.sm),
     )
-    return ft.Column(
-        [top, ft.Row([rail_container, body], spacing=0, expand=True)], spacing=0, expand=True
+    shell = ft.Column(
+        [top, ft.Row([rail_container, body], spacing=0, expand=True)],
+        spacing=0,
+        expand=True,
     )
+    return apply_visual_mode(shell, dark=state.dark_mode)

@@ -26,3 +26,21 @@ def test_shell_builds_wide_and_compact_navigation() -> None:
     )
     assert wide is not None
     assert compact is not None
+
+
+def test_dark_shell_transforms_real_flet_surface_tokens() -> None:
+    shell = build_shell(
+        ft,
+        GuiState(page_width=1440, dark_mode=True),
+        ft.Text("contenido"),
+        _callbacks(),
+    )
+
+    top = shell.controls[0]
+    main = shell.controls[1]
+    rail_container = main.controls[0]
+    body = main.controls[1]
+
+    assert top.bgcolor != "#FFFFFF"
+    assert rail_container.bgcolor != "#FFFFFF"
+    assert body.bgcolor != "#F7F9FC"
