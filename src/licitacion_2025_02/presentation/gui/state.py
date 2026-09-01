@@ -14,6 +14,7 @@ class OperationPhase(StrEnum):
     IDLE = "IDLE"
     RUNNING = "RUNNING"
     CANCELLING = "CANCELLING"
+    WARNING = "WARNING"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
 
@@ -81,12 +82,15 @@ class GuiState:
 
     @property
     def busy(self) -> bool:
-        return self.operation_phase in {OperationPhase.RUNNING, OperationPhase.CANCELLING}
+        return self.operation_phase in {
+            OperationPhase.RUNNING,
+            OperationPhase.CANCELLING,
+        }
 
 
 def append_log(state: GuiState, line: str, *, limit: int = 500) -> GuiState:
-    cleaned = line.strip()
-    if not cleaned:
+    cleaned = " ".join(line.strip().split())
+    if not cleaned or (state.logs and state.logs[-1] == cleaned):
         return state
     return replace(state, logs=(*state.logs, cleaned)[-limit:])
 
@@ -107,46 +111,56 @@ def apply_event(state: GuiState, event: Mapping[str, Any]) -> GuiState:
             progress=progress,
         )
 
-    if kind == "STAGE_STARTED":
-        key = str(event.get("stage") or "operation")
-        label = str(details.get("title") or key.replace("_", " ").title())
+    if kind in {"STAGE_PLANNED", "STAGE_PENDING"}:
+        key = str(event.get("stage") or event.get("key") or "operation")
         stage = StageState(
             key=key,
-            label=label,
+            label=_stage_label(key, details),
+            status=_visual_stage_status(details.get("status") or "PENDING"),
+            progress=progress,
+            detail=message,
+        )
+        return replace(state, stages=_upsert_stage(state.stages, stage))
+
+    if kind == "STAGE_STARTED":
+        key = str(event.get("stage") or "operation")
+        stages = _complete_previous_running(state.stages, next_key=key)
+        stage = StageState(
+            key=key,
+            label=_stage_label(key, details),
             status="RUNNING",
             progress=progress,
             detail=message,
         )
         return replace(
-            append_log(state, message),
-            stages=_upsert_stage(state.stages, stage),
+            append_log(state, message or f"Iniciando {stage.label}"),
+            stages=_upsert_stage(stages, stage),
             operation_phase=OperationPhase.RUNNING,
-            operation_message=message or state.operation_message,
+            operation_message=message or f"Ejecutando {stage.label}",
             progress=progress,
         )
 
     if kind == "STAGE_FINISHED":
         key = str(event.get("stage") or "operation")
-        label = str(details.get("title") or key.replace("_", " ").title())
         status = _stage_status(details.get("status"), severity)
         stage = StageState(
             key=key,
-            label=label,
+            label=_stage_label(key, details),
             status=status,
-            progress=1.0 if status == "PASS" else progress,
+            progress=1.0 if status in {"PASS", "DEFERRED", "REUSED"} else progress,
             detail=message,
         )
         next_state = replace(
-            append_log(state, message),
+            append_log(state, message or f"{stage.label}: {status}"),
             stages=_upsert_stage(state.stages, stage),
             operation_message=message or state.operation_message,
             progress=progress,
         )
         if status == "FAIL":
             return _append_incident(
-                next_state,
+                replace(next_state, operation_phase=OperationPhase.FAILED),
                 event,
-                message or f"La etapa {label} falló.",
+                message or f"La etapa {stage.label} falló.",
                 stage=key,
             )
         return next_state
@@ -168,19 +182,25 @@ def apply_event(state: GuiState, event: Mapping[str, Any]) -> GuiState:
             ),
             evidence_path=str(event.get("evidence_path") or details.get("evidence_path") or ""),
         )
+        phase = state.operation_phase
+        if incident_severity is IncidentSeverity.ERROR:
+            phase = OperationPhase.FAILED
+        elif phase is not OperationPhase.RUNNING:
+            phase = OperationPhase.WARNING
         return replace(
             append_log(state, incident.message),
-            operation_phase=(
-                OperationPhase.FAILED
-                if incident_severity is IncidentSeverity.ERROR
-                else state.operation_phase
-            ),
+            operation_phase=phase,
             operation_message=incident.message,
             incidents=(*state.incidents, incident)[-50:],
             progress=progress,
         )
 
-    if kind in {"COMPLETED", "OPERATION_COMPLETED", "SUCCESS", "OPERATION_FINISHED"}:
+    if kind in {
+        "COMPLETED",
+        "OPERATION_COMPLETED",
+        "SUCCESS",
+        "OPERATION_FINISHED",
+    }:
         exit_code = details.get("exit_code")
         failed = (
             severity == "ERROR"
@@ -205,32 +225,53 @@ def apply_event(state: GuiState, event: Mapping[str, Any]) -> GuiState:
             operation_phase=OperationPhase.COMPLETED,
             operation_message=message or "Operación completada",
             progress=1.0,
+            stages=_close_stages(state.stages),
         )
 
     if kind in {"STAGE", "STAGE_UPDATED", "PROGRESS"}:
         key = str(event.get("stage") or event.get("key") or "operation")
-        label = str(event.get("label") or details.get("title") or key.replace("_", " ").title())
         status = _stage_status(
             event.get("status") or details.get("status") or "RUNNING",
             severity,
         )
-        stages = _upsert_stage(
-            state.stages,
-            StageState(
-                key=key,
-                label=label,
-                status=status,
-                progress=progress,
-                detail=message,
-            ),
+        stages = state.stages
+        if status == "RUNNING":
+            stages = _complete_previous_running(stages, next_key=key)
+        stage = StageState(
+            key=key,
+            label=str(event.get("label") or details.get("title") or _stage_label(key, details)),
+            status=status,
+            progress=progress,
+            detail=message,
         )
         return replace(
             append_log(state, message),
-            stages=stages,
+            stages=_upsert_stage(stages, stage),
             operation_message=message or state.operation_message,
             progress=progress,
         )
     return append_log(state, message)
+
+
+def _stage_label(key: str, details: Mapping[str, Any]) -> str:
+    title = details.get("title")
+    if title:
+        return str(title)
+    labels = {
+        "preflight": "Preflight",
+        "ma": "MA quinceminutal",
+        "retiros": "Retiros regulados",
+        "asignacion_dx": "Asignación DX",
+        "retiros_asignados": "Retiros asignados",
+        "fr": "Factores de referenciación",
+        "perdidas": "Pérdidas mensuales",
+        "energia_punto_compra": "Energía en punto de compra",
+        "modulacion": "Modulación contractual integrada en DVC",
+        "dvc": "Valorización DVC",
+        "controles": "Validación y elegibilidad posteriores al sellado",
+        "reportes": "Reportes técnicos",
+    }
+    return labels.get(key, key.replace("_", " ").title())
 
 
 def _event_progress(event: Mapping[str, Any], fallback: float) -> float:
@@ -275,12 +316,29 @@ def _severity(value: object) -> IncidentSeverity:
         return IncidentSeverity.WARNING
 
 
+def _visual_stage_status(value: object) -> str:
+    normalized = str(value or "").upper()
+    if normalized == "SKIPPED":
+        return "DEFERRED"
+    return normalized or "PENDING"
+
+
 def _stage_status(value: object, severity: str) -> str:
     normalized = str(value or "").upper()
-    if severity == "ERROR" or normalized in {"FAIL", "FAILED", "ERROR", "BLOCKED", "INVALID"}:
+    if severity == "ERROR" or normalized in {
+        "FAIL",
+        "FAILED",
+        "ERROR",
+        "BLOCKED",
+        "INVALID",
+    }:
         return "FAIL"
-    if normalized in {"PASS", "SUCCESS", "COMPLETED", "VERIFIED", "REUSED"}:
+    if normalized in {"PASS", "SUCCESS", "COMPLETED", "VERIFIED"}:
         return "PASS"
+    if normalized == "REUSED":
+        return "REUSED"
+    if normalized in {"SKIPPED", "DEFERRED", "DIFERIDO"}:
+        return "DEFERRED"
     if normalized in {"WARNING", "WARN"}:
         return "WARNING"
     return normalized or "RUNNING"
@@ -301,11 +359,47 @@ def _nonzero_exit_code(value: object) -> bool:
     return isinstance(value, int) and value != 0
 
 
-def _upsert_stage(stages: tuple[StageState, ...], candidate: StageState) -> tuple[StageState, ...]:
+def _upsert_stage(
+    stages: tuple[StageState, ...],
+    candidate: StageState,
+) -> tuple[StageState, ...]:
     output = list(stages)
     for index, item in enumerate(output):
         if item.key == candidate.key:
             output[index] = candidate
             return tuple(output)
     output.append(candidate)
+    return tuple(output)
+
+
+def _complete_previous_running(
+    stages: tuple[StageState, ...],
+    *,
+    next_key: str,
+) -> tuple[StageState, ...]:
+    output: list[StageState] = []
+    for stage in stages:
+        if stage.key != next_key and stage.status == "RUNNING":
+            output.append(
+                replace(
+                    stage,
+                    status="PASS",
+                    progress=1.0,
+                    detail=stage.detail or "Etapa completada.",
+                )
+            )
+        else:
+            output.append(stage)
+    return tuple(output)
+
+
+def _close_stages(stages: tuple[StageState, ...]) -> tuple[StageState, ...]:
+    output: list[StageState] = []
+    for stage in stages:
+        if stage.status == "RUNNING":
+            output.append(replace(stage, status="PASS", progress=1.0))
+        elif stage.status == "SKIPPED":
+            output.append(replace(stage, status="DEFERRED", progress=1.0))
+        else:
+            output.append(stage)
     return tuple(output)

@@ -36,7 +36,7 @@ class GuiOperation(StrEnum):
 _CANDIDATES: Mapping[GuiOperation, tuple[str, ...]] = {
     GuiOperation.ABOUT: ("about", "shell"),
     GuiOperation.CONTRACTS_LIST: ("contracts_list", "list_contracts"),
-    GuiOperation.CONTRACTS_SHOW: ("contracts_show", "show_contract", "contract_detail"),
+    GuiOperation.CONTRACTS_SHOW: ("contracts_show", "show_contract"),
     GuiOperation.INPUTS_LIST: ("input_inventory", "inputs_list"),
     GuiOperation.INPUTS_IMPORT: ("import_input", "inputs_import"),
     GuiOperation.PLAN: ("plan", "plan_run", "preflight"),
@@ -44,14 +44,21 @@ _CANDIDATES: Mapping[GuiOperation, tuple[str, ...]] = {
     GuiOperation.RUN_RANGE: ("run_range", "execute_range"),
     GuiOperation.RUNS_LIST: ("runs_list", "list_runs"),
     GuiOperation.RUNS_SHOW: ("runs_show", "show_run"),
-    GuiOperation.RUNS_USE: ("runs_use", "use_run", "select_current"),
-    GuiOperation.RUNS_OPEN: ("runs_open", "open_run", "locate_artifact"),
-    GuiOperation.PERFORMANCE_ASSESS: ("performance_assess", "assess_performance"),
+    GuiOperation.RUNS_USE: ("runs_use", "use_run"),
+    GuiOperation.RUNS_OPEN: ("runs_open", "open_run"),
+    GuiOperation.PERFORMANCE_ASSESS: (
+        "performance_assess",
+        "assess_performance",
+    ),
     GuiOperation.FINALIZE_RUN: ("finalize_run",),
     GuiOperation.FINALIZE_RANGE: ("finalize_range",),
     GuiOperation.DOCTOR: ("doctor",),
-    GuiOperation.WORKSPACE_SHOW: ("workspace", "workspace_show", "show_workspace"),
-    GuiOperation.CONFIG_CHECK: ("config_check", "check_config", "configuration"),
+    GuiOperation.WORKSPACE_SHOW: (
+        "workspace",
+        "workspace_show",
+        "show_workspace",
+    ),
+    GuiOperation.CONFIG_CHECK: ("config_check", "check_config"),
 }
 
 
@@ -62,18 +69,17 @@ class FacadeOperationUnavailable(RuntimeError):
 class FacadeBridge:
     def __init__(self, facade: Any) -> None:
         self.facade = facade
-        self._emit_context: ContextVar[
-            tuple[Callable[[Mapping[str, Any]], None], asyncio.AbstractEventLoop] | None
-        ] = ContextVar(f"ma_dvc_gui_emit_{id(self)}", default=None)
+        self._emit_context: ContextVar[Callable[[Mapping[str, Any]], None] | None] = ContextVar(
+            f"ma_dvc_gui_emit_{id(self)}", default=None
+        )
         setter = getattr(self.facade, "replace_event_sink", None)
         if callable(setter):
             setter(self._dispatch_event)
 
     def _dispatch_event(self, event: Any) -> None:
-        context = self._emit_context.get()
-        if context is not None:
-            emit, loop = context
-            loop.call_soon_threadsafe(emit, normalize_result(event))
+        emit = self._emit_context.get()
+        if emit is not None:
+            emit(normalize_result(event))
 
     async def invoke(
         self,
@@ -83,16 +89,31 @@ class FacadeBridge:
         emit: Callable[[Mapping[str, Any]], None] | None = None,
     ) -> Mapping[str, Any]:
         loop = asyncio.get_running_loop()
-        token = self._emit_context.set((emit, loop) if emit is not None else None)
+
+        def thread_safe_emit(event: Mapping[str, Any]) -> None:
+            if emit is not None:
+                loop.call_soon_threadsafe(emit, dict(event))
+
+        token = self._emit_context.set(thread_safe_emit if emit is not None else None)
         try:
             method = self._resolve(operation)
-            call_args, call_kwargs = self._bind(method, dict(payload or {}), emit)
+            call_args, call_kwargs = self._bind(
+                method,
+                dict(payload or {}),
+                thread_safe_emit if emit is not None else None,
+            )
             if inspect.iscoroutinefunction(method):
                 result = await method(*call_args, **call_kwargs)
             else:
-                result = await asyncio.to_thread(method, *call_args, **call_kwargs)
+                result = await asyncio.to_thread(
+                    method,
+                    *call_args,
+                    **call_kwargs,
+                )
                 if inspect.isawaitable(result):
                     result = await result
+            # Permite procesar los callbacks programados desde el worker antes
+            # de emitir el resultado terminal de la operación.
             await asyncio.sleep(0)
             return normalize_result(result)
         finally:
@@ -107,7 +128,8 @@ class FacadeBridge:
             if callable(method):
                 return cast(Callable[..., Any], method)
         raise FacadeOperationUnavailable(
-            f"La fachada no expone {operation.value}. Actualice el producto o revise la configuración."
+            f"La fachada no expone {operation.value}. "
+            "Actualice el producto o revise la configuración."
         )
 
     def _bind(
@@ -118,10 +140,6 @@ class FacadeBridge:
     ) -> tuple[tuple[Any, ...], dict[str, Any]]:
         signature = inspect.signature(method)
         parameters = tuple(signature.parameters.values())
-        if "run_id" in payload and "selector" not in payload:
-            payload["selector"] = payload["run_id"]
-        if "contract_id" in payload and "selector" not in payload:
-            payload["selector"] = payload["contract_id"]
         if emit is not None:
             for name in ("event_sink", "emit", "on_event", "progress_sink"):
                 if name in signature.parameters:
@@ -138,7 +156,10 @@ class FacadeBridge:
             item
             for item in parameters
             if item.kind
-            in {inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD}
+            in {
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            }
             and item.default is inspect.Parameter.empty
         ]
         if len(required) == 1 and required[0].name not in accepted:
@@ -155,12 +176,21 @@ def create_facade(root: Path) -> Any:
     for factory_name in ("from_root", "create", "build"):
         factory = getattr(AppFacade, factory_name, None)
         if callable(factory):
-            for kwargs in ({"root": root}, {"project_root": root}, {"workspace_root": root}):
+            for kwargs in (
+                {"root": root},
+                {"project_root": root},
+                {"workspace_root": root},
+            ):
                 try:
                     return factory(**_supported_kwargs(factory, kwargs))
                 except TypeError:
                     continue
-    for kwargs in ({"root": root}, {"project_root": root}, {"workspace_root": root}, {}):
+    for kwargs in (
+        {"root": root},
+        {"project_root": root},
+        {"workspace_root": root},
+        {},
+    ):
         try:
             return AppFacade(**_supported_kwargs(AppFacade, kwargs))
         except TypeError:
@@ -193,7 +223,10 @@ def normalize_result(value: Any) -> Mapping[str, Any]:
     return {"value": value}
 
 
-def _construct_request(annotation: Any, payload: Mapping[str, Any]) -> Any | None:
+def _construct_request(
+    annotation: Any,
+    payload: Mapping[str, Any],
+) -> Any | None:
     if not inspect.isclass(annotation):
         return None
     try:
@@ -206,7 +239,10 @@ def _construct_request(annotation: Any, payload: Mapping[str, Any]) -> Any | Non
         for item in signature.parameters.values()
         if item.default is inspect.Parameter.empty
         and item.kind
-        in {inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD}
+        in {
+            inspect.Parameter.POSITIONAL_ONLY,
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        }
     ]
     if any(item.name not in kwargs for item in required):
         return None
@@ -216,15 +252,22 @@ def _construct_request(annotation: Any, payload: Mapping[str, Any]) -> Any | Non
         return None
 
 
-def _resolved_annotation(method: Callable[..., Any], parameter: str) -> Any:
+def _resolved_annotation(
+    method: Callable[..., Any],
+    parameter: str,
+) -> Any:
     try:
-        return get_type_hints(method).get(parameter, inspect.Parameter.empty)
+        return get_type_hints(method).get(
+            parameter,
+            inspect.Parameter.empty,
+        )
     except (NameError, TypeError):
         return inspect.signature(method).parameters[parameter].annotation
 
 
 def _supported_kwargs(
-    callable_object: Callable[..., Any], payload: Mapping[str, Any]
+    callable_object: Callable[..., Any],
+    payload: Mapping[str, Any],
 ) -> dict[str, Any]:
     try:
         signature = inspect.signature(callable_object)

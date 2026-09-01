@@ -77,15 +77,19 @@ def build_theme(ft: Any, *, dark: bool = False) -> Any:
         return ft.Theme(color_scheme=scheme)
 
 
-def status_tone(status: str | None) -> tuple[str, str]:
-    normalized = (status or "PENDING").upper()
-    if normalized in {"PASS", "VALID", "VERIFIED", "PUBLISHED", "COMPLETED", "ELIGIBLE", "READY"}:
-        return PALETTE.green, PALETTE.green_container
-    if normalized in {"FAIL", "FAILED", "INVALID", "BLOCKED", "ERROR", "NOT_PUBLICABLE"}:
-        return PALETTE.red, PALETTE.red_container
-    if normalized in {"WARNING", "WARN", "PENDING", "RUNNING", "CANCELLING"}:
-        return PALETTE.amber, PALETTE.amber_container
-    return PALETTE.cobalt, PALETTE.sky
+def status_tone(status: str) -> tuple[str, str]:
+    normalized = str(status or "").upper()
+    if normalized in {"PASS", "SUCCESS", "COMPLETED", "VERIFIED", "ELIGIBLE"}:
+        return "#166534", "#DCFCE7"
+    if normalized in {"FAIL", "FAILED", "ERROR", "BLOCKED", "INVALID"}:
+        return "#991B1B", "#FEE2E2"
+    if normalized in {"WARNING", "WARN"}:
+        return "#9A6700", "#FEF3C7"
+    if normalized in {"DEFERRED", "DIFERIDO", "SKIPPED", "REUSED"}:
+        return "#2457C5", "#DCE8FF"
+    if normalized in {"RUNNING", "PENDING", "CANCELLING"}:
+        return "#9A6700", "#FEF3C7"
+    return "#475569", "#E2E8F0"
 
 
 def status_badge(ft: Any, label: str, status: str | None = None) -> Any:

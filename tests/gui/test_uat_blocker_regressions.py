@@ -76,8 +76,10 @@ def test_bridge_delivers_real_events_and_controller_preserves_failed_result() ->
         assert result["calculation_status"] == "FAILED"
         assert controller.state.operation_phase is OperationPhase.FAILED
         assert controller.state.progress >= 6 / 11
-        assert controller.state.stages[0].key == "reference_factors"
-        assert controller.state.stages[0].status == "FAIL"
+        reference_stage = next(
+            stage for stage in controller.state.stages if stage.key == "reference_factors"
+        )
+        assert reference_stage.status == "FAIL"
         assert any("Factores de referenciación" in line for line in controller.state.logs)
         assert "LOSSES_MONTH_MISSING" in controller.state.operation_message
         assert controller.state.incidents

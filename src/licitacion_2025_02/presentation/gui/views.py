@@ -6,7 +6,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .data_preview import paginate
 from .design_system import (
     PALETTE,
     SPACE,
@@ -330,72 +329,117 @@ def _inputs(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
     )
 
 
-def _preflight_rows(ft: Any, state: GuiState) -> list[Any]:
-    if state.operation == GuiOperation.PLAN.value and state.operation_phase.value == "FAILED":
-        return [
-            _check_row(
-                ft,
-                "Preflight bloqueado",
-                state.operation_message,
-                "FAIL",
-            )
-        ]
+def _preflight_checks(
+    result: Mapping[str, Any],
+) -> tuple[Mapping[str, Any], ...]:
+    for key in ("preflight_checks", "controls", "checks"):
+        value = result.get(key)
+        if isinstance(value, (list, tuple)):
+            return tuple(item for item in value if isinstance(item, Mapping))
+    configuration = result.get("configuration")
+    if isinstance(configuration, Mapping):
+        for key in ("controls", "checks"):
+            value = configuration.get(key)
+            if isinstance(value, (list, tuple)):
+                return tuple(item for item in value if isinstance(item, Mapping))
+    return ()
 
+
+def _preflight_rows(ft: Any, state: GuiState) -> list[Any]:
     result = state.preflight
     if not result:
         return [
             _check_row(
                 ft,
                 "Configuración contractual",
-                "Se validará al ejecutar preflight",
+                "Se validará al ejecutar preflight.",
                 "PENDING",
             ),
             _check_row(
                 ft,
                 "Inputs y referencias",
-                "Incluye cobertura semántica de FR y pérdidas",
+                "Incluye disponibilidad y cobertura semántica de FR y pérdidas.",
                 "PENDING",
             ),
             _check_row(
                 ft,
                 "Workspace escribible",
-                "Outputs fuera del código fuente",
+                "Las corridas y packages permanecen fuera del repositorio.",
                 "PENDING",
             ),
             _check_row(
                 ft,
                 "Operación única",
-                "No se permiten dos ejecuciones productivas simultáneas",
+                "No se permiten dos ejecuciones productivas simultáneas.",
                 "PASS",
             ),
         ]
 
-    status = str(
-        result.get("preflight_status")
-        or result.get("status")
-        or ("PASS" if result.get("passed") is True else "PENDING")
-    ).upper()
+    checks = _preflight_checks(result)
+    statuses = {str(item.get("status") or "PENDING").upper() for item in checks}
+    blocked = bool(statuses & {"FAIL", "FAILED", "ERROR", "BLOCKED", "INVALID"}) or str(
+        result.get("status") or ""
+    ).upper() in {
+        "FAIL",
+        "FAILED",
+        "ERROR",
+        "BLOCKED",
+        "INVALID",
+    }
+    warning = bool(statuses & {"WARNING", "WARN"}) or str(result.get("status") or "").upper() in {
+        "WARNING",
+        "WARN",
+    }
+
+    if blocked:
+        summary_status = "FAIL"
+        summary_detail = "Preflight bloqueado. Corrija los controles FAIL antes de calcular."
+    elif warning:
+        summary_status = "WARNING"
+        summary_detail = (
+            "Preflight aprobado con advertencias no bloqueantes. "
+            "Revise su alcance antes de continuar."
+        )
+    else:
+        summary_status = "PASS"
+        summary_detail = "Preflight aprobado. El período está listo para ejecutar."
+
     rows = [
         _check_row(
             ft,
             "Resultado del preflight",
-            "Listo para ejecutar" if status == "PASS" else "Revise los controles bloqueados",
-            status,
+            summary_detail,
+            summary_status,
         )
     ]
-    raw_checks = result.get("preflight_checks")
-    if isinstance(raw_checks, (list, tuple)):
-        for raw in raw_checks:
-            if not isinstance(raw, Mapping):
-                continue
-            rows.append(
-                _check_row(
-                    ft,
-                    str(raw.get("check_id") or "Control"),
-                    str(raw.get("message") or "Sin detalle"),
-                    str(raw.get("status") or "PENDING"),
-                )
+    for item in checks:
+        status = str(item.get("status") or "PENDING").upper()
+        message = str(item.get("message") or item.get("detail") or "Sin detalle.")
+        action = str(item.get("recommended_action") or item.get("action") or "")
+        if status in {"WARNING", "WARN"}:
+            message = f"{message} Impacto: no bloquea este período." + (
+                f" Acción: {action}" if action else ""
             )
+        elif (
+            status
+            in {
+                "FAIL",
+                "FAILED",
+                "ERROR",
+                "BLOCKED",
+                "INVALID",
+            }
+            and action
+        ):
+            message = f"{message} Acción: {action}"
+        rows.append(
+            _check_row(
+                ft,
+                str(item.get("check_id") or item.get("code") or "Control"),
+                message,
+                status,
+            )
+        )
     return rows
 
 
@@ -513,6 +557,240 @@ def _execute(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
     )
 
 
+def _stage_display_status(status: str) -> tuple[str, str]:
+    normalized = str(status or "PENDING").upper()
+    if normalized in {"SKIPPED", "DEFERRED", "DIFERIDO"}:
+        return (
+            "DIFERIDO",
+            "Se ejecuta durante la finalización de la corrida sellada.",
+        )
+    if normalized == "REUSED":
+        return ("REUTILIZADO", "Se reutilizó evidencia equivalente vigente.")
+    return (normalized, "")
+
+
+def _nested_value(
+    payload: Mapping[str, Any],
+    *keys: str,
+    default: object = None,
+) -> object:
+    mappings: list[Mapping[str, Any]] = [payload]
+    for name in ("workflow", "record", "manifest", "artifacts"):
+        value = payload.get(name)
+        if isinstance(value, Mapping):
+            mappings.append(value)
+    for mapping in mappings:
+        for key in keys:
+            value = mapping.get(key)
+            if value not in (None, ""):
+                return value
+    return default
+
+
+def _format_dvc(value: object) -> str:
+    try:
+        number = float(str(value))
+    except (TypeError, ValueError):
+        return "—"
+    return f"US$ {number:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _completion_card(
+    ft: Any,
+    state: GuiState,
+    cb: ViewCallbacks,
+) -> Any | None:
+    if state.operation_phase.value not in {
+        "COMPLETED",
+        "WARNING",
+        "FAILED",
+    }:
+        return None
+
+    result = state.last_result
+    selected = state.selected_run
+    run_id = str(
+        _nested_value(
+            result,
+            "run_id",
+            "child_run_id",
+            default=selected.get("run_id") or state.selected_run_id,
+        )
+        or ""
+    )
+    dvc = _nested_value(
+        result,
+        "dvc_total_usd",
+        "dvc",
+        default=selected.get("dvc_total_usd"),
+    )
+    published = bool(
+        _nested_value(
+            result,
+            "published",
+            default=selected.get("published", False),
+        )
+    ) or str(selected.get("publication_status") or "").upper() in {
+        "PUBLISHED",
+        "PASS",
+        "VERIFIED",
+    }
+    package_ready = str(
+        selected.get("package_status") or _nested_value(result, "package_status", default="")
+    ).upper() in {"PASS", "VERIFIED", "COMPLETED"}
+
+    status = state.operation_phase.value
+    details: list[Any] = [
+        _check_row(
+            ft,
+            "Estado",
+            state.operation_message,
+            status,
+        )
+    ]
+    if run_id:
+        details.append(
+            _check_row(
+                ft,
+                "Corrida",
+                run_id,
+                "PASS" if status != "FAILED" else "FAIL",
+            )
+        )
+    if dvc not in (None, ""):
+        details.append(
+            _check_row(
+                ft,
+                "DVC total mensual",
+                _format_dvc(dvc),
+                "PASS",
+            )
+        )
+
+    buttons: list[Any] = []
+
+    def show_results(_: Any) -> None:
+        cb.select_run(run_id)
+        cb.execute(
+            GuiOperation.RUNS_SHOW,
+            {
+                "period": state.period,
+                "run_id": run_id,
+            },
+        )
+        cb.navigate(GuiRoute.RESULTS)
+
+    if run_id:
+        buttons.extend(
+            [
+                ft.FilledButton(
+                    "Ver resultados",
+                    icon=icon(ft, "BAR_CHART"),
+                    on_click=show_results,
+                ),
+                ft.OutlinedButton(
+                    "Abrir reporte técnico",
+                    icon=icon(ft, "DESCRIPTION"),
+                    tooltip=("Reporte técnico de cálculo. No es el entregable oficial publicable."),
+                    on_click=lambda _: cb.execute(
+                        GuiOperation.RUNS_OPEN,
+                        {
+                            "period": state.period,
+                            "run_id": run_id,
+                            "artifact": "technical",
+                        },
+                    ),
+                ),
+            ]
+        )
+        if not published:
+            buttons.append(
+                ft.OutlinedButton(
+                    "Finalizar corrida",
+                    icon=icon(ft, "FACT_CHECK"),
+                    tooltip=(
+                        "Valida economía y performance, determina elegibilidad, "
+                        "publica y genera el package oficial."
+                    ),
+                    on_click=lambda _: cb.execute(
+                        GuiOperation.FINALIZE_RUN,
+                        {
+                            "period": state.period,
+                            "run_id": run_id,
+                        },
+                    ),
+                )
+            )
+        buttons.append(
+            ft.OutlinedButton(
+                "Abrir informe oficial",
+                icon=icon(ft, "TABLE_VIEW"),
+                disabled=not published,
+                tooltip=(
+                    "Disponible después de finalizar y publicar la corrida."
+                    if not published
+                    else "Informe oficial publicable."
+                ),
+                on_click=(
+                    None
+                    if not published
+                    else lambda _: cb.execute(
+                        GuiOperation.RUNS_OPEN,
+                        {
+                            "period": state.period,
+                            "run_id": "published",
+                            "artifact": "official",
+                        },
+                    )
+                ),
+            )
+        )
+        buttons.append(
+            ft.OutlinedButton(
+                "Abrir package oficial",
+                icon=icon(ft, "ARCHIVE"),
+                disabled=not package_ready,
+                tooltip=(
+                    "Disponible después de verificar el package oficial."
+                    if not package_ready
+                    else "Package oficial verificado."
+                ),
+                on_click=(
+                    None
+                    if not package_ready
+                    else lambda _: cb.execute(
+                        GuiOperation.RUNS_OPEN,
+                        {
+                            "period": state.period,
+                            "run_id": "published",
+                            "artifact": "package",
+                        },
+                    )
+                ),
+            )
+        )
+
+    return section_card(
+        ft,
+        ft.Column(
+            [
+                _section_header(
+                    ft,
+                    ("Ejecución finalizada" if status != "FAILED" else "Ejecución con error"),
+                    (
+                        "El reporte técnico no reemplaza el informe oficial. "
+                        "La publicación se habilita después de la finalización."
+                    ),
+                    "TASK_ALT" if status != "FAILED" else "ERROR_OUTLINE",
+                ),
+                *details,
+                ft.Row(buttons, wrap=True, spacing=SPACE.sm),
+            ],
+            spacing=SPACE.md,
+        ),
+    )
+
+
 def _progress(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
     progress = section_card(
         ft,
@@ -520,14 +798,27 @@ def _progress(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
             [
                 ft.Row(
                     [
-                        ft.ProgressRing(width=32, height=32, stroke_width=3, visible=state.busy),
+                        ft.ProgressRing(
+                            width=28,
+                            height=28,
+                            stroke_width=3,
+                            visible=state.busy,
+                        ),
                         ft.Column(
                             [
                                 ft.Text(
-                                    state.operation_message, size=19, weight=ft.FontWeight.W_600
+                                    (
+                                        "Operación completada"
+                                        if state.operation_phase.value in {"COMPLETED", "WARNING"}
+                                        else "Operación con error"
+                                        if state.operation_phase.value == "FAILED"
+                                        else f"Ejecutando {state.operation or 'operación'}"
+                                    ),
+                                    size=18,
+                                    weight=ft.FontWeight.W_600,
                                 ),
                                 ft.Text(
-                                    state.operation or "Sin operación activa",
+                                    state.operation_message,
                                     size=12,
                                     color=PALETTE.ink_muted,
                                 ),
@@ -535,45 +826,96 @@ def _progress(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                             spacing=2,
                             expand=True,
                         ),
-                        status_badge(ft, state.operation_phase.value, state.operation_phase.value),
-                    ]
+                        status_badge(
+                            ft,
+                            state.operation_phase.value,
+                            state.operation_phase.value,
+                        ),
+                    ],
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
-                ft.ProgressBar(value=state.progress, height=8, border_radius=8),
+                ft.ProgressBar(
+                    value=state.progress,
+                    height=8,
+                    border_radius=8,
+                ),
                 ft.Row(
                     [
-                        ft.Text(f"{state.progress:.0%}", size=12, color=PALETTE.ink_muted),
+                        ft.Text(
+                            f"{state.progress:.0%}",
+                            size=12,
+                            color=PALETTE.ink_muted,
+                        ),
                         ft.Container(expand=True),
                         ft.OutlinedButton(
                             "Solicitar cancelación",
-                            icon=icon(ft, "STOP_CIRCLE_OUTLINED"),
+                            icon=icon(ft, "STOP_CIRCLE"),
                             disabled=not state.busy,
                             on_click=lambda _: cb.cancel(),
                         ),
                     ]
                 ),
             ],
-            spacing=SPACE.lg,
+            spacing=SPACE.md,
         ),
     )
+
+    stage_rows: list[Any] = []
+    for stage in state.stages:
+        displayed, deferred_detail = _stage_display_status(stage.status)
+        detail = deferred_detail or stage.detail or "Sin detalle adicional."
+        stage_rows.append(
+            _check_row(
+                ft,
+                stage.label,
+                detail,
+                displayed,
+            )
+        )
+    if not stage_rows:
+        stage_rows.append(
+            ft.Text(
+                "Las etapas aparecerán cuando el núcleo emita eventos.",
+                color=PALETTE.ink_muted,
+            )
+        )
     timeline = section_card(
         ft,
         ft.Column(
             [
                 _section_header(
-                    ft, "Etapas", "Progreso estructurado del núcleo compartido", "TIMELINE"
+                    ft,
+                    "Etapas",
+                    ("Cada etapa cambia de estado cuando aparece su artefacto verificable."),
+                    "TIMELINE",
                 ),
-                *[
-                    _check_row(ft, stage.label, stage.detail or stage.key, stage.status)
-                    for stage in state.stages
-                ],
-                ft.Text(
-                    "Las etapas aparecerán cuando el núcleo emita eventos.",
-                    visible=not state.stages,
-                    color=PALETTE.ink_muted,
-                ),
+                *stage_rows,
             ],
             spacing=SPACE.md,
         ),
+    )
+
+    log_lines = list(state.logs[-250:])
+    log_content: list[Any] = (
+        [
+            ft.Text(
+                line,
+                size=12,
+                selectable=True,
+                font_family="Consolas",
+                color="#E6EDF3",
+            )
+            for line in log_lines
+        ]
+        if log_lines
+        else [
+            ft.Text(
+                "Esperando eventos del núcleo...",
+                size=12,
+                font_family="Consolas",
+                color="#94A3B8",
+            )
+        ]
     )
     logs = section_card(
         ft,
@@ -582,33 +924,28 @@ def _progress(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                 _section_header(
                     ft,
                     "Log operacional",
-                    "Vista incremental; el log técnico completo permanece en disco",
+                    (
+                        "Eventos incrementales resumidos. El log técnico "
+                        "completo permanece en disco."
+                    ),
                     "TERMINAL",
                 ),
                 ft.Container(
-                    content=ft.ListView(
-                        [
-                            ft.Text(
-                                line,
-                                size=12,
-                                selectable=True,
-                                font_family="Consolas",
-                                color="#E6EDF3",
-                            )
-                            for line in state.logs[-80:]
-                        ],
+                    content=ft.Column(
+                        log_content,
                         spacing=4,
-                        height=260,
-                        auto_scroll=True,
+                        scroll=ft.ScrollMode.AUTO,
                     ),
-                    bgcolor="#101820",
-                    padding=SPACE.md,
+                    bgcolor="#0D1722",
                     border_radius=12,
+                    padding=SPACE.md,
+                    height=260,
                 ),
             ],
-            spacing=SPACE.md,
+            spacing=SPACE.sm,
         ),
     )
+
     controls: list[Any] = [progress, timeline]
     if state.incidents:
         controls.append(
@@ -618,15 +955,15 @@ def _progress(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                     [
                         _section_header(
                             ft,
-                            "Incidencias",
-                            "Errores reales y siguiente acción",
+                            "Advertencias e incidencias",
+                            ("WARNING no bloquea por sí solo; FAIL impide continuar."),
                             "ERROR_OUTLINE",
                         ),
                         *[
                             _check_row(
                                 ft,
                                 incident.code,
-                                f"{incident.message} Acción: {incident.action}",
+                                (f"{incident.message} Acción: {incident.action}"),
                                 incident.severity.value,
                             )
                             for incident in state.incidents
@@ -636,11 +973,17 @@ def _progress(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                 ),
             )
         )
+    completion = _completion_card(ft, state, cb)
+    if completion is not None:
+        controls.append(completion)
     controls.append(logs)
     return _page(
         ft,
         "Progreso",
-        "Una operación productiva a la vez, sin bloquear la interfaz.",
+        (
+            "Seguimiento incremental, resultado y acciones sobre la corrida "
+            "sin bloquear la interfaz."
+        ),
         controls,
     )
 
@@ -694,116 +1037,262 @@ def _runs(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
 
 
 def _results(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
-    data = state.results or state.selected_run or state.last_result
-    dvc = _display(data, "dvc_total_usd", "dvc", "dvc_total", default="—")
-    energy = _display(data, "energia_equivalente_mwh", "energy_mwh", "energy", default="—")
-    price = _display(data, "precio_indexado_usd_mwh", "indexed_price", "price", default="—")
-    summary = ft.ResponsiveRow(
-        [
-            ft.Container(
-                metric_card(
-                    ft,
-                    label="Precio indexado",
-                    value=_number(price, 6),
-                    icon_name="PRICE_CHANGE",
-                    helper="US$/MWh",
-                ),
-                col={"sm": 12, "md": 4},
+    result = state.selected_run or state.results
+    if not result:
+        empty = section_card(
+            ft,
+            ft.Column(
+                [
+                    _section_header(
+                        ft,
+                        "Sin corrida seleccionada",
+                        (
+                            "Seleccione una corrida o cargue el alias current "
+                            "para revisar resultados."
+                        ),
+                        "INFO",
+                    ),
+                    ft.FilledButton(
+                        "Cargar corrida actual",
+                        icon=icon(ft, "REFRESH"),
+                        on_click=lambda _: cb.execute(
+                            GuiOperation.RUNS_SHOW,
+                            {
+                                "period": state.period,
+                                "run_id": "current",
+                            },
+                        ),
+                    ),
+                ],
+                spacing=SPACE.md,
             ),
-            ft.Container(
-                metric_card(
-                    ft,
-                    label="Energía equivalente",
-                    value=_number(energy, 0),
-                    icon_name="ELECTRIC_METER",
-                    helper="MWh",
-                ),
-                col={"sm": 12, "md": 4},
-            ),
-            ft.Container(
-                metric_card(
-                    ft,
-                    label="DVC mensual",
-                    value=_money(dvc),
-                    icon_name="MONETIZATION_ON",
-                    helper="US$",
-                    status="INFO",
-                ),
-                col={"sm": 12, "md": 4},
-            ),
-        ],
-        spacing=SPACE.lg,
-        run_spacing=SPACE.lg,
+        )
+        return _page(
+            ft,
+            "Resultados",
+            "MA, DVC, desglose CNE y artefactos de la corrida.",
+            [empty],
+        )
+
+    run_id = str(result.get("run_id") or state.selected_run_id or "current")
+    aliases_value = result.get("aliases")
+    aliases = (
+        {str(item).lower() for item in aliases_value}
+        if isinstance(aliases_value, (list, tuple, set))
+        else {
+            item.strip().lower()
+            for item in str(result.get("alias") or "").split(",")
+            if item.strip()
+        }
     )
-    table = paginate(
-        state.cne_rows,
-        page=state.table_page,
-        page_size=state.table_page_size,
-        filter_text=state.filter_text,
-    )
-    cne = section_card(
+    published = bool(result.get("published")) or "published" in aliases
+    package_status = str(result.get("package_status") or result.get("package") or "").upper()
+    package_ready = package_status in {
+        "PASS",
+        "VERIFIED",
+        "COMPLETED",
+    }
+    publicable = bool(result.get("publicable"))
+
+    summary = section_card(
         ft,
         ft.Column(
             [
                 _section_header(
-                    ft, "Desglose CNE", "Concesionaria · contrato · suministrador", "TABLE_CHART"
+                    ft,
+                    "Resumen de la corrida",
+                    run_id,
+                    "ASSESSMENT",
                 ),
-                ft.TextField(
-                    label="Filtrar",
-                    value=state.filter_text,
-                    prefix_icon=icon(ft, "SEARCH"),
-                    on_change=lambda event: cb.set_filter(event.control.value),
+                _check_row(
+                    ft,
+                    "Cálculo",
+                    str(result.get("calculation_status") or result.get("status") or "—"),
+                    str(result.get("calculation_status") or result.get("status") or "PENDING"),
                 ),
-                *[_data_row(ft, row) for row in table.rows],
-                ft.Row(
-                    [
-                        ft.IconButton(
-                            icon=icon(ft, "CHEVRON_LEFT"),
-                            disabled=not table.has_previous,
-                            on_click=lambda _: cb.set_table_page(table.page - 1),
-                        ),
-                        ft.Text(
-                            f"Página {table.page + 1} de {table.page_count} · {table.total_rows} filas"
-                        ),
-                        ft.IconButton(
-                            icon=icon(ft, "CHEVRON_RIGHT"),
-                            disabled=not table.has_next,
-                            on_click=lambda _: cb.set_table_page(table.page + 1),
-                        ),
-                    ],
-                    alignment=ft.MainAxisAlignment.END,
+                _check_row(
+                    ft,
+                    "DVC total mensual",
+                    _format_dvc(result.get("dvc_total_usd")),
+                    ("PASS" if result.get("dvc_total_usd") is not None else "PENDING"),
+                ),
+                _check_row(
+                    ft,
+                    "Validación económica",
+                    str(result.get("economic_status") or "Pendiente"),
+                    str(result.get("economic_status") or "PENDING"),
+                ),
+                _check_row(
+                    ft,
+                    "Elegibilidad y publicación",
+                    (
+                        "Publicado y package verificado"
+                        if published and package_ready
+                        else "Publicable; falta finalizar/publicar"
+                        if publicable
+                        else "Aún no publicable"
+                    ),
+                    (
+                        "PASS"
+                        if published and package_ready
+                        else "WARNING"
+                        if publicable
+                        else "PENDING"
+                    ),
                 ),
             ],
             spacing=SPACE.md,
         ),
     )
+
     actions = section_card(
         ft,
-        ft.Row(
+        ft.Column(
             [
-                ft.FilledButton(
-                    "Abrir informe oficial",
-                    icon=icon(ft, "OPEN_IN_NEW"),
-                    on_click=lambda _: cb.execute(
-                        GuiOperation.RUNS_OPEN, _artifact_payload(state, "official")
+                _section_header(
+                    ft,
+                    "Artefactos y siguiente acción",
+                    (
+                        "El reporte técnico permite revisar el cálculo; "
+                        "no es el entregable oficial publicable."
                     ),
+                    "FOLDER_OPEN",
                 ),
-                ft.OutlinedButton(
-                    "Abrir carpeta técnica",
-                    icon=icon(ft, "FOLDER_OPEN"),
-                    on_click=lambda _: cb.execute(
-                        GuiOperation.RUNS_OPEN, _artifact_payload(state, "run")
-                    ),
+                ft.Row(
+                    [
+                        ft.OutlinedButton(
+                            "Abrir reporte técnico",
+                            icon=icon(ft, "DESCRIPTION"),
+                            tooltip=(
+                                "Reporte técnico de cálculo. No es el informe oficial publicable."
+                            ),
+                            on_click=lambda _: cb.execute(
+                                GuiOperation.RUNS_OPEN,
+                                {
+                                    "period": state.period,
+                                    "run_id": run_id,
+                                    "artifact": "technical",
+                                },
+                            ),
+                        ),
+                        ft.FilledButton(
+                            "Finalizar corrida",
+                            icon=icon(ft, "FACT_CHECK"),
+                            disabled=published,
+                            tooltip=(
+                                "Ya existe una publicación oficial."
+                                if published
+                                else (
+                                    "Ejecuta validación económica, performance, "
+                                    "elegibilidad, publicación y package."
+                                )
+                            ),
+                            on_click=(
+                                None
+                                if published
+                                else lambda _: cb.execute(
+                                    GuiOperation.FINALIZE_RUN,
+                                    {
+                                        "period": state.period,
+                                        "run_id": run_id,
+                                    },
+                                )
+                            ),
+                        ),
+                        ft.OutlinedButton(
+                            "Abrir informe oficial",
+                            icon=icon(ft, "TABLE_VIEW"),
+                            disabled=not published,
+                            tooltip=(
+                                "Disponible después de finalizar y publicar."
+                                if not published
+                                else "Informe oficial publicable."
+                            ),
+                            on_click=(
+                                None
+                                if not published
+                                else lambda _: cb.execute(
+                                    GuiOperation.RUNS_OPEN,
+                                    {
+                                        "period": state.period,
+                                        "run_id": "published",
+                                        "artifact": "official",
+                                    },
+                                )
+                            ),
+                        ),
+                        ft.OutlinedButton(
+                            "Abrir package oficial",
+                            icon=icon(ft, "ARCHIVE"),
+                            disabled=not package_ready,
+                            tooltip=(
+                                "Disponible cuando el package esté verificado."
+                                if not package_ready
+                                else "Package oficial verificado."
+                            ),
+                            on_click=(
+                                None
+                                if not package_ready
+                                else lambda _: cb.execute(
+                                    GuiOperation.RUNS_OPEN,
+                                    {
+                                        "period": state.period,
+                                        "run_id": "published",
+                                        "artifact": "package",
+                                    },
+                                )
+                            ),
+                        ),
+                    ],
+                    wrap=True,
+                    spacing=SPACE.sm,
                 ),
             ],
-            wrap=True,
+            spacing=SPACE.md,
         ),
+    )
+
+    controls: list[Any] = [summary, actions]
+    if state.cne_rows:
+        controls.append(
+            section_card(
+                ft,
+                ft.Column(
+                    [
+                        _section_header(
+                            ft,
+                            "Desglose CNE",
+                            (f"{len(state.cne_rows)} registros contractuales disponibles."),
+                            "TABLE_ROWS",
+                        ),
+                        *[_mapping_view(ft, dict(row)) for row in state.cne_rows[:25]],
+                    ],
+                    spacing=SPACE.sm,
+                ),
+            )
+        )
+    controls.append(
+        section_card(
+            ft,
+            ft.Column(
+                [
+                    _section_header(
+                        ft,
+                        "Provenance y rutas",
+                        "Detalle auditable de la corrida seleccionada.",
+                        "FINGERPRINT",
+                    ),
+                    _mapping_view(ft, dict(result)),
+                ],
+                spacing=SPACE.sm,
+            ),
+        )
     )
     return _page(
         ft,
         "Resultados",
-        "Resumen MA/DVC, trazabilidad y artefactos de la corrida seleccionada.",
-        [summary, actions, cne],
+        ("DVC mensual, lifecycle y diferencia entre reporte técnico, informe oficial y package."),
+        controls,
     )
 
 
@@ -878,60 +1367,114 @@ def _publications(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
     )
 
 
+def _status_controls(
+    payload: Mapping[str, Any],
+) -> tuple[Mapping[str, Any], ...]:
+    for key in ("controls", "checks", "items"):
+        value = payload.get(key)
+        if isinstance(value, (list, tuple)):
+            return tuple(item for item in value if isinstance(item, Mapping))
+    return ()
+
+
 def _diagnostics(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
-    cards = []
-    data = state.diagnostics
-    if not data:
-        cards.append(
+    del cb
+    doctor = state.diagnostics.get("doctor")
+    config = state.diagnostics.get("config")
+    workspace = state.diagnostics.get("workspace")
+    doctor_map = doctor if isinstance(doctor, Mapping) else {}
+    config_map = config if isinstance(config, Mapping) else {}
+    workspace_map = workspace if isinstance(workspace, Mapping) else {}
+
+    controls: list[Any] = []
+    for title, payload, icon_name in (
+        ("Entorno y filesystem", doctor_map, "HEALTH_AND_SAFETY"),
+        ("Configuración contractual", config_map, "SETTINGS"),
+    ):
+        rows = _status_controls(payload)
+        content: list[Any] = [
+            _section_header(
+                ft,
+                title,
+                ("PASS permite continuar; WARNING requiere revisión; FAIL bloquea."),
+                icon_name,
+            )
+        ]
+        if rows:
+            for item in rows:
+                status = str(item.get("status") or "PENDING")
+                detail = str(
+                    item.get("detail")
+                    or item.get("message")
+                    or item.get("result")
+                    or "Sin detalle."
+                )
+                action = str(item.get("recommended_action") or item.get("action") or "")
+                if action:
+                    detail = f"{detail} Acción: {action}"
+                content.append(
+                    _check_row(
+                        ft,
+                        str(
+                            item.get("check_id")
+                            or item.get("control")
+                            or item.get("code")
+                            or "Control"
+                        ),
+                        detail,
+                        status,
+                    )
+                )
+        else:
+            content.append(_mapping_view(ft, dict(payload)))
+        controls.append(
             section_card(
                 ft,
-                ft.Text("Ejecute el diagnóstico para revisar entorno, configuración y workspace."),
+                ft.Column(content, spacing=SPACE.md),
             )
         )
-    else:
-        for key, value in data.items():
-            payload = value if isinstance(value, Mapping) else {"value": value}
-            cards.append(
-                section_card(
-                    ft,
-                    ft.Column(
-                        [
-                            _section_header(
-                                ft,
-                                key.replace("_", " ").title(),
-                                "Evidencia accionable",
-                                "FACT_CHECK",
-                            ),
-                            _mapping_view(ft, payload),
-                        ],
-                        spacing=SPACE.md,
+
+    prepared = workspace_map.get("prepared")
+    workspace_status = str(
+        workspace_map.get("status")
+        or ("WARNING" if prepared is False else "PASS" if workspace_map.get("root") else "WARNING")
+    )
+    controls.append(
+        section_card(
+            ft,
+            ft.Column(
+                [
+                    _section_header(
+                        ft,
+                        "Workspace operacional",
+                        ("Runs, logs, publicaciones y packages se guardan fuera del repositorio."),
+                        "FOLDER_MANAGED",
                     ),
-                )
-            )
-    toolbar = ft.Row(
-        [
-            ft.FilledButton(
-                "Ejecutar diagnóstico",
-                icon=icon(ft, "HEALTH_AND_SAFETY"),
-                on_click=lambda _: cb.execute(
-                    GuiOperation.DOCTOR, {"contract_id": state.contract_id}
-                ),
+                    _check_row(
+                        ft,
+                        "Estado",
+                        (
+                            "Preparado y disponible"
+                            if workspace_status.upper() == "PASS"
+                            else (
+                                "Ruta configurada; falta preparar sus carpetas."
+                                if prepared is False
+                                else "Revise o prepare el workspace"
+                            )
+                        ),
+                        workspace_status,
+                    ),
+                    _mapping_view(ft, dict(workspace_map)),
+                ],
+                spacing=SPACE.md,
             ),
-            ft.OutlinedButton(
-                "Validar configuración",
-                icon=icon(ft, "SETTINGS_SUGGEST"),
-                on_click=lambda _: cb.execute(
-                    GuiOperation.CONFIG_CHECK, {"contract_id": state.contract_id}
-                ),
-            ),
-        ],
-        wrap=True,
+        )
     )
     return _page(
         ft,
         "Diagnóstico",
-        "Runtime, configuración, inputs y workspace con errores accionables.",
-        [toolbar, *cards],
+        "Controles accionables del entorno, configuración y workspace.",
+        controls,
     )
 
 
