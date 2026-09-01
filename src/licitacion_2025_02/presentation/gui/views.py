@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
 
@@ -69,7 +70,12 @@ def _page(ft: Any, title: str, subtitle: str, controls: list[Any]) -> Any:
 def _dashboard(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
     latest = state.runs[0] if state.runs else {}
     dvc = _display(latest, "dvc_total_usd", "dvc", default="—")
-    latest_status = str(latest.get("status") or latest.get("run_status") or "Sin corrida")
+    latest_status = str(
+        latest.get("calculation_status")
+        or latest.get("status")
+        or latest.get("run_status")
+        or "Sin corrida"
+    )
     hero = ft.Container(
         content=ft.Row(
             [
@@ -329,154 +335,364 @@ def _inputs(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
     )
 
 
+_FAILURE_STATUSES = frozenset({"FAIL", "FAILED", "ERROR", "BLOCKED", "INVALID"})
+_WARNING_STATUSES = frozenset({"WARNING", "WARN"})
+
+
+def _normalized_period(value: object) -> str:
+    raw = str(value or "").strip()
+    digits = raw.replace("-", "")
+    if len(digits) == 6 and digits.isdigit():
+        return f"{digits[:4]}-{digits[4:]}"
+    return raw
+
+
 def _preflight_checks(
     result: Mapping[str, Any],
 ) -> tuple[Mapping[str, Any], ...]:
+    output: list[Mapping[str, Any]] = []
+    seen: set[tuple[str, str, str]] = set()
+
+    def append_item(item: Mapping[str, Any], *, attention_only: bool = False) -> None:
+        status = str(item.get("status") or "PENDING").upper()
+        if attention_only and status not in _FAILURE_STATUSES | _WARNING_STATUSES:
+            return
+        check_id = str(item.get("check_id") or item.get("code") or "Control")
+        message = str(item.get("message") or item.get("detail") or "")
+        identity = (check_id, status, message)
+        if identity not in seen:
+            seen.add(identity)
+            output.append(dict(item))
+
+    def append_collection(value: object, *, attention_only: bool = False) -> None:
+        if not isinstance(value, (list, tuple)):
+            return
+        for item in value:
+            if isinstance(item, Mapping):
+                append_item(item, attention_only=attention_only)
+
     for key in ("preflight_checks", "controls", "checks"):
-        value = result.get(key)
-        if isinstance(value, (list, tuple)):
-            return tuple(item for item in value if isinstance(item, Mapping))
+        append_collection(result.get(key))
+
+    preflight = result.get("preflight")
+    if isinstance(preflight, Mapping):
+        for key in ("checks", "controls", "items"):
+            append_collection(preflight.get(key))
+
     configuration = result.get("configuration")
     if isinstance(configuration, Mapping):
-        for key in ("controls", "checks"):
-            value = configuration.get(key)
+        for key in ("checks", "controls", "items"):
+            append_collection(configuration.get(key), attention_only=True)
+
+    # Algunos controles resumen un reporte completo dentro de ``details``.
+    # Extraemos advertencias y fallos anidados para no ocultar su causa real.
+    for item in tuple(output):
+        details = item.get("details")
+        if not isinstance(details, Mapping):
+            continue
+        for key in ("checks", "controls", "items"):
+            append_collection(details.get(key), attention_only=True)
+        warnings = details.get("warnings")
+        if isinstance(warnings, (list, tuple)):
+            parent = str(item.get("check_id") or "control")
+            for index, warning in enumerate(warnings, start=1):
+                if isinstance(warning, str) and warning.strip():
+                    append_item(
+                        {
+                            "check_id": f"{parent}.warning.{index}",
+                            "status": "WARNING",
+                            "message": warning.strip(),
+                        }
+                    )
+    return tuple(output)
+
+
+def _preflight_decision(state: GuiState) -> tuple[bool, bool, bool, str]:
+    result = state.preflight
+    checked_period = _normalized_period(
+        result.get("_gui_period") or result.get("period") or state.period
+    )
+    if not result or not bool(result.get("_gui_executed", True)):
+        return False, False, False, _normalized_period(state.period)
+
+    checked_contract = str(
+        result.get("_gui_contract_id") or result.get("contract_id") or state.contract_id
+    )
+    checked_end = _normalized_period(result.get("_gui_end_period") or state.end_period)
+    context_matches = (
+        checked_contract == state.contract_id
+        and checked_period == _normalized_period(state.period)
+        and checked_end == _normalized_period(state.end_period)
+    )
+    if not context_matches:
+        return False, False, False, _normalized_period(state.period)
+
+    statuses = {str(item.get("status") or "PENDING").upper() for item in _preflight_checks(result)}
+    top_statuses = {
+        str(result.get("status") or "").upper(),
+        str(result.get("preflight_status") or "").upper(),
+    }
+    configuration = result.get("configuration")
+    if isinstance(configuration, Mapping):
+        top_statuses.add(str(configuration.get("status") or "").upper())
+    blocked = bool((statuses | top_statuses) & _FAILURE_STATUSES)
+    warning = bool((statuses | top_statuses) & _WARNING_STATUSES)
+    return True, blocked, warning, checked_period
+
+
+def _friendly_check_label(item: Mapping[str, Any]) -> str:
+    check_id = str(item.get("check_id") or item.get("code") or "Control")
+    labels = {
+        "configuration": "Configuración contractual",
+        "contract.period": "Vigencia contractual",
+        "workflow.inputs": "Inputs y referencias",
+        "filesystem.write": "Workspace escribible",
+        "cpi.supply_coverage": "Cobertura futura del IPC",
+        "modulation.validity_coverage": "Vigencia de la modulación",
+    }
+    return labels.get(check_id, check_id)
+
+
+def _preflight_detail(item: Mapping[str, Any]) -> str:
+    status = str(item.get("status") or "PENDING").upper()
+    message = str(item.get("message") or item.get("detail") or "Sin detalle informado.")
+    parts = [message]
+    details = item.get("details")
+    if isinstance(details, Mapping):
+        labels = {
+            "observed": "Observado",
+            "expected": "Esperado",
+            "reason": "Motivo",
+            "latest_period": "Último período disponible",
+            "available_periods": "Períodos disponibles",
+            "path": "Ruta",
+        }
+        for key, label in labels.items():
+            value = details.get(key)
+            if value in (None, "", [], ()):
+                continue
             if isinstance(value, (list, tuple)):
-                return tuple(item for item in value if isinstance(item, Mapping))
-    return ()
+                rendered = ", ".join(str(item_value) for item_value in value)
+            elif isinstance(value, Mapping):
+                continue
+            else:
+                rendered = str(value)
+            parts.append(f"{label}: {rendered}.")
+    action = str(item.get("recommended_action") or item.get("action") or "").strip()
+    if status in _WARNING_STATUSES:
+        parts.append("Decisión: advertencia no bloqueante; puede ejecutar este período.")
+    elif status in _FAILURE_STATUSES:
+        parts.append("Decisión: bloquea el cálculo hasta corregirla.")
+    if action:
+        parts.append(f"Acción: {action}")
+    return " ".join(parts)
 
 
 def _preflight_rows(ft: Any, state: GuiState) -> list[Any]:
-    result = state.preflight
-    if not result:
+    executed, blocked, warning, checked_period = _preflight_decision(state)
+    if not executed:
         return [
             _check_row(
                 ft,
-                "Configuración contractual",
-                "Se validará al ejecutar preflight.",
+                f"Preflight no ejecutado · {_normalized_period(state.period)}",
+                (
+                    "Aún no existe una decisión para este período. Pulse "
+                    "Ejecutar preflight; el cálculo permanecerá deshabilitado."
+                ),
                 "PENDING",
+                badge_label="NO EJECUTADO",
             ),
-            _check_row(
-                ft,
-                "Inputs y referencias",
-                "Incluye disponibilidad y cobertura semántica de FR y pérdidas.",
-                "PENDING",
-            ),
-            _check_row(
-                ft,
-                "Workspace escribible",
-                "Las corridas y packages permanecen fuera del repositorio.",
-                "PENDING",
-            ),
-            _check_row(
-                ft,
-                "Operación única",
-                "No se permiten dos ejecuciones productivas simultáneas.",
-                "PASS",
+            ft.Container(
+                content=ft.Text(
+                    (
+                        "Se comprobarán contrato, configuración, inputs, FR, "
+                        "pérdidas, modulación, workspace y dependencias."
+                    ),
+                    size=12,
+                    color=PALETTE.ink_muted,
+                ),
+                padding=SPACE.sm,
             ),
         ]
 
-    checks = _preflight_checks(result)
-    statuses = {str(item.get("status") or "PENDING").upper() for item in checks}
-    blocked = bool(statuses & {"FAIL", "FAILED", "ERROR", "BLOCKED", "INVALID"}) or str(
-        result.get("status") or ""
-    ).upper() in {
-        "FAIL",
-        "FAILED",
-        "ERROR",
-        "BLOCKED",
-        "INVALID",
-    }
-    warning = bool(statuses & {"WARNING", "WARN"}) or str(result.get("status") or "").upper() in {
-        "WARNING",
-        "WARN",
-    }
-
+    checks = _preflight_checks(state.preflight)
     if blocked:
         summary_status = "FAIL"
-        summary_detail = "Preflight bloqueado. Corrija los controles FAIL antes de calcular."
+        summary_badge = "BLOQUEADO"
+        summary_detail = (
+            "Preflight ejecutado. Existe al menos un FAIL; no se puede iniciar "
+            "el cálculo hasta corregirlo."
+        )
     elif warning:
         summary_status = "WARNING"
+        summary_badge = "APROBADO · PUEDE EJECUTAR"
         summary_detail = (
-            "Preflight aprobado con advertencias no bloqueantes. "
-            "Revise su alcance antes de continuar."
+            "Preflight ejecutado y aprobado con advertencias. Los WARNING "
+            "requieren lectura, pero no bloquean este período."
         )
     else:
         summary_status = "PASS"
-        summary_detail = "Preflight aprobado. El período está listo para ejecutar."
+        summary_badge = "APROBADO · PUEDE EJECUTAR"
+        summary_detail = "Preflight ejecutado y aprobado. El período está habilitado para calcular."
 
     rows = [
         _check_row(
             ft,
-            "Resultado del preflight",
+            f"Preflight ejecutado · {checked_period}",
             summary_detail,
             summary_status,
+            badge_label=summary_badge,
         )
     ]
     for item in checks:
         status = str(item.get("status") or "PENDING").upper()
-        message = str(item.get("message") or item.get("detail") or "Sin detalle.")
-        action = str(item.get("recommended_action") or item.get("action") or "")
-        if status in {"WARNING", "WARN"}:
-            message = f"{message} Impacto: no bloquea este período." + (
-                f" Acción: {action}" if action else ""
-            )
-        elif (
-            status
-            in {
-                "FAIL",
-                "FAILED",
-                "ERROR",
-                "BLOCKED",
-                "INVALID",
-            }
-            and action
-        ):
-            message = f"{message} Acción: {action}"
+        badge_label = None
+        if status in _WARNING_STATUSES:
+            badge_label = "WARNING · NO BLOQUEA"
+        elif status in _FAILURE_STATUSES:
+            badge_label = "FAIL · BLOQUEA"
         rows.append(
             _check_row(
                 ft,
-                str(item.get("check_id") or item.get("code") or "Control"),
-                message,
+                _friendly_check_label(item),
+                _preflight_detail(item),
                 status,
+                badge_label=badge_label,
             )
         )
     return rows
 
 
+def _execution_payload_values(
+    state: GuiState,
+    *,
+    contract_id: str,
+    period: str,
+    end_period: str,
+) -> Mapping[str, Any]:
+    return {
+        "contract_id": contract_id,
+        "contract": contract_id,
+        "period": period,
+        "start_period": period,
+        "end_period": end_period,
+        "force": state.force_recalculation,
+        "resume": state.resume_range if period != end_period else False,
+    }
+
+
 def _execute(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
+    executed, blocked, warning, checked_period = _preflight_decision(state)
+    can_execute = executed and not blocked
+    draft = {
+        "contract_id": state.contract_id,
+        "period": state.period,
+        "end_period": state.end_period,
+    }
+    run_button: Any | None = None
+
+    def remember(field: str, event: Any) -> None:
+        nonlocal run_button
+        draft[field] = str(event.control.value or "").strip()
+        if run_button is None:
+            return
+        run_button.disabled = True
+        run_button.tooltip = "El período o contrato cambió. Ejecute nuevamente el preflight."
+        update = getattr(run_button, "update", None)
+        if callable(update):
+            with suppress(RuntimeError):
+                update()
+
+    def commit_draft() -> None:
+        if draft["contract_id"] != state.contract_id:
+            cb.set_contract(draft["contract_id"])
+        if draft["period"] != state.period:
+            cb.set_period(draft["period"])
+        if draft["end_period"] != state.end_period:
+            cb.set_end_period(draft["end_period"])
+
+    def payload() -> Mapping[str, Any]:
+        return _execution_payload_values(
+            state,
+            contract_id=draft["contract_id"],
+            period=draft["period"],
+            end_period=draft["end_period"],
+        )
+
+    def execute_preflight(_: Any) -> None:
+        commit_draft()
+        cb.execute(GuiOperation.PLAN, payload())
+
+    def execute_run(_: Any) -> None:
+        if not can_execute:
+            return
+        commit_draft()
+        operation = (
+            GuiOperation.RUN if draft["period"] == draft["end_period"] else GuiOperation.RUN_RANGE
+        )
+        cb.execute(operation, payload())
+
+    contract_field = ft.TextField(
+        label="Contrato",
+        value=state.contract_id,
+        prefix_icon=icon(ft, "DESCRIPTION"),
+        on_change=lambda event: remember("contract_id", event),
+        col={"sm": 12, "md": 6},
+    )
+    period_field = ft.TextField(
+        label="Período inicial",
+        value=state.period,
+        hint_text="YYYY-MM",
+        prefix_icon=icon(ft, "CALENDAR_MONTH"),
+        on_change=lambda event: remember("period", event),
+        col={"sm": 12, "md": 3},
+    )
+    end_period_field = ft.TextField(
+        label="Período final",
+        value=state.end_period,
+        hint_text="Igual al inicial para un mes",
+        prefix_icon=icon(ft, "DATE_RANGE"),
+        on_change=lambda event: remember("end_period", event),
+        col={"sm": 12, "md": 3},
+    )
+    run_button = ft.FilledButton(
+        "Ejecutar período" if state.period == state.end_period else "Ejecutar rango",
+        icon=icon(ft, "PLAY_ARROW"),
+        disabled=state.busy or not can_execute,
+        tooltip=(
+            "Preflight aprobado; puede iniciar el cálculo."
+            if can_execute
+            else "Ejecute y apruebe el preflight para habilitar el cálculo."
+        ),
+        on_click=execute_run,
+    )
+
+    decision_status = "FAIL" if blocked else "WARNING" if warning else "PASS"
+    if not executed:
+        decision_status = "PENDING"
+        decision_text = "Paso pendiente: ejecute el preflight para habilitar el cálculo."
+    elif blocked:
+        decision_text = f"Preflight {checked_period}: BLOQUEADO. Corrija los controles FAIL."
+    elif warning:
+        decision_text = (
+            f"Preflight {checked_period}: APROBADO CON ADVERTENCIAS. Puede ejecutar el período."
+        )
+    else:
+        decision_text = f"Preflight {checked_period}: APROBADO. Puede ejecutar."
+    foreground, background = status_tone(decision_status)
+
     form = section_card(
         ft,
         ft.Column(
             [
                 _section_header(
-                    ft, "Nueva ejecución", "Preflight antes de cualquier cálculo", "PLAY_CIRCLE"
+                    ft,
+                    "Nueva ejecución",
+                    "El cálculo se habilita solo después de un preflight explícito.",
+                    "PLAY_CIRCLE",
                 ),
                 ft.ResponsiveRow(
-                    [
-                        ft.TextField(
-                            label="Contrato",
-                            value=state.contract_id,
-                            prefix_icon=icon(ft, "DESCRIPTION"),
-                            on_change=lambda event: cb.set_contract(event.control.value),
-                            col={"sm": 12, "md": 6},
-                        ),
-                        ft.TextField(
-                            label="Período inicial",
-                            value=state.period,
-                            hint_text="YYYY-MM",
-                            prefix_icon=icon(ft, "CALENDAR_MONTH"),
-                            on_change=lambda event: cb.set_period(event.control.value),
-                            col={"sm": 12, "md": 3},
-                        ),
-                        ft.TextField(
-                            label="Período final",
-                            value=state.end_period,
-                            hint_text="Igual al inicial para un mes",
-                            prefix_icon=icon(ft, "DATE_RANGE"),
-                            on_change=lambda event: cb.set_end_period(event.control.value),
-                            col={"sm": 12, "md": 3},
-                        ),
-                    ],
+                    [contract_field, period_field, end_period_field],
                     spacing=SPACE.md,
                     run_spacing=SPACE.md,
                 ),
@@ -500,33 +716,48 @@ def _execute(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                     wrap=True,
                 ),
                 ft.Text(
-                    "Recalcular crea una corrida nueva e inmutable. Reanudar aplica solo a rangos y conserva los meses ya completados.",
+                    (
+                        "Recalcular crea una corrida nueva e inmutable. Reanudar "
+                        "aplica solo a rangos y conserva los meses ya completados."
+                    ),
                     size=12,
                     color=PALETTE.ink_muted,
+                ),
+                ft.Container(
+                    content=ft.Row(
+                        [
+                            ft.Icon(
+                                icon(
+                                    ft,
+                                    "CHECK_CIRCLE"
+                                    if can_execute
+                                    else "ERROR_OUTLINE"
+                                    if blocked
+                                    else "INFO",
+                                ),
+                                color=foreground,
+                            ),
+                            ft.Text(
+                                decision_text,
+                                color=foreground,
+                                weight=ft.FontWeight.W_600,
+                                expand=True,
+                            ),
+                        ]
+                    ),
+                    bgcolor=background,
+                    border_radius=10,
+                    padding=SPACE.md,
                 ),
                 ft.Row(
                     [
                         ft.OutlinedButton(
-                            "Ejecutar preflight",
+                            "Reejecutar preflight" if executed else "Ejecutar preflight",
                             icon=icon(ft, "CHECKLIST"),
                             disabled=state.busy,
-                            on_click=lambda _: cb.execute(
-                                GuiOperation.PLAN, _execution_payload(state)
-                            ),
+                            on_click=execute_preflight,
                         ),
-                        ft.FilledButton(
-                            "Ejecutar período"
-                            if state.period == state.end_period
-                            else "Ejecutar rango",
-                            icon=icon(ft, "PLAY_ARROW"),
-                            disabled=state.busy,
-                            on_click=lambda _: cb.execute(
-                                GuiOperation.RUN
-                                if state.period == state.end_period
-                                else GuiOperation.RUN_RANGE,
-                                _execution_payload(state),
-                            ),
-                        ),
+                        run_button,
                     ],
                     wrap=True,
                 ),
@@ -540,8 +771,16 @@ def _execute(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
             [
                 _section_header(
                     ft,
-                    "Controles previos",
-                    "El resultado real del preflight queda visible y bloquea el cálculo",
+                    (
+                        f"Resultado vigente · {checked_period}"
+                        if executed
+                        else f"Preflight pendiente · {_normalized_period(state.period)}"
+                    ),
+                    (
+                        "PASS y WARNING permiten continuar; únicamente FAIL bloquea."
+                        if executed
+                        else "Todavía no se ha ejecutado una validación para este período."
+                    ),
                     "SECURITY",
                 ),
                 *_preflight_rows(ft, state),
@@ -671,13 +910,6 @@ def _completion_card(
 
     def show_results(_: Any) -> None:
         cb.select_run(run_id)
-        cb.execute(
-            GuiOperation.RUNS_SHOW,
-            {
-                "period": state.period,
-                "run_id": run_id,
-            },
-        )
         cb.navigate(GuiRoute.RESULTS)
 
     if run_id:
@@ -696,7 +928,7 @@ def _completion_card(
                         GuiOperation.RUNS_OPEN,
                         {
                             "period": state.period,
-                            "run_id": run_id,
+                            "selector": run_id,
                             "artifact": "technical",
                         },
                     ),
@@ -738,7 +970,7 @@ def _completion_card(
                         GuiOperation.RUNS_OPEN,
                         {
                             "period": state.period,
-                            "run_id": "published",
+                            "selector": "published",
                             "artifact": "official",
                         },
                     )
@@ -762,7 +994,7 @@ def _completion_card(
                         GuiOperation.RUNS_OPEN,
                         {
                             "period": state.period,
-                            "run_id": "published",
+                            "selector": "published",
                             "artifact": "package",
                         },
                     )
@@ -1059,7 +1291,7 @@ def _results(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                             GuiOperation.RUNS_SHOW,
                             {
                                 "period": state.period,
-                                "run_id": "current",
+                                "selector": "current",
                             },
                         ),
                     ),
@@ -1170,7 +1402,7 @@ def _results(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                                 GuiOperation.RUNS_OPEN,
                                 {
                                     "period": state.period,
-                                    "run_id": run_id,
+                                    "selector": run_id,
                                     "artifact": "technical",
                                 },
                             ),
@@ -1215,7 +1447,7 @@ def _results(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                                     GuiOperation.RUNS_OPEN,
                                     {
                                         "period": state.period,
-                                        "run_id": "published",
+                                        "selector": "published",
                                         "artifact": "official",
                                     },
                                 )
@@ -1237,7 +1469,7 @@ def _results(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                                     GuiOperation.RUNS_OPEN,
                                     {
                                         "period": state.period,
-                                        "run_id": "published",
+                                        "selector": "published",
                                         "artifact": "package",
                                     },
                                 )
@@ -1559,7 +1791,14 @@ def _section_header(ft: Any, title: str, subtitle: str, icon_name: str) -> Any:
     )
 
 
-def _check_row(ft: Any, label: str, detail: str, status: str) -> Any:
+def _check_row(
+    ft: Any,
+    label: str,
+    detail: str,
+    status: str,
+    *,
+    badge_label: str | None = None,
+) -> Any:
     foreground, background = status_tone(status)
     return ft.Container(
         content=ft.Row(
@@ -1589,7 +1828,7 @@ def _check_row(ft: Any, label: str, detail: str, status: str) -> Any:
                     spacing=1,
                     expand=True,
                 ),
-                status_badge(ft, status, status),
+                status_badge(ft, badge_label or status, status),
             ]
         ),
         padding=SPACE.sm,
@@ -1600,7 +1839,9 @@ def _check_row(ft: Any, label: str, detail: str, status: str) -> Any:
 def _run_row(ft: Any, row: Mapping[str, Any], cb: ViewCallbacks) -> Any:
     run_id = str(row.get("run_id") or row.get("id") or "")
     period = str(row.get("period") or row.get("periodo") or "—")
-    status = str(row.get("status") or row.get("run_status") or "PENDING")
+    status = str(
+        row.get("calculation_status") or row.get("status") or row.get("run_status") or "PENDING"
+    )
     aliases = row.get("aliases") or []
     alias_text = (
         ", ".join(map(str, aliases)) if isinstance(aliases, (list, tuple)) else str(aliases)
@@ -1616,10 +1857,7 @@ def _run_row(ft: Any, row: Mapping[str, Any], cb: ViewCallbacks) -> Any:
 
     def open_detail(_: Any) -> None:
         cb.select_run(run_id)
-        cb.execute(
-            GuiOperation.RUNS_SHOW,
-            {"period": period, "run_id": run_id or "current"},
-        )
+        cb.navigate(GuiRoute.RESULTS)
 
     return ft.Container(
         content=ft.Row(
@@ -1716,22 +1954,19 @@ def _mapping_view(ft: Any, data: Mapping[str, Any]) -> Any:
 
 
 def _execution_payload(state: GuiState) -> Mapping[str, Any]:
-    return {
-        "contract_id": state.contract_id,
-        "contract": state.contract_id,
-        "period": state.period,
-        "start_period": state.period,
-        "end_period": state.end_period,
-        "force": state.force_recalculation,
-        "resume": state.resume_range if state.period != state.end_period else False,
-    }
+    return _execution_payload_values(
+        state,
+        contract_id=state.contract_id,
+        period=state.period,
+        end_period=state.end_period,
+    )
 
 
 def _artifact_payload(state: GuiState, artifact: str) -> Mapping[str, Any]:
     return {
         "contract_id": state.contract_id,
         "period": state.period,
-        "run_id": state.selected_run_id or "current",
+        "selector": state.selected_run_id or "current",
         "artifact": artifact,
     }
 

@@ -44,8 +44,8 @@ _CANDIDATES: Mapping[GuiOperation, tuple[str, ...]] = {
     GuiOperation.RUN_RANGE: ("run_range", "execute_range"),
     GuiOperation.RUNS_LIST: ("runs_list", "list_runs"),
     GuiOperation.RUNS_SHOW: ("runs_show", "show_run"),
-    GuiOperation.RUNS_USE: ("runs_use", "use_run"),
-    GuiOperation.RUNS_OPEN: ("runs_open", "open_run"),
+    GuiOperation.RUNS_USE: ("runs_use", "use_run", "select_current"),
+    GuiOperation.RUNS_OPEN: ("runs_open", "open_run", "locate_artifact"),
     GuiOperation.PERFORMANCE_ASSESS: (
         "performance_assess",
         "assess_performance",
@@ -58,7 +58,16 @@ _CANDIDATES: Mapping[GuiOperation, tuple[str, ...]] = {
         "workspace_show",
         "show_workspace",
     ),
-    GuiOperation.CONFIG_CHECK: ("config_check", "check_config"),
+    GuiOperation.CONFIG_CHECK: (
+        "config_check",
+        "check_config",
+        "configuration",
+    ),
+}
+
+
+_REQUEST_ALIASES: Mapping[str, tuple[str, ...]] = {
+    "selector": ("run_id", "run", "alias"),
 }
 
 
@@ -233,7 +242,8 @@ def _construct_request(
         signature = inspect.signature(annotation)
     except (TypeError, ValueError):
         return None
-    kwargs = _supported_kwargs(annotation, payload)
+    request_payload = _request_payload(signature, payload)
+    kwargs = _supported_kwargs(annotation, request_payload)
     required = [
         item
         for item in signature.parameters.values()
@@ -250,6 +260,22 @@ def _construct_request(
         return annotation(**kwargs)
     except (TypeError, ValueError):
         return None
+
+
+def _request_payload(
+    signature: inspect.Signature,
+    payload: Mapping[str, Any],
+) -> dict[str, Any]:
+    expanded = dict(payload)
+    for target, aliases in _REQUEST_ALIASES.items():
+        if target not in signature.parameters or target in expanded:
+            continue
+        for alias in aliases:
+            value = expanded.get(alias)
+            if value not in (None, ""):
+                expanded[target] = value
+                break
+    return expanded
 
 
 def _resolved_annotation(

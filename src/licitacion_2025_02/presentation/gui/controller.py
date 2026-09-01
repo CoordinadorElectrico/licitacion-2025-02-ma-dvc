@@ -68,7 +68,42 @@ class GuiController:
         }:
             task = loop.create_task(self._refresh_route_data(route))
             self._background_tasks.add(task)
-            task.add_done_callback(self._background_tasks.discard)
+
+            def finish(completed: asyncio.Future[None]) -> None:
+                self._finish_background_task(completed, route)
+
+            task.add_done_callback(finish)
+
+    def _finish_background_task(
+        self,
+        task: asyncio.Future[None],
+        route: GuiRoute,
+    ) -> None:
+        self._background_tasks.discard(task)
+        if task.cancelled():
+            return
+        try:
+            error = task.exception()
+        except asyncio.CancelledError:
+            return
+        if error is None:
+            return
+        incident = IncidentState(
+            code="GUI-REFRESH-001",
+            severity=IncidentSeverity.ERROR,
+            message=f"No fue posible actualizar {route.value}: {error}",
+            stage="navigation.refresh",
+            action="Revise Diagnóstico y vuelva a abrir la sección.",
+        )
+        updates: dict[str, Any] = {
+            "incidents": (*self.state.incidents, incident)[-50:],
+        }
+        if not self.state.busy:
+            updates.update(
+                operation_phase=OperationPhase.WARNING,
+                operation_message=incident.message,
+            )
+        self._set(replace(self.state, **updates))
 
     def set_page_width(self, width: int) -> None:
         self._set(replace(self.state, page_width=max(320, width)))
@@ -85,12 +120,20 @@ class GuiController:
         force_recalculation: bool | None = None,
         resume_range: bool | None = None,
     ) -> None:
+        next_contract = contract_id if contract_id is not None else self.state.contract_id
+        next_period = period if period is not None else self.state.period
+        next_end_period = end_period if end_period is not None else self.state.end_period
+        context_changed = (
+            next_contract != self.state.contract_id
+            or next_period != self.state.period
+            or next_end_period != self.state.end_period
+        )
         self._set(
             replace(
                 self.state,
-                contract_id=(contract_id if contract_id is not None else self.state.contract_id),
-                period=period if period is not None else self.state.period,
-                end_period=(end_period if end_period is not None else self.state.end_period),
+                contract_id=next_contract,
+                period=next_period,
+                end_period=next_end_period,
                 force_recalculation=(
                     force_recalculation
                     if force_recalculation is not None
@@ -99,6 +142,8 @@ class GuiController:
                 resume_range=(
                     resume_range if resume_range is not None else self.state.resume_range
                 ),
+                preflight={} if context_changed else self.state.preflight,
+                next_action=("Ejecutar preflight" if context_changed else self.state.next_action),
             )
         )
 
@@ -246,6 +291,14 @@ class GuiController:
                     payload or {},
                     emit=self._on_facade_event,
                 )
+                if operation is GuiOperation.PLAN:
+                    configuration = await self._safe_invoke(
+                        GuiOperation.CONFIG_CHECK,
+                        {"contract_id": self.state.contract_id},
+                        emit_events=False,
+                    )
+                    if str(configuration.get("status") or "").upper() != "UNAVAILABLE":
+                        result = {**result, "configuration": configuration}
                 if self._cancel_requested:
                     self._set(
                         replace(
@@ -313,7 +366,7 @@ class GuiController:
             {
                 "period": self.state.period,
                 "contract_id": self.state.contract_id,
-                "run_id": self.state.selected_run_id or "current",
+                "selector": self.state.selected_run_id or "current",
             },
         )
         self.navigate(GuiRoute.RESULTS)
@@ -363,10 +416,10 @@ class GuiController:
                 {
                     "period": self.state.period,
                     "contract_id": self.state.contract_id,
-                    "run_id": self.state.selected_run_id or "current",
+                    "selector": self.state.selected_run_id or "current",
                 },
             )
-            if result:
+            if result.get("run_id"):
                 self._set(
                     replace(
                         self.state,
@@ -443,7 +496,7 @@ class GuiController:
             {
                 "period": self.state.period,
                 "contract_id": self.state.contract_id,
-                "run_id": run_id,
+                "selector": run_id,
             },
         )
         self._set(
@@ -467,6 +520,8 @@ class GuiController:
         self,
         operation: GuiOperation,
         payload: Mapping[str, Any],
+        *,
+        emit_events: bool = True,
     ) -> Mapping[str, Any]:
         if not self.bridge.supports(operation):
             return {
@@ -477,9 +532,9 @@ class GuiController:
             return await self.bridge.invoke(
                 operation,
                 payload,
-                emit=self._on_facade_event,
+                emit=self._on_facade_event if emit_events else None,
             )
-        except (OSError, ValueError, RuntimeError) as exc:
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
             return {
                 "status": "WARNING",
                 "operation": operation.value,
@@ -535,7 +590,12 @@ class GuiController:
         if operation is GuiOperation.ABOUT:
             updates["application_info"] = result
         elif operation is GuiOperation.PLAN:
-            updates["preflight"] = result
+            preflight = dict(result)
+            preflight["_gui_executed"] = True
+            preflight["_gui_period"] = str(result.get("period") or self.state.period)
+            preflight["_gui_end_period"] = self.state.end_period
+            preflight["_gui_contract_id"] = str(result.get("contract_id") or self.state.contract_id)
+            updates["preflight"] = preflight
             updates["next_action"] = (
                 str(result.get("next_action") or "Resolver preflight")
                 if failed
@@ -645,6 +705,8 @@ def _result_mappings(
         "verification",
         "record",
         "configuration",
+        "doctor",
+        "preflight",
     ):
         value = result.get(key)
         if isinstance(value, Mapping):
@@ -685,28 +747,14 @@ def _result_warning(result: Mapping[str, Any]) -> bool:
             "WARN",
         }:
             return True
-        controls = payload.get("controls")
-        if isinstance(controls, (list, tuple)) and any(
-            isinstance(item, Mapping)
-            and str(item.get("status") or "").upper()
-            in {
-                "WARNING",
-                "WARN",
-            }
-            for item in controls
-        ):
-            return True
-        checks = payload.get("preflight_checks")
-        if isinstance(checks, (list, tuple)) and any(
-            isinstance(item, Mapping)
-            and str(item.get("status") or "").upper()
-            in {
-                "WARNING",
-                "WARN",
-            }
-            for item in checks
-        ):
-            return True
+        for key in ("controls", "checks", "preflight_checks"):
+            checks = payload.get(key)
+            if isinstance(checks, (list, tuple)) and any(
+                isinstance(item, Mapping)
+                and str(item.get("status") or "").upper() in {"WARNING", "WARN"}
+                for item in checks
+            ):
+                return True
     return False
 
 

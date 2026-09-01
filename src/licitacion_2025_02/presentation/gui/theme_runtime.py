@@ -9,6 +9,20 @@ from typing import Any
 # El diseño original utiliza tokens claros explícitos. Flet no los sustituye al cambiar
 # ThemeMode, por lo que se proyectan sobre equivalentes oscuros en el árbol recién creado.
 _DARK_COLORS: Mapping[str, str] = {
+    # Tokens canónicos del sistema visual (design_system.PALETTE).
+    "#0B1F33": "#F8FAFC",
+    "#173A5E": "#1E3A5F",
+    "#006D77": "#5EEAD4",
+    "#C5F2F2": "#134E4A",
+    "#FFF1C2": "#713F12",
+    "#BA1A1A": "#FCA5A5",
+    "#FFDAD6": "#7F1D1D",
+    "#146C43": "#86EFAC",
+    "#C8F4D8": "#14532D",
+    "#EFF3F8": "#111827",
+    "#15202B": "#F8FAFC",
+    "#52606D": "#CBD5E1",
+    "#C2CBD6": "#475569",
     "#FFFFFF": "#111827",
     "#F7F9FC": "#0B1220",
     "#F4F7FB": "#0B1220",
