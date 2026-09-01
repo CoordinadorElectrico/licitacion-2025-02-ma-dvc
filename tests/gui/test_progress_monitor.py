@@ -82,6 +82,32 @@ def test_monitor_discovers_new_run_and_streams_log_once(
     assert events[-1]["message"] == "tercera línea"
 
 
+def test_monitor_reports_invalid_utf8_without_replacement(tmp_path: Path) -> None:
+    run_dir = tmp_path / "runs" / "licitacion_2025_02" / "202607" / "run-invalid"
+    log = run_dir / "logs" / "workflow.log"
+    log.parent.mkdir(parents=True)
+    log.write_bytes(b"linea valida\n\xfflinea invalida\n")
+
+    monitor = RunProgressMonitor(
+        workspace_root=tmp_path,
+        contract_id="licitacion_2025_02",
+        period="202607",
+    )
+    monitor.run_dir = run_dir
+
+    events: list[dict[str, object]] = []
+    monitor._poll_logs(events.append)
+
+    incident = next(event for event in events if event["kind"] == "incident")
+    assert incident["severity"] == "WARNING"
+    assert incident["code"] == "GUI_LOG_INVALID_UTF8"
+    assert "\ufffd" not in str(events)
+
+    event_count = len(events)
+    monitor._poll_logs(events.append)
+    assert len(events) == event_count
+
+
 def test_existing_run_is_not_selected_as_new(tmp_path: Path) -> None:
     existing = tmp_path / "runs" / "licitacion_2025_02" / "202607" / "existing-run"
     existing.mkdir(parents=True)

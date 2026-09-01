@@ -236,11 +236,34 @@ class RunProgressMonitor:
                 with path.open(
                     "r",
                     encoding="utf-8",
-                    errors="replace",
                 ) as stream:
                     stream.seek(offset)
                     lines = stream.readlines()
                     self._log_offsets[path] = stream.tell()
+            except UnicodeDecodeError as exc:
+                # Política productiva: jamás sustituir bytes inválidos por "�".
+                # El bloque ilegible se descarta de forma explícita y queda una
+                # incidencia accionable para corregir el productor del log.
+                self._log_offsets[path] = size
+                emit(
+                    {
+                        "kind": "incident",
+                        "severity": "WARNING",
+                        "code": "GUI_LOG_INVALID_UTF8",
+                        "message": (f"{path.name}: el log contiene bytes no válidos en UTF-8."),
+                        "action": (
+                            "Corrija la codificación del proceso productor; "
+                            "los logs deben emitirse en UTF-8."
+                        ),
+                        "details": {
+                            "source": path.name,
+                            "start": exc.start,
+                            "end": exc.end,
+                            "reason": exc.reason,
+                        },
+                    }
+                )
+                continue
             except OSError:
                 continue
             for raw_line in lines[-80:]:
