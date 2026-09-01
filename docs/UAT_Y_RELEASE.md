@@ -141,3 +141,22 @@ La release queda cerrada cuando:
 8. `dev`, `main` y el commit del tag están alineados;
 9. ramas feature y release fueron eliminadas;
 10. autoría acumulada desde `v0.4.10` está en PASS.
+
+## Aceptación de experiencia operacional
+
+Antes de promover una versión candidata se comprueba en la aplicación Windows:
+
+1. preflight visible con distinción entre `PASS`, `WARNING` y `FAIL`;
+2. etapas incrementales, incluida la modulación contractual;
+3. log resumido en tiempo real y log técnico persistente;
+4. `FAILED` cuando el núcleo falla, sin falsos `COMPLETED`;
+5. historial y resultados actualizados automáticamente;
+6. apertura real del reporte técnico, informe oficial y package;
+7. acciones oficiales deshabilitadas hasta completar el lifecycle;
+8. tema claro y oscuro legibles;
+9. versión, commit, rama y workspace visibles;
+10. workspace corto y presupuesto real de rutas Windows.
+
+La evidencia de una corrida publicada debe registrar cálculo `COMPLETED`,
+validación económica `PASS`, performance `PASS`, elegibilidad `ELIGIBLE`,
+publicación activa y package `VERIFIED`.

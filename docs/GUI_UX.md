@@ -422,3 +422,32 @@ La especificación de esta guía quedó materializada mediante:
 - pruebas headless y regla arquitectónica que confina Flet a `presentation/gui`.
 
 La distribución Windows autocontenida, la firma, el runtime portable y el smoke test sin Python se abordan en la etapa de distribución del producto.
+
+## Estados operacionales y retroalimentación
+
+La interfaz distingue de forma explícita:
+
+- `PENDING`: etapa aún no iniciada;
+- `RUNNING`: etapa activa;
+- `PASS`: etapa completada y respaldada por un artefacto verificable;
+- `WARNING`: observación no bloqueante que exige lectura de impacto y acción;
+- `FAIL`: bloqueo que impide continuar;
+- `DIFERIDO`: control que corresponde al lifecycle posterior al sellado, no una omisión.
+
+El preflight conserva su resultado visible. Si solo existen advertencias, la interfaz informa **Aprobado con advertencias**; nunca utiliza el lenguaje de bloqueo sin un control `FAIL`.
+
+El progreso mensual actualiza las etapas a medida que aparecen sus artefactos. La modulación se muestra como una operación contractual integrada en la valorización DVC. El log visual es incremental y resumido; el log técnico completo permanece en el workspace.
+
+## Artefactos y acciones
+
+La interfaz diferencia:
+
+- **Reporte técnico de cálculo**: disponible al completar la corrida; no es el entregable oficial.
+- **Informe oficial**: disponible después de validar, determinar elegibilidad y publicar.
+- **Package oficial**: disponible solo después de su verificación.
+
+Los botones oficiales permanecen deshabilitados mientras el lifecycle no los haya producido. Al completar una corrida se muestran `run_id`, DVC total, estado y la siguiente acción.
+
+## Tema visual
+
+El tema claro y el tema oscuro aplican los mismos tokens semánticos a navegación, fondos, tarjetas, textos, tablas, controles, badges y estados. El color nunca es el único indicador: cada estado mantiene texto e iconografía.

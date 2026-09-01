@@ -41,7 +41,7 @@ En Windows use exclusivamente CMD. El CLI inicializa UTF-8 estricto y no requier
 
 La GUI no invoca la CLI como proceso hijo y ninguna presentación contiene fórmulas económicas. Consulte [Inicio rápido para operadores](INICIO_RAPIDO.md) y [Experiencia de usuario](GUI_UX.md).
 
-En modo portable, el bundle del producto se conserva intacto. Código y recursos se materializan en `%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc\runtime\0.5.0`; inputs mensuales y semestrales se incorporan allí mediante la pantalla **Insumos**. Runs, packages, logs y exportaciones permanecen en el workspace externo.
+En modo portable, el bundle del producto se conserva intacto. Código y recursos se materializan en `%LOCALAPPDATA%\MA-DVC\runtime\0.5.0`; inputs mensuales y semestrales se incorporan allí mediante la pantalla **Insumos**. Runs, packages, logs y exportaciones permanecen en el workspace externo.
 ## 4. Instalación y comprobación
 
 ```bat
@@ -54,7 +54,7 @@ ma-dvc contracts show licitacion_2025_02
 ma-dvc config check --contract licitacion_2025_02
 ma-dvc workspace show --prepare
 ```
-El workspace predeterminado vive fuera del repositorio: `%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc`. Para otra unidad o carpeta autorizada use `set "MA_DVC_WORKSPACE=D:\MA-DVC"`; `--runs-dir` se conserva como override explícito.
+El workspace predeterminado vive fuera del repositorio: `%LOCALAPPDATA%\MA-DVC`. Para otra unidad o carpeta autorizada use `set "MA_DVC_WORKSPACE=D:\MA-DVC"`; `--runs-dir` se conserva como override explícito.
 Una advertencia de CPI futuro puede ser aceptable si el mes procesado tiene una ventana completa. Un `FAIL` impide operar.
 
 ## 5. Variables del período
@@ -355,7 +355,7 @@ La cancelación es cooperativa: la solicitud se respeta en el siguiente punto se
 4. Seleccione los insumos mensuales desde su ubicación operacional externa.
 5. Conserve `CHECKSUMS.sha256`, `PROVENANCE.json`, `VERSION.json`, `SBOM.spdx.json`, `SIGNING.json` y `ANTIVIRUS.json` junto al producto.
 
-La distribución soporta Windows x64 y no requiere Python, uv, Git, PowerShell ni elevación. El workspace se crea fuera de la aplicación bajo `%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc`, salvo que `MA_DVC_WORKSPACE` defina otra carpeta. Si se mueve el producto, debe trasladarse la carpeta completa, incluidas DLL y `data/`.
+La distribución soporta Windows x64 y no requiere Python, uv, Git, PowerShell ni elevación. El workspace se crea fuera de la aplicación bajo `%LOCALAPPDATA%\MA-DVC`, salvo que `MA_DVC_WORKSPACE` defina otra carpeta. Si se mueve el producto, debe trasladarse la carpeta completa, incluidas DLL y `data/`.
 
 El artifact descargado desde GitHub Actions se valida y desempaqueta desde CMD con `python -m tools.build.consume_ci_artifact`; el resultado útil queda en la subcarpeta `delivery`, junto al sidecar SHA-256 y la evidencia del build.
 
@@ -381,3 +381,28 @@ Cada ejecución crea un `run_id` inmutable. En CLI, `--force` recalcula en una c
 ma-dvc runs list 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
 ma-dvc runs use 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02 --run <run_id>
 ```
+
+## Workspace Windows
+
+La raíz canónica de operación en Windows es:
+
+```text
+%LOCALAPPDATA%\MA-DVC
+```
+
+Puede sobrescribirse temporalmente mediante `MA_DVC_WORKSPACE`. Esta raíz corta reduce el riesgo de superar el límite clásico de rutas durante el sellado, la publicación y el package. Las corridas productivas no deben almacenarse dentro del repositorio.
+
+La aplicación separa:
+
+```text
+runs       corridas técnicas y publicaciones inmutables
+packages   packages oficiales verificados
+logs       logs de operación
+exports    exportaciones solicitadas por el usuario
+```
+
+## Lectura de estados en la GUI
+
+`WARNING` permite continuar cuando no existe un `FAIL`; debe revisarse su impacto. `FAIL` bloquea la acción. `DIFERIDO` indica que el control se ejecuta después del sellado de la corrida, durante validación, performance, elegibilidad, publicación y package.
+
+Al terminar el cálculo, **Abrir reporte técnico** permite revisar resultados, pero ese Excel no es el entregable oficial. Para obtener el informe publicable se debe usar **Finalizar corrida**. Recién entonces se habilitan **Abrir informe oficial** y **Abrir package oficial**.
