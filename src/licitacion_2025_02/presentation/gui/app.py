@@ -11,6 +11,7 @@ from importlib import metadata, resources
 from pathlib import Path
 from typing import Any
 
+from ...infrastructure.runtime_encoding import bootstrap_runtime_encoding
 from .controller import GuiController, OperationAlreadyRunning
 from .design_system import PALETTE, build_theme
 from .facade_bridge import FacadeBridge, GuiOperation, create_facade
@@ -18,6 +19,8 @@ from .routes import GuiRoute, normalize_route
 from .shell import ShellCallbacks, build_shell
 from .state import GuiState
 from .views import ViewCallbacks, build_content
+
+_GUI_RUNTIME_ENCODING = bootstrap_runtime_encoding()
 
 
 def health_check(root: Path | None = None) -> Mapping[str, Any]:

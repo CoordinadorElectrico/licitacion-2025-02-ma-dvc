@@ -68,7 +68,7 @@ def _page(ft: Any, title: str, subtitle: str, controls: list[Any]) -> Any:
 
 
 def _dashboard(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
-    latest = state.runs[0] if state.runs else {}
+    latest = _preferred_dashboard_run(state.runs)
     dvc = _display(latest, "dvc_total_usd", "dvc", default="—")
     latest_status = str(
         latest.get("calculation_status")
@@ -140,7 +140,7 @@ def _dashboard(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                 metric_card(
                     ft,
                     label="Período",
-                    value=state.period,
+                    value=_display_period(latest, state.period),
                     icon_name="CALENDAR_MONTH",
                     helper=state.contract_id,
                 ),
@@ -1289,10 +1289,7 @@ def _results(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                         icon=icon(ft, "REFRESH"),
                         on_click=lambda _: cb.execute(
                             GuiOperation.RUNS_SHOW,
-                            {
-                                "period": state.period,
-                                "selector": "current",
-                            },
+                            _preferred_result_payload(state),
                         ),
                     ),
                 ],
@@ -1599,6 +1596,96 @@ def _publications(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
     )
 
 
+def _preferred_dashboard_run(
+    runs: tuple[Mapping[str, Any], ...],
+) -> Mapping[str, Any]:
+    for alias in ("current", "published", "latest"):
+        for item in runs:
+            raw = item.get("aliases")
+            aliases = (
+                {str(value).strip().lower() for value in raw}
+                if isinstance(raw, (list, tuple, set))
+                else {
+                    value.strip().lower()
+                    for value in str(item.get("alias") or "").split(",")
+                    if value.strip()
+                }
+            )
+            if alias in aliases:
+                return item
+    return runs[0] if runs else {}
+
+
+def _display_period(run: Mapping[str, Any], fallback: str) -> str:
+    raw = str(run.get("period") or run.get("periodo") or fallback)
+    compact = raw.replace("-", "")
+    if len(compact) == 6 and compact.isdigit():
+        return f"{compact[:4]}-{compact[4:]}"
+    return raw
+
+
+def _preferred_result_payload(state: GuiState) -> dict[str, str]:
+    run = _preferred_dashboard_run(state.runs)
+    period = _display_period(run, state.period)
+    selector = str(run.get("run_id") or "current")
+    return {"period": period, "selector": selector}
+
+
+def _format_period(value: object) -> str:
+    raw = str(value or "").strip()
+    compact = raw.replace("-", "")
+    if len(compact) == 6 and compact.isdigit():
+        return f"{compact[:4]}-{compact[4:]}"
+    return raw
+
+
+def _shift_period(value: str, months: int) -> str:
+    compact = value.replace("-", "")
+    if len(compact) != 6 or not compact.isdigit():
+        return ""
+    year = int(compact[:4])
+    month = int(compact[4:])
+    index = year * 12 + (month - 1) + months
+    return f"{index // 12:04d}-{index % 12 + 1:02d}"
+
+
+def _diagnostic_detail(item: Mapping[str, Any], current_period: str) -> str:
+    detail = str(item.get("detail") or item.get("message") or item.get("result") or "Sin detalle.")
+    check_id = str(item.get("check_id") or item.get("control") or item.get("code") or "")
+    status = str(item.get("status") or "").upper()
+    if check_id != "cpi.supply_coverage" or status not in {"WARNING", "WARN"}:
+        return detail
+
+    details = item.get("details")
+    mapping = details if isinstance(details, Mapping) else {}
+    latest = _format_period(mapping.get("latest_calculable_period"))
+    first_unavailable = _format_period(mapping.get("first_unavailable_period"))
+    selected = _format_period(current_period)
+
+    parts = [detail, "Esta advertencia describe cobertura futura; no es un FAIL del mes actual."]
+    if latest:
+        if not first_unavailable:
+            first_unavailable = _shift_period(latest, 1)
+        parts.append(f"Puede ejecutar hasta {latest} inclusive con la serie CPI disponible.")
+        if first_unavailable:
+            parts.append(
+                f"Desde {first_unavailable}, el preflight bloqueará el cálculo hasta incorporar nuevos CPI."
+            )
+        if selected:
+            selected_compact = selected.replace("-", "")
+            latest_compact = latest.replace("-", "")
+            if selected_compact <= latest_compact:
+                parts.append(f"Período seleccionado {selected}: habilitado por cobertura CPI.")
+            else:
+                parts.append(f"Período seleccionado {selected}: requiere nuevos CPI.")
+    else:
+        parts.append(
+            f"Para {selected or 'el período seleccionado'}, la decisión ejecutable la entrega el preflight; "
+            "si el preflight no contiene FAIL, puede continuar."
+        )
+    return " ".join(parts)
+
+
 def _status_controls(
     payload: Mapping[str, Any],
 ) -> tuple[Mapping[str, Any], ...]:
@@ -1635,12 +1722,7 @@ def _diagnostics(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
         if rows:
             for item in rows:
                 status = str(item.get("status") or "PENDING")
-                detail = str(
-                    item.get("detail")
-                    or item.get("message")
-                    or item.get("result")
-                    or "Sin detalle."
-                )
+                detail = _diagnostic_detail(item, state.period)
                 action = str(item.get("recommended_action") or item.get("action") or "")
                 if action:
                     detail = f"{detail} Acción: {action}"

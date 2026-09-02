@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -279,7 +280,7 @@ class AppFacade:
                     check_id=check.check_id,
                     status=check.status,
                     message=check.message,
-                    details=check.details,
+                    details=_configuration_details(self.project, check.check_id, check.details),
                 )
                 for check in report.checks
             ),
@@ -751,6 +752,38 @@ class AppFacade:
             batch_id=batch_id,
             details=incident.to_dict(),
         )
+
+
+def _configuration_details(
+    project: ProjectConfiguration,
+    check_id: str,
+    details: Mapping[str, object] | None,
+) -> dict[str, object] | None:
+    """Enriquece advertencias CPI con un horizonte operacional legible."""
+
+    if check_id != "cpi.supply_coverage":
+        return None if details is None else dict(details)
+    enriched: dict[str, object] = dict(details or {})
+    candidates = (
+        enriched.get("latest_cpi_period"),
+        enriched.get("latest_observation_period"),
+        enriched.get("latest_period"),
+        enriched.get("available_through"),
+    )
+    latest_raw = next((value for value in candidates if value), None)
+    if latest_raw is None:
+        return enriched
+
+    try:
+        latest_cpi = parse_period(str(latest_raw))
+    except ValueError:
+        return enriched
+
+    latest_calculable = latest_cpi.shift(project.contract.indexation.lag_months)
+    enriched["latest_cpi_period"] = latest_cpi.yyyymm
+    enriched["latest_calculable_period"] = latest_calculable.yyyymm
+    enriched["first_unavailable_period"] = latest_calculable.shift(1).yyyymm
+    return enriched
 
 
 def _contract_summary(profile: ContractProfile, root: Path) -> ContractSummaryViewModel:

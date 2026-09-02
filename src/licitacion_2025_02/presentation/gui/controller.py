@@ -178,38 +178,41 @@ class GuiController:
 
     async def refresh_dashboard(self) -> None:
         about = await self._safe_invoke(GuiOperation.ABOUT, {})
-        contracts = await self._safe_invoke(
-            GuiOperation.CONTRACTS_LIST,
-            {},
-        )
+        contracts = await self._safe_invoke(GuiOperation.CONTRACTS_LIST, {})
         runs = await self._safe_invoke(
             GuiOperation.RUNS_LIST,
-            {
-                "period": self.state.period,
-                "contract_id": self.state.contract_id,
-            },
+            {"contract_id": self.state.contract_id},
         )
+        run_items = _items(runs)
+        preferred = _preferred_run(run_items)
+        effective_period = _run_period(preferred) or self.state.period
+
         doctor = await self._safe_invoke(
             GuiOperation.DOCTOR,
             {
-                "period": self.state.period,
+                "period": effective_period,
                 "contract_id": self.state.contract_id,
             },
         )
-        workspace = await self._safe_invoke(
-            GuiOperation.WORKSPACE_SHOW,
-            {},
-        )
+        workspace = await self._safe_invoke(GuiOperation.WORKSPACE_SHOW, {})
         inputs = await self._safe_invoke(
             GuiOperation.INPUTS_LIST,
-            {"period": self.state.period},
+            {"period": effective_period},
+        )
+        selected_run_id = (
+            str(preferred.get("run_id") or "") if preferred else self.state.selected_run_id
         )
         self._set(
             replace(
                 self.state,
+                period=effective_period,
+                end_period=effective_period,
                 application_info=about,
                 contracts=_items(contracts),
-                runs=_items(runs),
+                runs=run_items,
+                selected_run_id=selected_run_id,
+                selected_run=preferred or self.state.selected_run,
+                results=preferred or self.state.results,
                 diagnostics={
                     "doctor": doctor,
                     "workspace": workspace,
@@ -360,15 +363,55 @@ class GuiController:
         self.navigate(GuiRoute.RUNS)
         return result
 
-    async def load_selected_run(self) -> Mapping[str, Any]:
-        result = await self.perform(
+    async def _resolve_run_selection(
+        self,
+        selector: str | None = None,
+    ) -> tuple[Mapping[str, Any], tuple[Mapping[str, Any], ...], str]:
+        runs = await self._safe_invoke(
+            GuiOperation.RUNS_LIST,
+            {"contract_id": self.state.contract_id},
+        )
+        items = _items(runs)
+        requested = selector or self.state.selected_run_id or "current"
+        candidate = _find_run(items, requested)
+        if not candidate and requested in {"current", "published", "latest"}:
+            candidate = _preferred_run(items, preferred_alias=requested)
+        if not candidate:
+            candidate = _preferred_run(items)
+
+        period = _run_period(candidate) or self.state.period
+        resolved_selector = str(candidate.get("run_id") or requested) if candidate else requested
+        result = await self._safe_invoke(
             GuiOperation.RUNS_SHOW,
             {
-                "period": self.state.period,
+                "period": period,
                 "contract_id": self.state.contract_id,
-                "selector": self.state.selected_run_id or "current",
+                "selector": resolved_selector,
             },
         )
+        return result, items, period
+
+    async def load_selected_run(self) -> Mapping[str, Any]:
+        result, items, period = await self._resolve_run_selection()
+        if result.get("run_id"):
+            self._set(
+                replace(
+                    self.state,
+                    period=period,
+                    end_period=period,
+                    runs=items,
+                    selected_run=result,
+                    results=result,
+                    selected_run_id=str(result.get("run_id") or ""),
+                    cne_rows=extract_rows(
+                        result,
+                        "cne_rows",
+                        "dvc_cne",
+                        "contractual_rows",
+                        "rows",
+                    ),
+                )
+            )
         self.navigate(GuiRoute.RESULTS)
         return result
 
@@ -824,6 +867,16 @@ def _next_action(
     diagnostics: Mapping[str, Any],
     inputs: Mapping[str, Any] | None = None,
 ) -> str:
+    items = _items(runs)
+    preferred = _preferred_run(items)
+    if preferred:
+        raw_action = str(preferred.get("next_action") or "").strip()
+        if raw_action:
+            return _human_next_action(raw_action)
+        status = str(preferred.get("calculation_status") or preferred.get("status") or "").upper()
+        if status in {"COMPLETED", "PASS", "VERIFIED"}:
+            return "Revisar resultados"
+
     if inputs is not None and not bool(inputs.get("ready", False)):
         return "Importar insumos faltantes"
     if str(diagnostics.get("status", "PASS")).upper() in {
@@ -832,10 +885,67 @@ def _next_action(
         "INVALID",
     }:
         return "Resolver diagnóstico"
-    items = _items(runs)
     if not items:
         return "Ejecutar preflight"
-    return str(items[0].get("next_action") or "Revisar última corrida")
+    return "Revisar última corrida"
+
+
+def _run_aliases(item: Mapping[str, Any]) -> set[str]:
+    raw = item.get("aliases")
+    if isinstance(raw, (list, tuple, set)):
+        return {str(value).strip().lower() for value in raw if str(value).strip()}
+    return {
+        value.strip().lower() for value in str(item.get("alias") or "").split(",") if value.strip()
+    }
+
+
+def _preferred_run(
+    items: tuple[Mapping[str, Any], ...],
+    *,
+    preferred_alias: str | None = None,
+) -> Mapping[str, Any]:
+    priorities = (preferred_alias,) if preferred_alias else ("current", "published", "latest")
+    for alias in priorities:
+        if not alias:
+            continue
+        for item in items:
+            if alias in _run_aliases(item):
+                return item
+    return items[0] if items else {}
+
+
+def _find_run(
+    items: tuple[Mapping[str, Any], ...],
+    selector: str,
+) -> Mapping[str, Any]:
+    normalized = selector.strip().lower()
+    for item in items:
+        if str(item.get("run_id") or "").strip().lower() == normalized:
+            return item
+        if normalized in _run_aliases(item):
+            return item
+    return {}
+
+
+def _run_period(item: Mapping[str, Any]) -> str:
+    value = str(item.get("period") or item.get("periodo") or "").strip()
+    compact = value.replace("-", "")
+    if len(compact) == 6 and compact.isdigit():
+        return f"{compact[:4]}-{compact[4:]}"
+    return value
+
+
+def _human_next_action(action: str) -> str:
+    labels = {
+        "completed": "Proceso completado",
+        "validate_economic": "Validar economía",
+        "performance_assessment": "Evaluar performance",
+        "publication_eligibility": "Evaluar elegibilidad",
+        "publish": "Publicar corrida",
+        "package": "Generar package oficial",
+        "inspect_failure": "Revisar falla",
+    }
+    return labels.get(action.strip().lower(), action.replace("_", " ").strip().capitalize())
 
 
 def _workspace_root(state: GuiState) -> Path:
