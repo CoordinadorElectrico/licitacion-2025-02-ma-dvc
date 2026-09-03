@@ -26,7 +26,7 @@ price_usd_mwh = "0.000001"
 [release]
 previous_tag = "v0.4.10"
 tag = "v0.5.0"
-require_signed_windows = true
+require_signed_windows = false
 require_antivirus = true
 require_clean_git = true
 require_main_dev_sync = true

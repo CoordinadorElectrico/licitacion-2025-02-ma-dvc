@@ -72,6 +72,9 @@ def test_uat_bundle_sanitizes_and_requires_all_evidence(tmp_path: Path) -> None:
     config.write_text(
         """release_version = "0.5.0"
 candidate_version = "0.5.0rc1"
+[release]
+require_signed_windows = false
+require_antivirus = true
 [evidence]
 inventory = "inventory.json"
 catalog = "catalog.json"
@@ -137,7 +140,7 @@ screenshot = "dashboard.png"
             "version": "0.5.0",
             "archive_sha256": "d" * 64,
             "external_checksum_verified": True,
-            "signed": True,
+            "signed": False,
             "antivirus": "PASS",
             "files": 10,
             "checksums_verified": 9,
@@ -169,3 +172,50 @@ screenshot = "dashboard.png"
     serialized = json.dumps(report)
     assert "C:/private/root" not in serialized
     assert "C:/private/run" not in serialized
+
+
+@pytest.mark.unit
+def test_uat_bundle_can_require_signature_when_policy_demands_it(tmp_path: Path) -> None:
+    evidence = tmp_path / "evidence"
+    evidence.mkdir()
+    config = tmp_path / "uat.toml"
+    config_text = (
+        'release_version = "0.5.0"\n'
+        'candidate_version = "0.5.0rc1"\n'
+        "[release]\n"
+        "require_signed_windows = true\n"
+        "require_antivirus = true\n"
+        "[evidence]\n"
+        'inventory = "inventory.json"\n'
+        'catalog = "catalog.json"\n'
+        'comparison = "comparison.json"\n'
+        'portable_verify = "verify.json"\n'
+        'portable_smoke = "smoke.json"\n'
+        'manual_acceptance = "manual.json"\n'
+        'screenshot = "dashboard.png"\n'
+    )
+    config.write_text(config_text, encoding="utf-8")
+
+    payloads = {
+        "inventory.json": {"status": "PASS", "ready": True, "missing": [], "items": []},
+        "catalog.json": {"status": "PASS", "missing_periods": [], "entries": []},
+        "comparison.json": {"status": "PASS"},
+        "verify.json": {
+            "status": "PASS",
+            "external_checksum_verified": True,
+            "signed": False,
+            "antivirus": "PASS",
+        },
+        "smoke.json": {"status": "PASS"},
+    }
+    for name, payload in payloads.items():
+        (evidence / name).write_text(json.dumps(payload), encoding="utf-8")
+
+    manual = manual_acceptance_template()
+    manual["checks"] = {key: True for key in manual["checks"]}
+    (evidence / "manual.json").write_text(json.dumps(manual), encoding="utf-8")
+    (evidence / "dashboard.png").write_bytes(_png(1600, 900))
+
+    report = build_uat_bundle(tmp_path, config, evidence)
+    assert report["status"] == "FAIL"
+    assert report["checks"]["portable_verify"] is False

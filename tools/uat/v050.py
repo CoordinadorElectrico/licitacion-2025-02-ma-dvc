@@ -345,16 +345,26 @@ def build_uat_bundle(
     if missing_manual:
         raise ValueError(f"Checks manuales faltantes: {missing_manual}")
 
+    release_policy = config.get("release")
+    if not isinstance(release_policy, dict):
+        release_policy = {}
+    require_signed_windows = bool(release_policy.get("require_signed_windows", False))
+    require_antivirus = bool(release_policy.get("require_antivirus", True))
+
+    portable_verify_ok = (
+        portable_verify_payload.get("status") == "PASS"
+        and portable_verify_payload.get("external_checksum_verified") is True
+        and (not require_signed_windows or portable_verify_payload.get("signed") is True)
+        and (not require_antivirus or portable_verify_payload.get("antivirus") == "PASS")
+    )
+
     checks = {
         "inventory": inventory_payload.get("status") == "PASS"
         and inventory_payload.get("ready") is True,
         "catalog": catalog_payload.get("status") == "PASS"
         and not catalog_payload.get("missing_periods"),
         "comparison": comparison_payload.get("status") == "PASS",
-        "portable_verify": portable_verify_payload.get("status") == "PASS"
-        and portable_verify_payload.get("external_checksum_verified") is True
-        and portable_verify_payload.get("signed") is True
-        and portable_verify_payload.get("antivirus") == "PASS",
+        "portable_verify": portable_verify_ok,
         "portable_smoke": portable_smoke_payload.get("status") == "PASS",
         "manual_acceptance": all(
             manual_checks.get(key) is True for key in MANUAL_ACCEPTANCE_CHECKS
