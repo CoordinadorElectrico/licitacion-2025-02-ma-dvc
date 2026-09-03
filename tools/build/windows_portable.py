@@ -176,7 +176,7 @@ REQUISITOS DEL OPERADOR
 - Windows 10/11 x64.
 - No requiere Python, uv, Git, PowerShell ni privilegios administrativos.
 - Los datos mensuales se seleccionan desde ubicaciones externas; no vienen incluidos.
-- El workspace se crea por defecto en %LOCALAPPDATA%\\CoordinadorElectrico\\ma-dvc.
+- El workspace se crea por defecto en %LOCALAPPDATA%\\MA-DVC.
 
 INTEGRIDAD
 - Verifique el SHA-256 externo del ZIP antes de descomprimir.

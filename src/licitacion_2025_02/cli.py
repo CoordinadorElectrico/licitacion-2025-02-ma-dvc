@@ -1070,7 +1070,7 @@ def export_command(
         str,
         typer.Option(
             "--schema",
-            help="Esquema de compatibilidad. En v0.4.0 se admite únicamente v0.3.",
+            help="Esquema de compatibilidad; actualmente se admite únicamente v0.3.",
         ),
     ] = "v0.3",
     run_id: Annotated[

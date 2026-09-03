@@ -2,9 +2,9 @@
 
 ## 1. Regla de salida
 
-`v0.5.0` solo se publica si el candidato probado coincide con el commit que llegará a `main`, la GUI y la CLI operan sobre el mismo núcleo, el baseline 2026S1 no cambia y la distribución Windows supera verificación, antivirus, firma exigida para release y smoke sin entorno de desarrollo.
+`v0.5.0` solo se publica si la candidata funcional probada conserva el mismo código productivo que la versión final, la GUI y la CLI operan sobre el mismo núcleo, el baseline 2026S1 no cambia y tanto la candidata como el artefacto exacto del tag superan verificación, firma, antivirus y smoke sin entorno de desarrollo.
 
-La evidencia UAT se conserva fuera de Git bajo una carpeta controlada. En Git solo quedan configuración, tests y documentación. La evidencia operacional completa permanece fuera del repositorio y `UAT-v0.5.0-sanitizado.json` se adjunta a la GitHub Release.
+La evidencia operacional completa permanece fuera de Git. El repositorio conserva solo la captura canónica y `docs/assets/UAT-v0.5.0-sanitizado.json`; el mismo JSON sanitizado se adjunta a la GitHub Release.
 
 ## 2. Matriz mínima
 
@@ -26,12 +26,13 @@ La evidencia UAT se conserva fuera de Git bajo una carpeta controlada. En Git so
 
 ```text
 C:\Trabajo\_uat-v050\
-├── inputs\
-├── gui\
-├── cli\
-├── comparisons\
-├── release\
-└── screenshots\
+├── evidence\gui-final\
+├── evidence\gui-live-run\
+├── evidence\gui-live-observation\
+├── evidence\cli\
+├── evidence\range\
+├── release-evidence\
+└── workspace-range\
 ```
 
 No copie raw inputs ni runs completos al repositorio.
@@ -75,22 +76,22 @@ ma-dvc runs list --from 2026-01 --to 2026-07 --root "<raíz-operacional>" --cont
 ma-dvc run-range 2026-01 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
 ```
 
-Para no recalcular meses ya aceptados en una UAT real, la prueba de fallo/reanudación se realiza con fixtures controlados de integración. La operación real solo reanuda un batch si existe una interrupción auténtica.
+La UAT ejecuta enero–julio en un workspace aislado y reanuda el mismo batch `COMPLETED`; el catálogo anterior y posterior debe conservar exactamente los siete `run_id`. Los fallos intermedios se cubren además con fixtures controlados.
 
 ## 7. Branches y release
 
 ```text
-feat/v0.5.0-fase-11-uat-documentacion
-→ PR a dev
+features cerradas → PR a dev
+→ dev integrado
 → release/v0.5.0
-→ PR release/v0.5.0 a dev
-→ PR dev a main
+→ UAT y promoción final
+→ PR release/v0.5.0 a main
+→ merge commit en main
 → tag anotado v0.5.0
 → artifacts exactos del tag
-→ GitHub Release draft
-→ adjuntar assets y checksums
-→ publicar release
+→ GitHub Release
 → fast-forward dev a main
+→ eliminación de release/v0.5.0
 ```
 
 Los PR usan merge commit para preservar commits significativos y un punto explícito de integración.

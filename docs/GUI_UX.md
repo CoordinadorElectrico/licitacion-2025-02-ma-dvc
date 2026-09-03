@@ -376,54 +376,17 @@ La CLI sigue siendo la interfaz preferida para CI, scripts, soporte técnico y o
 
 ## 19. Pruebas de aceptación de presentación
 
-La suite debe demostrar:
+La suite y el UAT demuestran que `AppFacade` no importa Typer, Rich ni Flet; los modelos y eventos son tipados; CLI y GUI consumen los mismos casos de uso; la aplicación no se invoca a sí misma mediante subprocess; el progreso y las incidencias son estructurados; y los renderizadores no acceden al dominio ni a infraestructura de forma directa.
 
-```text
-AppFacade no importa Typer, Rich ni Flet
-view models y eventos son serializables e inmutables
-CLI usa AppFacade en los flujos primarios
-CLI no se invoca a sí misma mediante subprocess
-comandos y ayudas públicas permanecen disponibles
-JSON conserva su contrato
-progreso se emite como eventos estructurados
-incidencias conservan código y acción
-renderizadores Rich no conocen servicios de dominio
-Flet no se agrega antes de implementar la GUI
-```
+También se verifican navegación, temas claro/oscuro, edición de períodos sin pérdida de foco, preflight no bloqueante con warnings, progreso y log incrementales, resultados, lifecycle, workspace externo y apertura de artefactos.
 
-La interfaz Flet deberá añadir pruebas de navegación, estado, errores, tareas largas y apertura de artefactos sin reemplazar las pruebas de la fachada.
+## 20. Implementación Flet y distribución
 
-## 20. Criterio de entrada para implementar Flet
+La especificación quedó materializada con navegación responsive, Material Design 3, controlador asíncrono, exclusión de operaciones productivas, catálogo humano, DVC CNE paginado, finalización guiada y pruebas headless que confinan Flet a `presentation/gui`.
 
-La implementación visual puede comenzar cuando:
+La distribución Windows x64 incluye runtime embebido, firma Authenticode, Microsoft Defender, checksums, SBOM, provenance y smoke sin Python, Git, `uv`, PowerShell ni privilegios administrativos.
 
-- la fachada compartida está tipada y cubierta;
-- la CLI consume la fachada en flujos primarios;
-- los view models cubren navegación, contratos, ejecución, catálogo y finalización;
-- los eventos representan progreso e incidencias;
-- la suite CLI mantiene paridad;
-- no existe una dependencia circular entre aplicación y presentación.
-
-El diseño visual debe respetar este contrato y no introducir un segundo motor operativo.
-
-## Implementación Flet
-
-La especificación de esta guía quedó materializada mediante:
-
-- navegación lateral en escritorio y barra inferior en ancho compacto;
-- sistema visual Material 3 con tema claro y oscuro;
-- dashboard con métricas y siguiente acción;
-- formularios de ejecución mensual y multiperíodo;
-- controlador asíncrono con exclusión de operaciones productivas;
-- eventos estructurados, progreso por etapas e incidencias accionables;
-- catálogo humano, resultados MA/DVC, desglose CNE paginado y apertura de artefactos;
-- finalización, publicación, package y diagnóstico;
-- vistas construidas desde estado observable, sin fórmulas ni acceso directo a infraestructura;
-- pruebas headless y regla arquitectónica que confina Flet a `presentation/gui`.
-
-La distribución Windows autocontenida, la firma, el runtime portable y el smoke test sin Python se abordan en la etapa de distribución del producto.
-
-## Estados operacionales y retroalimentación
+## 21. Estados operacionales y retroalimentación
 
 La interfaz distingue de forma explícita:
 
@@ -438,7 +401,7 @@ El preflight conserva su resultado visible. Si solo existen advertencias, la int
 
 El progreso mensual actualiza las etapas a medida que aparecen sus artefactos. La modulación se muestra como una operación contractual integrada en la valorización DVC. El log visual es incremental y resumido; el log técnico completo permanece en el workspace.
 
-## Artefactos y acciones
+## 22. Artefactos y acciones
 
 La interfaz diferencia:
 
@@ -448,6 +411,6 @@ La interfaz diferencia:
 
 Los botones oficiales permanecen deshabilitados mientras el lifecycle no los haya producido. Al completar una corrida se muestran `run_id`, DVC total, estado y la siguiente acción.
 
-## Tema visual
+## 23. Tema visual
 
 El tema claro y el tema oscuro aplican los mismos tokens semánticos a navegación, fondos, tarjetas, textos, tablas, controles, badges y estados. El color nunca es el único indicador: cada estado mantiene texto e iconografía.

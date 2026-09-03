@@ -42,6 +42,7 @@ En Windows use exclusivamente CMD. El CLI inicializa UTF-8 estricto y no requier
 La GUI no invoca la CLI como proceso hijo y ninguna presentación contiene fórmulas económicas. Consulte [Inicio rápido para operadores](INICIO_RAPIDO.md) y [Experiencia de usuario](GUI_UX.md).
 
 En modo portable, el bundle del producto se conserva intacto. Código y recursos se materializan en `%LOCALAPPDATA%\MA-DVC\runtime\0.5.0`; inputs mensuales y semestrales se incorporan allí mediante la pantalla **Insumos**. Runs, packages, logs y exportaciones permanecen en el workspace externo.
+
 ## 4. Instalación y comprobación
 
 ```bat
@@ -59,12 +60,12 @@ Una advertencia de CPI futuro puede ser aceptable si el mes procesado tiene una 
 
 ## 5. Variables del período
 
-Para junio de 2026:
+Para julio de 2026:
 
 ```bat
-set "PERIOD=2026-06"
-set "YYYYMM=202606"
-set "YYMM=2606"
+set "PERIOD=2026-07"
+set "YYYYMM=202607"
+set "YYMM=2607"
 set "CONTRACT=licitacion_2025_02"
 ```
 
@@ -208,19 +209,19 @@ Use `--allow-dirty` o `--snapshot-mode reference` solo para diagnóstico; esas c
 Ejecute los meses en orden secuencial y con checkpoint persistente:
 
 ```bat
-ma-dvc run-range 2026-01 2026-06 --contract %CONTRACT%
+ma-dvc run-range 2026-01 2026-07 --contract %CONTRACT%
 ```
 Tras un fallo, reutilice los meses `COMPLETED` y continúe desde el primero pendiente:
 
 ```bat
-ma-dvc run-range 2026-01 2026-06 --contract %CONTRACT% --resume --batch <batch_id>
+ma-dvc run-range 2026-01 2026-07 --contract %CONTRACT% --resume --batch <batch_id>
 ```
 El `batch_manifest.json` registra intentos, `run_id`, errores y siguiente acción. No use `--continue-on-error` salvo que necesite obtener evidencia de todos los meses fallidos en una misma pasada.
 
 ## 12. Inspección y verificación
 
 ```bat
-ma-dvc runs list --from 2026-01 --to 2026-06 --contract %CONTRACT%
+ma-dvc runs list --from 2026-01 --to 2026-07 --contract %CONTRACT%
 ma-dvc runs show %PERIOD% --contract %CONTRACT% --run current
 ma-dvc runs use %PERIOD% --contract %CONTRACT% --run latest
 ma-dvc runs open %PERIOD% --contract %CONTRACT% --run current --artifact technical
@@ -253,7 +254,7 @@ ma-dvc performance assess %PERIOD% --contract %CONTRACT% --run <run_id>
 
 ```bat
 ma-dvc finalize run %PERIOD% --contract %CONTRACT% --run <run_id>
-ma-dvc finalize range 2026-01 2026-06 --contract %CONTRACT% --batch <batch_id>
+ma-dvc finalize range 2026-01 2026-07 --contract %CONTRACT% --batch <batch_id>
 ```
 
 La finalización ejecuta verify, validación económica, performance, elegibilidad, publicación, package y verificación. Es idempotente y conserva todos los registros previos. `publish` permanece disponible tras una decisión de elegibilidad vigente.
@@ -320,21 +321,21 @@ La exportación no recalcula y no constituye una metodología alternativa.
 
 ```text
 [ ] Configuración PASS o WARNING justificado
-[ ] Doctor PASS
-[ ] Plan PASS
-[ ] Run sellada y VALIDATED
+[ ] Doctor y preflight sin FAIL
+[ ] Corrida sellada en COMPLETED
 [ ] Verify PASS
-[ ] Validation formal PASS
-[ ] Revisión de MA/DVC y parámetros
-[ ] Publish PASS
-[ ] Current apunta al run correcto
-[ ] Package PASS
-[ ] SHA sidecar verificado
+[ ] Validación económica PASS
+[ ] Performance PASS
+[ ] Elegibilidad PASS
+[ ] Revisión de MA/DVC, desglose CNE y parámetros
+[ ] Publicación activa sobre el run correcto
+[ ] Aliases current y published verificados
+[ ] Package VERIFIED y sidecar SHA-256 comprobado
 [ ] Evidencia respaldada por canal institucional
 [ ] Git permanece limpio
 ```
 
-## Operación desde la aplicación de escritorio
+## 20. Operación desde la aplicación de escritorio
 
 1. Inicie con `uv run --locked ma-dvc-gui` durante desarrollo.
 2. En **Inicio**, confirme contrato, período, última corrida y siguiente acción.
@@ -347,7 +348,7 @@ La exportación no recalcula y no constituye una metodología alternativa.
 
 La cancelación es cooperativa: la solicitud se respeta en el siguiente punto seguro del núcleo. El log visible es incremental; el log técnico completo permanece en el workspace.
 
-## Distribución Windows portable
+## 21. Distribución Windows portable
 
 1. Verifique el sidecar SHA-256 externo del ZIP.
 2. Descomprima la carpeta completa en una ruta escribible; no extraiga solamente `MA-DVC.exe`.
@@ -359,7 +360,7 @@ La distribución soporta Windows x64 y no requiere Python, uv, Git, PowerShell n
 
 El artifact descargado desde GitHub Actions se valida y desempaqueta desde CMD con `python -m tools.build.consume_ci_artifact`; el resultado útil queda en la subcarpeta `delivery`, junto al sidecar SHA-256 y la evidencia del build.
 
-## 18. Ingreso auditable de insumos
+## 22. Ingreso auditable de insumos
 
 Antes de ejecutar un período, use la pantalla **Insumos** o los comandos:
 
@@ -373,7 +374,7 @@ ma-dvc inputs import 2026-07 --root "<raíz-operacional>" --contract licitacion_
 
 Para julio–diciembre se requieren además los tres insumos semestrales `YYYYS2`. No continúe mientras el inventario esté `BLOCKED`.
 
-## 19. Histórico y recálculo
+## 23. Histórico y recálculo
 
 Cada ejecución crea un `run_id` inmutable. En CLI, `--force` recalcula en una corrida nueva y conserva la anterior. En GUI, **Recalcular desde cero** expone el mismo contrato; **Reanudar rango** usa checkpoints y no repite meses completos. El catálogo muestra DVC total, versión, commit, estados de lifecycle y rutas. `current`, `latest` y `published` son índices JSON auditables.
 
@@ -382,7 +383,7 @@ ma-dvc runs list 2026-07 --root "<raíz-operacional>" --contract licitacion_2025
 ma-dvc runs use 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02 --run <run_id>
 ```
 
-## Workspace Windows
+## 24. Workspace Windows
 
 La raíz canónica de operación en Windows es:
 
@@ -401,7 +402,7 @@ logs       logs de operación
 exports    exportaciones solicitadas por el usuario
 ```
 
-## Lectura de estados en la GUI
+## 25. Lectura de estados en la GUI
 
 `WARNING` permite continuar cuando no existe un `FAIL`; debe revisarse su impacto. `FAIL` bloquea la acción. `DIFERIDO` indica que el control se ejecuta después del sellado de la corrida, durante validación, performance, elegibilidad, publicación y package.
 

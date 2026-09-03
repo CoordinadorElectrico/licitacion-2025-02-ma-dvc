@@ -50,7 +50,8 @@ def test_locked_dependencies_and_operator_readme_are_explicit() -> None:
         "typer==0.27.1",
     )
     assert "No requiere Python, uv, Git, PowerShell" in readme
-    assert "%LOCALAPPDATA%" in readme
+    assert "%LOCALAPPDATA%\\MA-DVC" in readme
+    assert "CoordinadorElectrico\\ma-dvc" not in readme
     assert 'name = "licitacion-2025-02-ma-dvc"' in _root_pyproject(
         "licitacion-2025-02-ma-dvc", "0.4.10"
     )

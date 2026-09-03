@@ -111,7 +111,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "Pipeline MA para Licitación 2025/02. "
-            "Flujo productivo v0.4.0: CMg 15min -> MAi Python -> reporte MA."
+            "Flujo productivo: CMg 15min -> MAi Python -> reporte MA."
         )
     )
 
@@ -264,7 +264,7 @@ def main() -> None:
         / f"procesar_cmg_pipeline__{yyyymm}__manifest.json"
     ).resolve()
 
-    LOGGER.info("Pipeline MA v0.4.0")
+    LOGGER.info("Pipeline MA productivo")
     LOGGER.info("Repo root: %s", repo_root)
     LOGGER.info("Periodo: %s", yyyymm)
     LOGGER.info("Metodología: %s", methodology_id)

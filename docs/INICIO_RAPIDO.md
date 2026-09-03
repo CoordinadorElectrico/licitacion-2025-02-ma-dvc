@@ -7,9 +7,9 @@ Esta guía explica las dos interfaces soportadas de `MA/DVC v0.5.0`: la aplicaci
 | Concepto | Portable Windows | CLI desde repositorio o wheel |
 |---|---|---|
 | Producto | carpeta descomprimida que contiene `MA-DVC.exe` | instalación Python administrada con `uv` o wheel |
-| Raíz operacional | `%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc\runtime\0.5.0` | raíz indicada con `--root` |
-| Corridas | `%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc\runs` | `%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc\runs` por defecto |
-| Packages | `%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc\packages\official` | misma convención o `--output-dir` |
+| Raíz operacional | `%LOCALAPPDATA%\MA-DVC\runtime\0.5.0` | raíz indicada con `--root` |
+| Corridas | `%LOCALAPPDATA%\MA-DVC\runs` | `%LOCALAPPDATA%\MA-DVC\runs` por defecto |
+| Packages | `%LOCALAPPDATA%\MA-DVC\packages\official` | misma convención o `--output-dir` |
 | Logs y exportaciones | workspace externo | workspace externo |
 
 La carpeta portable se conserva intacta. Al primer inicio se materializa una raíz operacional escribible bajo el workspace del usuario; allí se incorporan los inputs mensuales y semestrales.
@@ -43,7 +43,7 @@ set "PERIOD=2026-07"
 Para operar sobre los mismos archivos incorporados por la GUI portable, use en cambio:
 
 ```bat
-set "ROOT=%LOCALAPPDATA%\CoordinadorElectrico\ma-dvc\runtime\0.5.0"
+set "ROOT=%LOCALAPPDATA%\MA-DVC\runtime\0.5.0"
 ```
 
 Sincronice el rango completo si ya dispone de una raíz canónica con el mismo layout:
