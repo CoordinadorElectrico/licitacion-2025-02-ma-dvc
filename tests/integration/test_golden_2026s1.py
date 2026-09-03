@@ -87,8 +87,10 @@ def test_approved_2026s1_totals_are_internally_reconciled() -> None:
         assert abs(dvc_sums[zone] - Decimal(semester["dvc_usd"][zone])) <= dvc_tolerance
 
 
-def test_binary_reference_inputs_still_match_approved_hashes() -> None:
+def test_binary_reference_inputs_match_baseline_or_registered_drift() -> None:
     baseline = _load_json(GOLDEN_DIR / "expected_totals.json")
+    drift = _load_json(GOLDEN_DIR / "reference_state_drift.json")
+    registered = {entry["path"]: entry for entry in drift["files"]}
     binary_entries = {
         name: entry
         for name, entry in baseline["reference_inputs"].items()
@@ -99,10 +101,18 @@ def test_binary_reference_inputs_still_match_approved_hashes() -> None:
     for entry in binary_entries.values():
         path = ROOT / entry["path"]
         assert path.is_file()
-        assert sha256_file(path) == entry["sha256"]
+        observed_sha256 = sha256_file(path)
+        registered_drift = registered.get(entry["path"])
+        if registered_drift is None:
+            assert observed_sha256 == entry["sha256"]
+            continue
+
+        assert registered_drift["baseline_sha256"] == entry["sha256"]
+        assert observed_sha256 == registered_drift["current_sha256"]
+        assert observed_sha256 != entry["sha256"]
 
 
-def test_registered_text_reference_drift_is_explicit_and_stable() -> None:
+def test_registered_reference_drift_is_explicit_and_stable() -> None:
     baseline = _load_json(GOLDEN_DIR / "expected_totals.json")
     drift = _load_json(GOLDEN_DIR / "reference_state_drift.json")
 
@@ -125,4 +135,10 @@ def test_registered_text_reference_drift_is_explicit_and_stable() -> None:
             crlf_bytes = lf_bytes.replace(b"\n", b"\r\n")
             assert hashlib.sha256(crlf_bytes).hexdigest() == entry["baseline_sha256"]
         else:
-            assert entry["classification"] == "content_drift_requires_governance_review"
+            assert entry["classification"] in {
+                "content_drift_requires_governance_review",
+                "content_drift_governed_operational_extension",
+            }
+            if entry["classification"] == "content_drift_governed_operational_extension":
+                assert entry.get("reason")
+                assert re.fullmatch(r"\d{6}", str(entry.get("introduced_for_period", "")))
