@@ -30,8 +30,7 @@ email = "arteaga.alvaro@outlook.com"
 
 [merge_commits]
 minimum_parents = 2
-subject_prefixes = ["Merge pull request", "Merge release:"]
-
+subject_prefixes = ["Merge pull request", "Merge release:", "release: publicar MA/DVC v"]
 [denylist]
 name_exact = ["OpenAI", "Codex", "Phase 11 Builder", "test"]
 email_exact = ["test", "test@example.invalid"]
