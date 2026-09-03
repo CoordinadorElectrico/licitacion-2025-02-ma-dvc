@@ -14,8 +14,16 @@ from licitacion_2025_02.infrastructure.windows_path_policy import (
 pytestmark = pytest.mark.unit
 
 
+def _short_absolute_workspace_root() -> Path:
+    # Raíz corta absoluta, independiente del checkout del runner.
+    anchor = Path.cwd().anchor or "/"
+    root = Path(anchor) / "W"
+    assert root.is_absolute()
+    return root
+
+
 def test_short_workspace_has_safe_margin() -> None:
-    root = Path("W")
+    root = _short_absolute_workspace_root()
     budget = assess_windows_path_budget(
         runs_root=root / "runs",
         package_root=root / "packages" / "official",
@@ -30,7 +38,7 @@ def test_short_workspace_has_safe_margin() -> None:
 
 
 def test_long_workspace_is_rejected() -> None:
-    root = Path("W") / ("workspace-largo-" * 6)
+    root = _short_absolute_workspace_root() / ("workspace-largo-" * 6)
     budget = assess_windows_path_budget(
         runs_root=root / "runs",
         package_root=root / "packages" / "official",
@@ -46,7 +54,7 @@ def test_long_workspace_is_rejected() -> None:
 
 
 def test_staging_projection_is_shorter_than_final_publication() -> None:
-    root = Path("W")
+    root = _short_absolute_workspace_root()
     budget = assess_windows_path_budget(
         runs_root=root / "runs",
         package_root=root / "packages" / "official",
