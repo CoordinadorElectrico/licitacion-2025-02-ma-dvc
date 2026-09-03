@@ -4,11 +4,12 @@
 
 | Versión | Estado |
 |---|---|
-| `0.4.x` | release vigente para uso autorizado |
-| `0.3.1` | baseline estable; correcciones críticas según evaluación |
+| `0.5.0` | release vigente para uso autorizado |
+| `0.4.10` | release anterior; correcciones críticas según evaluación |
+| `0.3.1` | baseline histórico de regresión |
 | anteriores | sin soporte activo |
 
-La rama `main` y los tags `v0.4.x` identifican releases soportadas. La rama `dev` continúa como línea de integración.
+La rama `main` y el tag `v0.5.0` identifican la release vigente. La rama `dev` continúa como línea de integración.
 
 ## Reportar una vulnerabilidad
 

@@ -18,6 +18,7 @@ def _minimal_repository(tmp_path: Path) -> Path:
         ".github/CODEOWNERS",
         ".github/PULL_REQUEST_TEMPLATE.md",
         "docs/GUIA_OPERADOR.md",
+        "docs/INICIO_RAPIDO.md",
         "docs/ESPECIFICACION_METODOLOGICA.md",
         "docs/CONTRATO_DATOS.md",
         "docs/ARQUITECTURA.md",

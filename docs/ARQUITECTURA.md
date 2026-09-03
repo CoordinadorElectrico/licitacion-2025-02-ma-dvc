@@ -22,11 +22,12 @@ La arquitectura separa reglas económicas, orquestación, persistencia y present
 ```text
 src/licitacion_2025_02/
 ├── domain/          reglas, tipos, invariantes y errores puros
-├── application/     casos de uso y coordinación
+├── application/     casos de uso, AppFacade, eventos y modelos de vista
 ├── infrastructure/  archivos, Git, Excel, hashes, ZIP y logging
+├── presentation/    adaptadores CLI y, posteriormente, GUI Flet
 ├── steps/           adaptadores operativos de las etapas mensuales
 ├── pipelines/       orquestadores técnicos existentes
-├── cli.py           interfaz Typer
+├── cli.py           definición pública de comandos Typer
 └── __main__.py      entrada python -m
 ```
 
@@ -77,6 +78,20 @@ Aísla:
 ### 3.4 Steps
 
 Los steps adaptan los procesos voluminosos y artefactos existentes al contrato de la aplicación. No deben redefinir reglas económicas que ya existen en `domain/`.
+
+### 3.5 Presentación y fachada compartida
+
+`AppFacade` expone requests tipados y devuelve modelos de vista inmutables. Los flujos primarios de Typer consumen esa fachada; Rich se limita a renderizar resultados y eventos bajo `presentation/cli/`.
+
+La interfaz Flet consumirá el mismo contrato. No ejecutará `ma-dvc` como subprocess, no analizará stdout y no accederá directamente a repositorios de corridas. Los comandos forenses o de compatibilidad que aún no requiera la GUI pueden conservar su adaptador CLI directo mientras mantengan aislamiento y contrato público.
+
+```text
+CLI Typer/Rich ─┐
+                ├── AppFacade → servicios de aplicación → dominio/infraestructura
+GUI Flet/MD3  ──┘
+```
+
+La navegación, estados visuales, eventos e incidencias se especifican en [Experiencia de usuario y contrato de presentación](GUI_UX.md).
 
 ## 4. Grafo mensual
 
@@ -306,3 +321,43 @@ Una licitación compatible debe aportar:
 - golden y evidencia propia.
 
 La reutilización es configuración más evolución explícita del schema; no consiste en cambiar nombres o precios dentro de scripts.
+
+### Adaptador Flet de escritorio
+
+```text
+Typer/Rich ─┐
+            ├── AppFacade ── casos de uso ── dominio/infraestructura
+Flet/MD3 ───┘
+```
+
+`presentation/gui` contiene rutas, sistema visual, estado, controlador, bridge de fachada y vistas. Flet no se importa desde dominio, aplicación o infraestructura. Las tareas largas se ejecutan fuera del hilo visual; el controlador admite una sola operación productiva activa y consume eventos estructurados del núcleo.
+
+## Distribución Windows autocontenida
+
+`tools/build/windows_portable.py` crea un proyecto Flet mínimo desde el código versionado, fija Python/Flet/Flutter, compila la aplicación Windows y copia el bundle completo. Luego agrega únicamente configuración, referencias y plantillas autorizadas; excluye datos mensuales, runs, outputs y artefactos locales.
+
+```text
+commit limpio → staging mínimo → flet build windows → bundle x64
+→ runtime VC++ app-local → recursos autorizados → firma/antivirus
+→ SBOM + provenance + checksums → ZIP determinista → smoke sin Python externo
+```
+
+`portable.py` resuelve la raíz junto al EXE, valida recursos y crea un workspace externo sin modificar el directorio de instalación. La CI Windows ejecuta el build real, verificación estructural y smoke desde una ruta con espacios y acentos.
+
+## Runtime operacional de la distribución portable
+
+El EXE, sus DLL y recursos forman un bundle verificable y no se modifican durante la operación. Al iniciar, `operational_root.prepare_operational_root()` materializa código y recursos versionados en el workspace externo, bajo `runtime/<version>`. La GUI construye `AppFacade` desde esa raíz escribible; los inputs mensuales se incorporan allí y las corridas/packages permanecen en carpetas hermanas del workspace.
+
+```text
+MA-DVC.exe + bundle verificado
+        │ bootstrap
+        ▼
+workspace/runtime/0.5.0  ← inputs operacionales
+        │ AppFacade
+        ├── workspace/runs
+        ├── workspace/packages
+        ├── workspace/logs
+        └── workspace/exports
+```
+
+Este límite evita alterar checksums del producto, permite actualizar el portable sin perder histórico y mantiene CLI/GUI sobre el mismo layout.

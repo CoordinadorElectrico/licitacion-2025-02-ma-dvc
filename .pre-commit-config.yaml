@@ -74,7 +74,7 @@ repos:
         language: system
         pass_filenames: false
         files: >-
-          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration|integration|performance)/.*\.py|tools/(config|validation|schemas|ci|docs|baseline|git)/.*\.py)$
+          ^(src/licitacion_2025_02/((__init__|__main__|_version|cli)\.py|(domain|infrastructure|application)/.*\.py)|tests/(unit|smoke|architecture|configuration|integration|performance|distribution)/.*\.py|tools/(config|validation|schemas|ci|docs|baseline|git|build)/.*\.py)$
 
       - id: documentation-governance
         name: documentación · estructura, enlaces y gobernanza
@@ -92,7 +92,7 @@ repos:
         stages: [pre-push]
         always_run: true
         files: >-
-          ^(src/licitacion_2025_02/.*\.py|tests/.*|config/.*|inputs/reference/.*|tools/(config|schemas|ci)/.*\.py)$
+          ^(src/licitacion_2025_02/.*\.py|tests/.*|config/.*|inputs/reference/.*|tools/(config|schemas|ci|build)/.*\.py)$
 
       - id: configuration-check
         name: configuración · contrato y referencias

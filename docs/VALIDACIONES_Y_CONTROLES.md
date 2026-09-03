@@ -25,10 +25,10 @@ config check
   → validación formal pre-sellado
   → manifest y sellado
   → verificación post-sellado
-  → validate run
-  → publish
-  → package
-  → verify package
+  → validate run [economía]
+  → performance assess [métricas selladas]
+  → publication eligibility
+  → finalize run [publish + package + verify]
 ```
 
 ### 3.1 Validación pre-sellado
@@ -60,7 +60,7 @@ Comprueba:
 ma-dvc validate run <periodo> --contract <contract_id> --run <run_id>
 ```
 
-Integra la validación formal con la verificación de la corrida sellada. Esta es la evidencia que debe revisarse antes de publicar.
+Registra la validez económica/funcional sin mezclar performance. `performance assess` crea evaluaciones inmutables desde métricas ya selladas; una evaluación nueva conserva la anterior y no recalcula MA/DVC. La elegibilidad combina ambos estados con integridad, Git y snapshot.
 
 ## 4. Controles de configuración
 
@@ -215,8 +215,8 @@ Cubren:
 - workflow mensual con fixtures controlados;
 - días de 25 horas;
 - ejecución completa;
-- corrida inmutable;
-- validación, publicación y paquete oficial;
+- corrida inmutable, batch secuencial y reanudación sin recálculo;
+- catálogo, aliases, validación, publicación y packages mensual/de rango;
 - compatibilidad Windows/Linux.
 
 ### 9.3 Golden
@@ -386,12 +386,11 @@ El smoke install verifica el wheel en un entorno vacío y ejecuta el CLI instala
 
 Antes de publicar:
 
-- run `VALIDATED`;
-- manifest completo y publicable;
-- Git de cálculo limpio;
-- inputs inmovilizados;
-- presupuesto de rendimiento aprobado;
-- verificación post-sellado PASS.
+- cálculo `COMPLETED`, completo y sellado;
+- `EconomicValidationRecord` PASS;
+- evaluación vigente de performance PASS;
+- `PublicationEligibilityDecision` ELIGIBLE;
+- Git limpio, inputs inmovilizados y verificación post-sellado PASS.
 
 Antes de distribuir el paquete:
 
@@ -425,3 +424,7 @@ No se omite, silencia ni relaja un control para completar una publicación. Si u
 3. corregir la causa;
 4. ejecutar nuevamente los controles afectados;
 5. repetir la evidencia económica cuando el runtime haya cambiado.
+
+## Gate de aceptación `v0.5.0`
+
+La aceptación agrega pruebas de inventario/importación, raíz operacional portable, paridad CLI/GUI, historial inmutable, recálculo de julio, comparación entre corridas, rango/reanudación, build Windows verificable, Microsoft Defender, SBOM, provenance, soporte opcional de Authenticode y smoke sin entorno de desarrollo. Los controles económicos 2026S1 permanecen sin cambios.

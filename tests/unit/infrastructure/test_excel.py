@@ -1,144 +1,96 @@
-"""Pruebas de la frontera opcional PowerShell/Excel COM."""
+"""Pruebas de la frontera opcional pywin32/Excel COM."""
 
 from __future__ import annotations
 
 import os
-import shutil
-import subprocess
-from collections.abc import Callable
 from pathlib import Path
-from typing import NoReturn
+from typing import Any
 
 import pytest
 
 from licitacion_2025_02.domain.errors import ExecutionError
-from licitacion_2025_02.infrastructure import excel as excel_module
+from licitacion_2025_02.infrastructure import windows_excel as excel_module
 
 pytestmark = pytest.mark.unit
 
 
-def _simulate_windows(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(os, "name", "nt")
-    monkeypatch.setattr(excel_module, "_find_powershell_executable", lambda: "pwsh.exe")
-
-
-def test_find_powershell_prefers_first_available(monkeypatch: pytest.MonkeyPatch) -> None:
-    observed: list[str] = []
-
-    def fake_which(name: str) -> str | None:
-        observed.append(name)
-        return "C:/PowerShell/powershell.exe" if name == "powershell.exe" else None
-
-    monkeypatch.setattr(shutil, "which", fake_which)
-
-    assert excel_module._find_powershell_executable().endswith("powershell.exe")
-    assert observed == ["powershell.exe"]
-
-
-def test_find_powershell_reports_absence(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(shutil, "which", lambda _name: None)
-
-    with pytest.raises(ExecutionError, match="No se encontró"):
-        excel_module._find_powershell_executable()
-
-
-def test_recalculation_is_windows_only(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_recalculation_is_windows_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(os, "name", "posix")
-
     with pytest.raises(ExecutionError, match="solo está disponible en Windows"):
         excel_module.recalculate_workbook_with_excel(tmp_path / "missing.xlsx")
 
 
-def test_recalculation_validates_timeout_and_path(
+def test_recalculation_validates_timeout_path_and_optional_extra(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _simulate_windows(monkeypatch)
-    workbook_path = tmp_path / "book.xlsx"
-    workbook_path.write_bytes(b"xlsx")
+    monkeypatch.setattr(os, "name", "nt")
+    workbook = tmp_path / "book.xlsx"
+    workbook.write_bytes(b"xlsx")
 
     with pytest.raises(ValueError, match="mayor que cero"):
-        excel_module.recalculate_workbook_with_excel(workbook_path, timeout_seconds=0)
-
-    with pytest.raises(FileNotFoundError, match="No existe el workbook"):
+        excel_module.recalculate_workbook_with_excel(workbook, timeout_seconds=0)
+    with pytest.raises(FileNotFoundError):
         excel_module.recalculate_workbook_with_excel(tmp_path / "missing.xlsx")
 
+    monkeypatch.setattr(excel_module, "_pywin32_available", lambda: False)
+    with pytest.raises(ExecutionError, match="extra opcional excel-com"):
+        excel_module.recalculate_workbook_with_excel(workbook)
 
-def test_recalculation_invokes_encoded_powershell(
+
+def test_recalculation_uses_spawn_worker_without_shell(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _simulate_windows(monkeypatch)
-    workbook_path = tmp_path / "book's.xlsx"
-    workbook_path.write_bytes(b"xlsx")
-    captured: dict[str, object] = {}
+    monkeypatch.setattr(os, "name", "nt")
+    monkeypatch.setattr(excel_module, "_pywin32_available", lambda: True)
+    workbook = tmp_path / "cálculo.xlsx"
+    workbook.write_bytes(b"xlsx")
+    observed: dict[str, Any] = {}
 
-    def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        captured["command"] = command
-        captured["kwargs"] = kwargs
-        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+    class FakeQueue:
+        def get_nowait(self) -> dict[str, str]:
+            return {"status": "PASS"}
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+        def close(self) -> None:
+            return None
 
-    excel_module.recalculate_workbook_with_excel(workbook_path, timeout_seconds=7)
+        def join_thread(self) -> None:
+            return None
 
-    command = captured["command"]
-    assert isinstance(command, list)
-    assert command[0] == "pwsh.exe"
-    assert "-EncodedCommand" in command
-    assert captured["kwargs"] == {
-        "capture_output": True,
-        "text": True,
-        "encoding": "utf-8",
-        "errors": "replace",
-        "timeout": 7,
-        "check": False,
-    }
+    class FakeProcess:
+        is_alive_value = False
+        exitcode = 0
 
+        def start(self) -> None:
+            observed["started"] = True
 
-@pytest.mark.parametrize(
-    ("failure_factory", "message"),
-    [
-        (lambda: subprocess.TimeoutExpired(["pwsh"], 1), "excedió el tiempo máximo"),
-        (lambda: OSError("blocked"), "No fue posible iniciar PowerShell"),
-    ],
-)
-def test_recalculation_wraps_process_failures(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    failure_factory: Callable[[], BaseException],
-    message: str,
-) -> None:
-    _simulate_windows(monkeypatch)
-    workbook_path = tmp_path / "book.xlsx"
-    workbook_path.write_bytes(b"xlsx")
+        def join(self, timeout: int) -> None:
+            observed["timeout"] = timeout
 
-    def fail(*_args: object, **_kwargs: object) -> NoReturn:
-        raise failure_factory()
+        def is_alive(self) -> bool:
+            return self.is_alive_value
 
-    monkeypatch.setattr(subprocess, "run", fail)
+    class FakeContext:
+        def Queue(self, maxsize: int) -> FakeQueue:
+            observed["maxsize"] = maxsize
+            return FakeQueue()
 
-    with pytest.raises(ExecutionError, match=message):
-        excel_module.recalculate_workbook_with_excel(workbook_path, timeout_seconds=1)
+        def Process(self, **kwargs: Any) -> FakeProcess:
+            observed["process"] = kwargs
+            return FakeProcess()
 
-
-def test_recalculation_reports_powershell_diagnostics(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _simulate_windows(monkeypatch)
-    workbook_path = tmp_path / "book.xlsx"
-    workbook_path.write_bytes(b"xlsx")
-    result = subprocess.CompletedProcess(
-        ["pwsh"],
-        5,
-        stdout="detalle salida",
-        stderr="detalle error",
+    monkeypatch.setattr(
+        "licitacion_2025_02.infrastructure.windows_excel.multiprocessing.get_context",
+        lambda mode: FakeContext(),
     )
-    monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: result)
 
-    with pytest.raises(ExecutionError, match="detalle error"):
-        excel_module.recalculate_workbook_with_excel(workbook_path)
+    excel_module.recalculate_workbook_with_excel(workbook, timeout_seconds=7)
+
+    assert observed["started"] is True
+    assert observed["timeout"] == 7
+    assert observed["maxsize"] == 1
+    process = observed["process"]
+    assert isinstance(process, dict)
+    assert process["name"] == "ma-dvc-excel-com"
+    assert process["args"] == (str(workbook.resolve()), process["args"][1])

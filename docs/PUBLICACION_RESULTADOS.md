@@ -5,11 +5,11 @@ Este documento define cómo una corrida validada se convierte en publicación vi
 
 ## 2. Estados y artefactos
 ```text
-corrida en ejecución
-  → corrida sellada VALIDATED
-  → publicación inmutable
-  → current.json
-  → paquete oficial ZIP + SHA-256
+cálculo en ejecución
+  → corrida sellada COMPLETED
+  → validación económica + evaluación de performance
+  → decisión de elegibilidad
+  → publicación inmutable + package verificado
 ```
 | Elemento | Ubicación |
 |---|---|
@@ -19,36 +19,22 @@ corrida en ejecución
 | paquete | `packages/official/<contract>/<YYYYMM>/` |
 
 ## 3. Criterios de publicación
-Una corrida es elegible cuando:
-- terminó completa;
-- `status = VALIDATED`;
-- `publishable = true` en el manifest sellado;
-- validación formal sin FAIL;
-- verificación post-sellado PASS;
-- Git de cálculo limpio;
-- inputs inmovilizados;
-- presupuesto de rendimiento aprobado;
-- contrato, tender y período coherentes.
-La decisión pre-sellado del `validation_report` y la publicabilidad final son ámbitos distintos. El manifest sellado y `validate run` determinan el gate final.
+El manifest sellado describe el cálculo y no se reabre. La elegibilidad se decide mediante registros append-only: `EconomicValidationRecord`, `PerformanceAssessmentRecord` y `PublicationEligibilityDecision`. Se exige cálculo completo, verificación PASS, economía válida, performance aprobada, Git limpio, inputs inmovilizados y policy coherente. Las corridas `VALIDATED` de versiones anteriores continúan soportadas.
 
 ## 4. Verificación previa
 ```bat
 ma-dvc verify "runs\<contract>\<YYYYMM>\<run_id>"
 ma-dvc validate run <periodo> --contract <contract> --run <run_id>
+ma-dvc performance assess <periodo> --contract <contract> --run <run_id>
 ```
-No publique si cualquiera devuelve FAIL.
+No publique si economía o performance quedan FAIL. Reevaluar performance no ejecuta etapas económicas.
 
-## 5. Publicar
+## 5. Finalizar y publicar
 ```bat
-ma-dvc publish <periodo> --contract <contract> --run <run_id>
+ma-dvc finalize run <periodo> --contract <contract> --run <run_id>
+ma-dvc finalize range <inicio> <fin> --contract <contract> --batch <batch_id>
 ```
-Efectos:
-1. verifica nuevamente la corrida;
-2. crea una copia inmutable bajo `_published`;
-3. genera `publication_manifest.json`;
-4. registra la corrida sustituida, si existe;
-5. actualiza `current.json`;
-6. no modifica ni elimina publicaciones anteriores.
+El servicio usa los `run_id` exactos del batch, verifica, valida, publica y empaqueta cada mes; luego crea un índice/package de rango con hashes mensuales, resumen MA/DVC y desglose CNE. Repetirlo reutiliza evidencia válida y nunca modifica una corrida sellada.
 
 ## 6. Reemplazo de una publicación
 Para reliquidar o corregir un período:
@@ -190,3 +176,7 @@ Conservar dentro de `runs/_published` las publicaciones históricas y el puntero
 El software y el paquete aportan trazabilidad y reproducibilidad. No constituyen por sí mismos un pronunciamiento regulatorio ni reemplazan la aprobación que corresponda a CNE, Coordinador u otra autoridad.
 
 La distribución se rige por [NOTICE.md](../NOTICE.md). La replicación se documenta en [REPLICABILIDAD_EXTERNA.md](REPLICABILIDAD_EXTERNA.md).
+
+## Publicación desde GUI y CLI
+
+La pantalla **Publicar** y `ma-dvc finalize run` ejecutan el mismo servicio idempotente. La corrida técnica no se modifica: validación, performance, elegibilidad, publicación y package son registros separados. El catálogo conserva simultáneamente `latest`, `current` y `published`, por lo que un recálculo no desplaza automáticamente la publicación vigente.

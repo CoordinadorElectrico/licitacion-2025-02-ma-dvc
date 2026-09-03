@@ -11,6 +11,7 @@ pytestmark = pytest.mark.architecture
 ROOT = Path(__file__).resolve().parents[2]
 CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 EXCEL_WORKFLOW = ROOT / ".github" / "workflows" / "excel-com.yml"
+WINDOWS_PORTABLE_WORKFLOW = ROOT / ".github" / "workflows" / "windows-portable.yml"
 SMOKE_BUDGET = ROOT / "config" / "performance" / "ci_smoke.toml"
 
 
@@ -54,6 +55,11 @@ def test_required_ci_gate_covers_quality_platforms_coverage_performance_and_buil
     )
     assert "AUTHORSHIP: ${{ needs.authorship.result }}" in workflow
     assert 'test "$AUTHORSHIP" = success' in workflow
+    assert "shell: ${{ matrix.shell }}" not in workflow
+    assert workflow.count("if: runner.os == 'Windows'") >= 5
+    assert workflow.count("shell: cmd") >= 5
+    assert workflow.count("if: runner.os == 'Linux'") >= 5
+    assert workflow.count("shell: bash") >= 5
 
     # Las acciones externas quedan fijadas a SHA completo: evita tags inexistentes
     # o mutables y hace reproducible el bootstrap de la CI.
@@ -69,6 +75,8 @@ def test_excel_com_is_manual_and_requires_dedicated_windows_runner() -> None:
     assert "push:" not in workflow
     assert "[self-hosted, Windows, X64, excel]" in workflow
     assert 'RUN_EXCEL_COM_TESTS: "1"' in workflow
+    assert "shell: cmd" in workflow
+    assert "--extra excel-com" in workflow
     assert "pytest -q -m excel_com" in workflow
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in workflow
     assert "actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0" in workflow
@@ -89,3 +97,37 @@ def test_ci_performance_budget_is_explicitly_non_authoritative() -> None:
     assert len(benchmarks) == 3
     assert all(int(item["rows"]) > 0 for item in benchmarks)
     assert all(float(item["minimum"]) > 0 for item in benchmarks)
+
+
+def test_windows_portable_workflow_builds_verifies_and_smokes_without_powershell() -> None:
+    workflow = WINDOWS_PORTABLE_WORKFLOW.read_text(encoding="utf-8")
+
+    required_fragments = (
+        "windows-2022",
+        "shell: cmd",
+        "uv sync --locked --extra dev",
+        "flet --version",
+        "python -m tools.build.windows_portable",
+        "python -m tools.build.verify_portable",
+        "python -m tools.build.portable_smoke",
+        "--require-antivirus",
+        "WINDOWS_SIGNING_PFX_BASE64",
+        "WINDOWS_SIGNING_PFX_PASSWORD",
+        "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+        "_dist/windows-portable",
+    )
+    for fragment in required_fragments:
+        assert fragment in workflow
+
+    assert "powershell" not in workflow.casefold()
+    assert "fetch-depth: 0" in workflow
+    assert "push:" in workflow
+    assert "branches: [dev]" in workflow
+    assert 'tags: ["v*"]' in workflow
+    assert "startsWith(github.ref, 'refs/tags/v')" in workflow
+    assert "release_candidate" in workflow
+    assert "github.base_ref == 'main'" in workflow
+    assert "startsWith(github.head_ref, 'release/')" in workflow
+    assert "--require-signing" not in workflow
+    assert workflow.count("--require-antivirus") >= 2
+    assert "if-no-files-found: error" in workflow

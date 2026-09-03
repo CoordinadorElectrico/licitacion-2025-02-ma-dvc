@@ -145,7 +145,7 @@ def _extract_source_worker(plan: ExtractionWorkerPlan) -> ExtractionWorkerResult
         source_path.open(
             "r",
             encoding=csv_encoding(plan.encoding),
-            errors="replace",
+            errors="strict",
             newline="",
             buffering=plan.io_buffer_bytes,
         ) as source_file,

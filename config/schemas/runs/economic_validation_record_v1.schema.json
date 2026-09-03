@@ -1,0 +1,141 @@
+{
+  "$defs": {
+    "EconomicValidationStatus": {
+      "enum": [
+        "PASS",
+        "FAIL"
+      ],
+      "title": "EconomicValidationStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Decisión económica/funcional independiente del rendimiento operacional.",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "record_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Record Id",
+      "type": "string"
+    },
+    "contract_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Contract Id",
+      "type": "string"
+    },
+    "period": {
+      "pattern": "^\\d{6}$",
+      "title": "Period",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "generated_at_utc": {
+      "minLength": 1,
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "operator": {
+      "minLength": 1,
+      "title": "Operator",
+      "type": "string"
+    },
+    "run_manifest_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Run Manifest Sha256",
+      "type": "string"
+    },
+    "output_set_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Output Set Sha256",
+      "type": "string"
+    },
+    "verification_status": {
+      "enum": [
+        "PASS",
+        "FAIL"
+      ],
+      "title": "Verification Status",
+      "type": "string"
+    },
+    "formal_report_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Formal Report Id"
+    },
+    "formal_report_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Formal Report Sha256"
+    },
+    "formal_status": {
+      "enum": [
+        "PASS",
+        "WARNING",
+        "FAIL",
+        "MISSING",
+        "INVALID"
+      ],
+      "title": "Formal Status",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/EconomicValidationStatus"
+    },
+    "reasons": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+    },
+    "input_fingerprint_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Input Fingerprint Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "record_id",
+    "contract_id",
+    "period",
+    "run_id",
+    "generated_at_utc",
+    "operator",
+    "run_manifest_sha256",
+    "output_set_sha256",
+    "verification_status",
+    "formal_status",
+    "status",
+    "input_fingerprint_sha256"
+  ],
+  "title": "economic_validation_record@1.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:economic_validation_record@1.0.0",
+  "x-schema-version": "1.0.0"
+}

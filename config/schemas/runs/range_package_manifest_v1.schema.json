@@ -1,0 +1,259 @@
+{
+  "$defs": {
+    "RangePeriodIndex": {
+      "additionalProperties": false,
+      "description": "Entrada mensual de un índice consolidado de finalización.",
+      "properties": {
+        "period": {
+          "pattern": "^\\d{6}$",
+          "title": "Period",
+          "type": "string"
+        },
+        "run_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "BLOCKED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "publication_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Publication Path"
+        },
+        "package_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Package Name"
+        },
+        "package_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Package Sha256"
+        },
+        "dvc_z2_usd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dvc Z2 Usd"
+        },
+        "dvc_z3_usd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dvc Z3 Usd"
+        },
+        "dvc_total_usd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dvc Total Usd"
+        },
+        "energia_equivalente_z2_mwh": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Energia Equivalente Z2 Mwh"
+        },
+        "energia_equivalente_z3_mwh": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Energia Equivalente Z3 Mwh"
+        },
+        "energia_equivalente_total_mwh": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Energia Equivalente Total Mwh"
+        }
+      },
+      "required": [
+        "period",
+        "run_id",
+        "status"
+      ],
+      "title": "RangePeriodIndex",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Manifest autocontenido del índice/package de un rango finalizado.",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "range_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Range Id",
+      "type": "string"
+    },
+    "contract_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Contract Id",
+      "type": "string"
+    },
+    "start_period": {
+      "pattern": "^\\d{6}$",
+      "title": "Start Period",
+      "type": "string"
+    },
+    "end_period": {
+      "pattern": "^\\d{6}$",
+      "title": "End Period",
+      "type": "string"
+    },
+    "batch_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Batch Id"
+    },
+    "generated_at_utc": {
+      "minLength": 1,
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "application_version": {
+      "minLength": 1,
+      "title": "Application Version",
+      "type": "string"
+    },
+    "git_commit": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{7,64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Git Commit"
+    },
+    "status": {
+      "enum": [
+        "PASS",
+        "FAIL"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "periods": {
+      "items": {
+        "$ref": "#/$defs/RangePeriodIndex"
+      },
+      "title": "Periods",
+      "type": "array"
+    },
+    "summary_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Summary Sha256",
+      "type": "string"
+    },
+    "cne_summary_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Cne Summary Sha256",
+      "type": "string"
+    },
+    "content_set_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Content Set Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "range_id",
+    "contract_id",
+    "start_period",
+    "end_period",
+    "generated_at_utc",
+    "application_version",
+    "status",
+    "periods",
+    "summary_sha256",
+    "cne_summary_sha256",
+    "content_set_sha256"
+  ],
+  "title": "range_package_manifest@1.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:range_package_manifest@1.0.0",
+  "x-schema-version": "1.0.0"
+}

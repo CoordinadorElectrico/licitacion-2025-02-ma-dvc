@@ -102,14 +102,13 @@ Con la aplicación instalada:
 ```bat
 ma-dvc verify "<paquete>.zip"
 ```
+Verificación independiente en CMD:
 
-Verificación independiente en PowerShell:
-
-```powershell
-$expected = (Get-Content -LiteralPath '<paquete>.zip.sha256' -Raw).Split()[0]
-$actual = (Get-FileHash -LiteralPath '<paquete>.zip' -Algorithm SHA256).Hash
-if ($actual.ToLower() -ne $expected.ToLower()) { throw 'SHA-256 incorrecto' }
+```bat
+certutil -hashfile "<paquete>.zip" SHA256
+type "<paquete>.zip.sha256"
 ```
+Compare ambos valores SHA-256; deben coincidir exactamente.
 
 No extraiga ni use un paquete cuyo SHA no coincida.
 
@@ -157,8 +156,8 @@ El tag de release debe corresponder a la identidad registrada en el paquete. Los
 
 Los inputs se solicitan por el canal institucional autorizado. Para cada archivo recibido:
 
-```powershell
-(Get-FileHash -LiteralPath '<archivo>' -Algorithm SHA256).Hash
+```bat
+certutil -hashfile "<archivo>" SHA256
 ```
 
 El hash debe coincidir con `metadata/input_manifest.json`. No se acepta “un archivo equivalente” si su SHA, período o fuente difieren.
@@ -180,13 +179,12 @@ inputs/reference/
 Las rutas lógicas del manifest deben preservarse o mapearse de forma explícita antes de ejecutar.
 
 ## 12. Reejecución
-
 ```bat
-set "PYTHONUTF8=1"
-set "PYTHONIOENCODING=utf-8"
 set "PERIOD=2026-06"
 set "CONTRACT=licitacion_2025_02"
+set "MA_DVC_WORKSPACE=C:\MA-DVC-Replica"
 
+ma-dvc workspace show --prepare
 ma-dvc config check --contract %CONTRACT%
 ma-dvc doctor %PERIOD% --contract %CONTRACT%
 ma-dvc plan %PERIOD% --contract %CONTRACT%

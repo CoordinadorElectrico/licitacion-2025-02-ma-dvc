@@ -1,0 +1,158 @@
+{
+  "$defs": {
+    "LifecycleRecordReference": {
+      "additionalProperties": false,
+      "description": "Referencia verificable a otro registro inmutable del lifecycle.",
+      "properties": {
+        "record_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Record Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "record_id",
+        "sha256"
+      ],
+      "title": "LifecycleRecordReference",
+      "type": "object"
+    },
+    "PackageRecordStatus": {
+      "enum": [
+        "VERIFIED",
+        "FAILED"
+      ],
+      "title": "PackageRecordStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Registro inmutable de un paquete oficial construido y verificado.",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "record_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Record Id",
+      "type": "string"
+    },
+    "contract_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Contract Id",
+      "type": "string"
+    },
+    "period": {
+      "pattern": "^\\d{6}$",
+      "title": "Period",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "generated_at_utc": {
+      "minLength": 1,
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "operator": {
+      "minLength": 1,
+      "title": "Operator",
+      "type": "string"
+    },
+    "publication_id": {
+      "minLength": 1,
+      "title": "Publication Id",
+      "type": "string"
+    },
+    "publication_eligibility": {
+      "$ref": "#/$defs/LifecycleRecordReference"
+    },
+    "package_id": {
+      "minLength": 1,
+      "title": "Package Id",
+      "type": "string"
+    },
+    "archive_name": {
+      "minLength": 1,
+      "title": "Archive Name",
+      "type": "string"
+    },
+    "archive_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Archive Sha256",
+      "type": "string"
+    },
+    "archive_size_bytes": {
+      "minimum": 0,
+      "title": "Archive Size Bytes",
+      "type": "integer"
+    },
+    "sidecar_name": {
+      "minLength": 1,
+      "title": "Sidecar Name",
+      "type": "string"
+    },
+    "package_manifest_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Package Manifest Sha256",
+      "type": "string"
+    },
+    "package_content_set_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Package Content Set Sha256",
+      "type": "string"
+    },
+    "verification_status": {
+      "enum": [
+        "PASS",
+        "FAIL"
+      ],
+      "title": "Verification Status",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/PackageRecordStatus"
+    },
+    "input_fingerprint_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Input Fingerprint Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "record_id",
+    "contract_id",
+    "period",
+    "run_id",
+    "generated_at_utc",
+    "operator",
+    "publication_id",
+    "publication_eligibility",
+    "package_id",
+    "archive_name",
+    "archive_sha256",
+    "archive_size_bytes",
+    "sidecar_name",
+    "package_manifest_sha256",
+    "package_content_set_sha256",
+    "verification_status",
+    "status",
+    "input_fingerprint_sha256"
+  ],
+  "title": "package_record@1.0.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:coordinador:licitacion-2025-02:package_record@1.0.0",
+  "x-schema-version": "1.0.0"
+}

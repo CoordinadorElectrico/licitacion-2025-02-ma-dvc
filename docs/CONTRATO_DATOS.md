@@ -269,7 +269,7 @@ Una corrida sellada tiene `run_manifest.sha256`. El manifest no debe editarse de
 
 `publication_manifest@1.0.0` registra la copia inmutable publicada, la corrida fuente, el reemplazo de una publicación previa y el conjunto de archivos verificados.
 
-`current.json` es un puntero mutable y mínimo; no sustituye el manifest de publicación.
+`current.json` identifica la publicación vigente. Los aliases `latest/current/published` se guardan en `runs/_indexes/.../aliases.json`; el batch reanudable vive en `runs/_batches/.../batch_manifest.json`. Ninguno sustituye manifests inmutables de corrida o publicación.
 
 ### 8.3 Verificación
 
@@ -288,6 +288,11 @@ Schema:
 
 ```text
 config/schemas/runs/official_package_manifest_v1.schema.json
+config/schemas/runs/run_manifest_v2.schema.json
+config/schemas/runs/economic_validation_record_v1.schema.json
+config/schemas/runs/performance_assessment_record_v1.schema.json
+config/schemas/runs/publication_eligibility_decision_v1.schema.json
+config/schemas/runs/package_record_v1.schema.json
 ```
 
 Contiene:
@@ -368,3 +373,21 @@ Para replicación se distribuye el inventario de hashes y la configuración nece
 - Revisores: usar manifests y artefactos canónicos, no inferir resultados desde el formato visual del Excel.
 
 La metodología asociada se describe en [ESPECIFICACION_METODOLOGICA.md](ESPECIFICACION_METODOLOGICA.md). La publicación y el paquete se detallan en [PUBLICACION_RESULTADOS.md](PUBLICACION_RESULTADOS.md).
+
+## Ingreso de inputs en `v0.5.0`
+
+El contrato de datos incorpora un inventario tipado por período. Cada requisito declara `key`, etiqueta, categoría, extensión permitida y destino canónico. El ingreso valida existencia, tamaño no nulo, extensión y SHA-256; un reemplazo exige confirmación.
+
+Para `2026-07` las claves son:
+
+```text
+cmg_15min
+balance_norte
+balance_sur
+asignacion_dx
+fr_semester
+withdrawal_dictionary
+purchase_points
+```
+
+La selección de un archivo no cambia su semántica ni infiere nombres contractuales: solo lo incorpora al destino definido por el contrato.

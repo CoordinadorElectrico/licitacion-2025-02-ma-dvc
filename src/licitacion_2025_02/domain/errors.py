@@ -83,6 +83,68 @@ class ExecutionError(MaDvcError):
     """Falla controlada durante la ejecución de una etapa o comando."""
 
 
+def _actionable_message(
+    code: str,
+    message: str,
+    *,
+    observed: str | None = None,
+    expected: str | None = None,
+    action: str | None = None,
+) -> str:
+    parts = [f"[{code}] {message}"]
+    if observed:
+        parts.append(f"Observado: {observed}")
+    if expected:
+        parts.append(f"Esperado: {expected}")
+    if action:
+        parts.append(f"Acción: {action}")
+    return "\n".join(parts)
+
+
+class RuntimeEncodingError(ExecutionError, UnicodeError):
+    """El runtime o un dato incumple la política UTF-8 estricta."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        observed: str | None = None,
+        expected: str | None = None,
+        action: str | None = None,
+    ) -> None:
+        super().__init__(
+            _actionable_message(
+                "RUNTIME_ENCODING_INVALID",
+                message,
+                observed=observed,
+                expected=expected,
+                action=action,
+            )
+        )
+
+
+class WorkspaceError(ExecutionError):
+    """La carpeta operacional no es válida o no admite escritura segura."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        observed: str | None = None,
+        expected: str | None = None,
+        action: str | None = None,
+    ) -> None:
+        super().__init__(
+            _actionable_message(
+                "WORKSPACE_INVALID",
+                message,
+                observed=observed,
+                expected=expected,
+                action=action,
+            )
+        )
+
+
 class WorkflowError(MaDvcError):
     """Error controlado del grafo mensual de ejecución."""
 
@@ -97,6 +159,28 @@ class OutputConflictError(WorkflowError):
 
 class WorkflowStageError(WorkflowError):
     """Una etapa del flujo mensual terminó con error."""
+
+
+class ProcessOutputEncodingError(WorkflowStageError, UnicodeError):
+    """Un proceso hijo emitió salida que no cumple UTF-8 estricto."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        observed: str | None = None,
+        expected: str | None = None,
+        action: str | None = None,
+    ) -> None:
+        super().__init__(
+            _actionable_message(
+                "PROCESS_OUTPUT_ENCODING_INVALID",
+                message,
+                observed=observed,
+                expected=expected,
+                action=action,
+            )
+        )
 
 
 class MonthlyControlError(WorkflowError):
@@ -122,11 +206,14 @@ __all__ = [
     "PeriodError",
     "PreflightError",
     "PricingError",
+    "ProcessOutputEncodingError",
     "ReferenceDataError",
     "ReferenceIntegrityError",
+    "RuntimeEncodingError",
     "UnsupportedIndexationError",
     "UserInputError",
     "ValiditySelectionError",
     "WorkflowError",
     "WorkflowStageError",
+    "WorkspaceError",
 ]

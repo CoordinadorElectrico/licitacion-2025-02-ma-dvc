@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.metadata as importlib_metadata
+import json
 import platform
 import shutil
 import socket
@@ -58,6 +59,23 @@ def test_collect_git_metadata_supports_unavailable_repository(
     metadata = system_info.collect_git_metadata(tmp_path)
 
     assert not metadata.available
+    assert not metadata.dirty
+
+
+def test_collect_git_metadata_uses_portable_provenance_without_git(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(system_info, "_git", lambda _root, *_args: None)
+    (tmp_path / "PROVENANCE.json").write_text(
+        json.dumps({"commit": "b" * 40, "dirty": False}), encoding="utf-8"
+    )
+
+    metadata = system_info.collect_git_metadata(tmp_path)
+
+    assert metadata.available
+    assert metadata.commit == "b" * 40
+    assert metadata.short_commit == "b" * 12
+    assert metadata.branch == "portable"
     assert not metadata.dirty
 
 

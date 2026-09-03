@@ -1,0 +1,313 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "uat_v0.5.0",
+  "status": "PASS",
+  "release_version": "0.5.0",
+  "generated_at_utc": "2026-09-03T19:55:41.204394+00:00",
+  "commit": "50416441300b01cf16ba1ce41d5002277262c9df",
+  "checks": {
+    "inventory": true,
+    "catalog": true,
+    "comparison": true,
+    "portable_verify": true,
+    "portable_smoke": true,
+    "manual_acceptance": true,
+    "screenshot": true,
+    "version": true
+  },
+  "evidence": {
+    "inventory": {
+      "status": "PASS",
+      "period": "202607",
+      "ready": true,
+      "missing": [],
+      "items": [
+        {
+          "key": "cmg_15min",
+          "destination": "data/raw/202607/cmg/cmg2607_15min_formateado.csv",
+          "exists": true,
+          "size_bytes": 325913121,
+          "sha256": "490f004f38b0e3c49be57afa645c9fbf755fac5d6d9e8605a40b786b25e48ae6"
+        },
+        {
+          "key": "balance_norte",
+          "destination": "data/raw/202607/balance/Medidas_Valorizadas_15min_Norte Distribución.csv",
+          "exists": true,
+          "size_bytes": 3599753408,
+          "sha256": "588fd0034b7cc8a77201451dc9be986cb712cce11f4b7fd3c60c5e48683d4a57"
+        },
+        {
+          "key": "balance_sur",
+          "destination": "data/raw/202607/balance/Medidas_Valorizadas_15min_Sur Distribución.csv",
+          "exists": true,
+          "size_bytes": 2696993955,
+          "sha256": "1f9db6b05c15bcb002dbff5079e5e8842f5526ec99eb69a19a6fd2c26ab16201"
+        },
+        {
+          "key": "asignacion_dx",
+          "destination": "inputs/monthly/202607/dvc/asignacion_dx/Asignacion DX 2607Def.csv",
+          "exists": true,
+          "size_bytes": 482833,
+          "sha256": "7decc50b579fbd8107df3bd3acf45db3a44a6873a22621385dc5677689bacfbc"
+        },
+        {
+          "key": "losses_annual",
+          "destination": "inputs/annual/2026/dvc/perdidas_zonales/2026-ART-Perdidas Zonales.xlsx",
+          "exists": true,
+          "size_bytes": 11318,
+          "sha256": "a5ac1ce224c951b06a3f379ab5f3653ed3e587707b82da792f34a7b408adff9c"
+        },
+        {
+          "key": "fr_semester",
+          "destination": "inputs/semester/2026S2/dvc/factores_referenciacion/FR_Tablas_2doSem2026.xlsx",
+          "exists": true,
+          "size_bytes": 94112,
+          "sha256": "7e3e6a89a0aa2fb68b2c67c17e4344c1d0bdced51cc36ca885a09261c5a75d4e"
+        },
+        {
+          "key": "withdrawal_dictionary",
+          "destination": "inputs/semester/2026S2/dvc/diccionario_barras_retiro/diccionario_barras_retiro_fr__2026S2.csv",
+          "exists": true,
+          "size_bytes": 5322,
+          "sha256": "fd9c2680bef82c47e6d6391d3f7e17b6ebf5c17beb1a8f7d7360b6f89ae0eaa3"
+        },
+        {
+          "key": "purchase_points",
+          "destination": "inputs/semester/2026S2/dvc/puntos_compra/puntos_compra_licitacion_2025_02__2026S2.csv",
+          "exists": true,
+          "size_bytes": 542,
+          "sha256": "27b4e8a2691a562e07f5f6056956e6f0df77bb6a49699dcd1590222dd7ae994d"
+        }
+      ]
+    },
+    "catalog": {
+      "status": "PASS",
+      "start_period": "202601",
+      "end_period": "202607",
+      "missing_periods": [],
+      "baseline_checks": [
+        {
+          "period": "202601",
+          "run_id": "202601-20260903T034027Z-4a3f7cbf8004",
+          "expected_dvc_total_usd": "-4988571.085826429594",
+          "observed_dvc_total_usd": "-4988571.08582643",
+          "delta_usd": "-4.06E-10",
+          "tolerance_usd": "0.01",
+          "status": "PASS"
+        },
+        {
+          "period": "202602",
+          "run_id": "202602-20260903T034527Z-4a3f7cbf8004",
+          "expected_dvc_total_usd": "-4149513.445220647548",
+          "observed_dvc_total_usd": "-4149513.4452206483",
+          "delta_usd": "-7.52E-10",
+          "tolerance_usd": "0.01",
+          "status": "PASS"
+        },
+        {
+          "period": "202603",
+          "run_id": "202603-20260903T034957Z-4a3f7cbf8004",
+          "expected_dvc_total_usd": "-3066037.311156594060",
+          "observed_dvc_total_usd": "-3066037.311156593",
+          "delta_usd": "1.060E-9",
+          "tolerance_usd": "0.01",
+          "status": "PASS"
+        },
+        {
+          "period": "202604",
+          "run_id": "202604-20260903T035505Z-4a3f7cbf8004",
+          "expected_dvc_total_usd": "-2614176.172893774287",
+          "observed_dvc_total_usd": "-2614176.1728937747",
+          "delta_usd": "-4.13E-10",
+          "tolerance_usd": "0.01",
+          "status": "PASS"
+        },
+        {
+          "period": "202605",
+          "run_id": "202605-20260903T040020Z-4a3f7cbf8004",
+          "expected_dvc_total_usd": "-869078.103040888951",
+          "observed_dvc_total_usd": "-869078.1030408895",
+          "delta_usd": "-5.49E-10",
+          "tolerance_usd": "0.01",
+          "status": "PASS"
+        },
+        {
+          "period": "202606",
+          "run_id": "202606-20260903T040544Z-4a3f7cbf8004",
+          "expected_dvc_total_usd": "541580.674377159764",
+          "observed_dvc_total_usd": "541580.6743771604",
+          "delta_usd": "6.36E-10",
+          "tolerance_usd": "0.01",
+          "status": "PASS"
+        }
+      ],
+      "entries": [
+        {
+          "period": "202601",
+          "run_id": "202601-20260903T034027Z-4a3f7cbf8004",
+          "calculation_status": "COMPLETED",
+          "dvc_total_usd": "-4988571.08582643",
+          "aliases": [
+            "latest",
+            "current",
+            "published"
+          ],
+          "published": true,
+          "package_status": "VERIFIED"
+        },
+        {
+          "period": "202602",
+          "run_id": "202602-20260903T034527Z-4a3f7cbf8004",
+          "calculation_status": "COMPLETED",
+          "dvc_total_usd": "-4149513.4452206483",
+          "aliases": [
+            "latest",
+            "current",
+            "published"
+          ],
+          "published": true,
+          "package_status": "VERIFIED"
+        },
+        {
+          "period": "202603",
+          "run_id": "202603-20260903T034957Z-4a3f7cbf8004",
+          "calculation_status": "COMPLETED",
+          "dvc_total_usd": "-3066037.311156593",
+          "aliases": [
+            "latest",
+            "current",
+            "published"
+          ],
+          "published": true,
+          "package_status": "VERIFIED"
+        },
+        {
+          "period": "202604",
+          "run_id": "202604-20260903T035505Z-4a3f7cbf8004",
+          "calculation_status": "COMPLETED",
+          "dvc_total_usd": "-2614176.1728937747",
+          "aliases": [
+            "latest",
+            "current",
+            "published"
+          ],
+          "published": true,
+          "package_status": "VERIFIED"
+        },
+        {
+          "period": "202605",
+          "run_id": "202605-20260903T040020Z-4a3f7cbf8004",
+          "calculation_status": "COMPLETED",
+          "dvc_total_usd": "-869078.1030408895",
+          "aliases": [
+            "latest",
+            "current",
+            "published"
+          ],
+          "published": true,
+          "package_status": "VERIFIED"
+        },
+        {
+          "period": "202606",
+          "run_id": "202606-20260903T040544Z-4a3f7cbf8004",
+          "calculation_status": "COMPLETED",
+          "dvc_total_usd": "541580.6743771604",
+          "aliases": [
+            "latest",
+            "current",
+            "published"
+          ],
+          "published": true,
+          "package_status": "VERIFIED"
+        },
+        {
+          "period": "202607",
+          "run_id": "202607-20260903T041112Z-4a3f7cbf8004",
+          "calculation_status": "COMPLETED",
+          "dvc_total_usd": "-1369130.4831261095",
+          "aliases": [
+            "latest",
+            "current",
+            "published"
+          ],
+          "published": true,
+          "package_status": "VERIFIED"
+        }
+      ]
+    },
+    "comparison": {
+      "status": "PASS",
+      "period": "202607",
+      "first_run_id": "202607-20260903T025109Z-4a3f7cbf8004",
+      "second_run_id": "202607-20260903T031544Z-4a3f7cbf8004",
+      "dvc_delta_usd": "0E-10",
+      "tolerance_usd": "0.01",
+      "distinct_run_ids": true,
+      "distinct_manifests": true,
+      "first_manifest_sha256": "27aebd078f200a6c4010a360ed1b0b80491aa9235a1ef2b45d3d8ca310b46617",
+      "second_manifest_sha256": "78c3c91b59801a4db4646c20c1e83971df1c8379dca95540f0b100890dbd17c7"
+    },
+    "portable_verify": {
+      "status": "PASS",
+      "version": "0.5.0rc1",
+      "archive_sha256": "8f84b539523b31cc0f53676e606dee4685577d78fb655b4e58851396ef92d3bb",
+      "external_checksum_verified": true,
+      "signed": false,
+      "antivirus": "PASS",
+      "files": 2456,
+      "checksums_verified": 2455
+    },
+    "portable_smoke": {
+      "status": "PASS",
+      "archive_sha256": "8f84b539523b31cc0f53676e606dee4685577d78fb655b4e58851396ef92d3bb",
+      "path_with_spaces_and_accents": true,
+      "external_python_required": false,
+      "external_uv_required": false,
+      "external_git_required": false,
+      "powershell_required": false,
+      "administrator_required": false,
+      "health_check_status": "PASS"
+    },
+    "manual_acceptance": {
+      "status": "PASS",
+      "checks": {
+        "inputs_july_verified": true,
+        "gui_navigation": true,
+        "gui_preflight": true,
+        "gui_july_run": true,
+        "gui_history": true,
+        "gui_ma_dvc_results": true,
+        "gui_cne_breakdown": true,
+        "gui_official_excel": true,
+        "gui_finalize_publish_package": true,
+        "cli_july_force_recalculation": true,
+        "cli_shared_history": true,
+        "range_resume_automated": true,
+        "encoding_spaces_accents": true,
+        "portable_no_external_tools": true,
+        "observations_closed": true
+      },
+      "observations": [
+        {
+          "status": "CLOSED",
+          "summary": "GUI, CLI, portable, julio, rango, reanudación, lifecycle, Excel, publicación y packages aprobados sin observaciones bloqueantes."
+        },
+        {
+          "status": "EVIDENCE",
+          "summary": "DVC julio reproducible con delta GUI/CLI 0E-10 US$; finalize mensual y de rango idempotentes; portable autocontenido con Microsoft Defender PASS."
+        },
+        {
+          "status": "EXPECTED",
+          "summary": "En el portable, inputs.required informa cuatro insumos raw/mensuales ausentes para una nueva ejecución. Es esperado porque los raw inputs no se distribuyen dentro del ZIP y se incorporan externamente; no afecta la inspección de la corrida publicada."
+        }
+      ]
+    },
+    "screenshot": {
+      "name": "gui-dashboard-v0.5.0.png",
+      "width": 1904,
+      "height": 1019,
+      "size_bytes": 127039,
+      "sha256": "8793f5ff05daab576b04e7e41413abd61f4704ec484a9ff8d57179391327713b"
+    }
+  }
+}

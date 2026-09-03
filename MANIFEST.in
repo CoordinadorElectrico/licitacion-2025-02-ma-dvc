@@ -9,10 +9,14 @@ include requirements.txt
 include uv.lock
 include .pre-commit-config.yaml
 include .python-version
+include src/portable_main.py
+include assets/windows/icon_windows.png
 
 recursive-include docs *.md
+recursive-include docs/assets *.png *.json
 recursive-include tests *.py *.json *.md
 recursive-include tools *.py
+recursive-include src/licitacion_2025_02/presentation/gui/assets *.svg
 
 prune data
 prune reports

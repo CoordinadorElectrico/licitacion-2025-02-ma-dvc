@@ -320,3 +320,7 @@ El baseline 2026S1 está en `tests/golden/2026S1/expected_totals.json`. Un cambi
 - CHANGELOG y release nueva.
 
 El baseline no se modifica para aceptar una regresión.
+
+## Invariante de la release `v0.5.0`
+
+La GUI, la operación multiperíodo, el ingreso de insumos y la distribución Windows no alteran precio indexado, PCi, MA, asignación contractual, pérdidas, energía equivalente ni DVC. La aceptación exige paridad con el baseline liberado de `v0.4.0` y conciliación CNE.

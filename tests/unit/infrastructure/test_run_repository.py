@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -222,3 +223,41 @@ def test_zip_verification_rejects_unsafe_member_and_size_limit(tmp_path: Path) -
     )
     assert limited_report.status == "FAIL"
     assert any("tamaño descomprimido" in error for error in limited_report.errors)
+
+
+def test_publication_uses_short_staging_root(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repository, run_dir, manifest = _sealed_run(tmp_path)
+    observed: dict[str, object] = {}
+    original_mkdtemp = tempfile.mkdtemp
+
+    def tracked_mkdtemp(
+        suffix: str | None = None,
+        prefix: str | None = None,
+        dir: str | Path | None = None,
+    ) -> str:
+        observed["prefix"] = prefix
+        observed["dir"] = Path(dir).resolve() if dir is not None else None
+        return str(original_mkdtemp(suffix=suffix, prefix=prefix, dir=dir))
+
+    monkeypatch.setattr(tempfile, "mkdtemp", tracked_mkdtemp)
+    record = PublicationRecord(
+        publication_id="pub-short-staging",
+        contract_id=manifest.contract_id,
+        period=manifest.period,
+        run_id=manifest.run_id,
+        published_at_utc="2026-08-31T21:01:46+00:00",
+        operator="alvaro",
+        run_manifest_sha256=sha256_file(run_dir / "run_manifest.json"),
+        output_set_sha256=manifest.output_set_sha256,
+        files=manifest.files,
+    )
+
+    destination = repository.publish(run_dir, record)
+
+    assert destination.is_dir()
+    assert observed["prefix"] == ".p."
+    assert observed["dir"] == (repository.publication_root / "_staging").resolve()
+    assert not any((repository.publication_root / "_staging").iterdir())

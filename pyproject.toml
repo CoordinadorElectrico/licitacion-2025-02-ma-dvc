@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "licitacion-2025-02-ma-dvc"
-version = "0.4.10"
+version = "0.5.0"
 description = "Motor auditable para el cálculo mensual MA y DVC de la Licitación de Suministro 2025/02."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -33,6 +33,7 @@ classifiers = [
   "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
+    "flet[cli,desktop]==0.86.5",
   "lxml>=6.1.1,<7",
   "openpyxl>=3.1.5,<4",
   "pydantic>=2.12,<3",
@@ -51,17 +52,24 @@ dev = [
   "ruff>=0.16.1,<0.17",
   "types-openpyxl==3.1.5.20260518",
 ]
+excel-com = [
+  "pywin32==312; sys_platform == 'win32'",
+]
 
 [project.urls]
 Repository = "https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc"
 Documentation = "https://github.com/CoordinadorElectrico/licitacion-2025-02-ma-dvc/blob/main/docs/GUIA_OPERADOR.md"
 
 [project.scripts]
+ma-dvc-gui = "licitacion_2025_02.presentation.gui.app:main"
 ma-dvc = "licitacion_2025_02.cli:app"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["licitacion_2025_02*"]
+
+[tool.setuptools.package-data]
+"licitacion_2025_02.presentation.gui" = ["assets/*.svg"]
 
 [tool.setuptools.exclude-package-data]
 "*" = ["*.pyc", "__pycache__/*"]
@@ -92,6 +100,8 @@ markers = [
   "performance: presupuestos sintéticos de rendimiento y no regresión",
   "golden: regresión contra resultados técnicos aprobados y versionados",
   "excel_com: integración opcional con Microsoft Excel COM en Windows",
+  "distribution: build, verificación y smoke de distribuciones Windows portables",
+  "gui: pruebas headless de navegación y controles Flet",
 ]
 xfail_strict = true
 
@@ -185,6 +195,8 @@ files = [
   "src/licitacion_2025_02/domain",
   "src/licitacion_2025_02/infrastructure",
   "src/licitacion_2025_02/application",
+  "src/licitacion_2025_02/presentation/gui",
+  "src/portable_main.py",
   "tests/unit",
   "tests/smoke",
   "tests/architecture",
@@ -198,6 +210,9 @@ files = [
   "tools/docs",
   "tools/baseline",
   "tools/git",
+  "tools/build",
+  "tools/release",
+  "tools/uat",
 ]
 exclude = [
   "^src/licitacion_2025_02/pipelines/",

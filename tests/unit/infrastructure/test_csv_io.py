@@ -62,3 +62,24 @@ def test_csv_read_write_and_atomic_mode(tmp_path: Path) -> None:
     loaded = read_csv_dicts(path)
     assert loaded == [{"área": "mercados", "valor": "1"}]
     assert read_csv_dicts(path, normalize_keys=True) == [{"area": "mercados", "valor": "1"}]
+
+
+def test_csv_reader_rejects_invalid_utf8_and_replacement_character(tmp_path: Path) -> None:
+    invalid = tmp_path / "invalid.csv"
+    invalid.write_bytes(b"campo;valor\ntexto;\xff\n")
+    with pytest.raises(UnicodeDecodeError):
+        read_csv_dicts(invalid)
+
+    replaced = tmp_path / "replaced.csv"
+    replaced.write_text("campo;valor\ntexto;�\n", encoding="utf-8", newline="\n")
+    from licitacion_2025_02.domain.errors import RuntimeEncodingError
+
+    with pytest.raises(RuntimeEncodingError, match=r"U\+FFFD"):
+        read_csv_dicts(replaced)
+
+
+def test_csv_writer_rejects_replacement_character(tmp_path: Path) -> None:
+    from licitacion_2025_02.domain.errors import RuntimeEncodingError
+
+    with pytest.raises(RuntimeEncodingError, match=r"U\+FFFD"):
+        write_csv(tmp_path / "bad.csv", ["campo"], [{"campo": "dato �"}])

@@ -1,274 +1,160 @@
-# UAT y release
+# UAT y release de `v0.5.0`
 
-## 1. Propósito
+## 1. Regla de salida
 
-Este documento define la aceptación final y la publicación de una release de `licitacion-2025-02-ma-dvc`. La UAT comprueba que el software instalado desde wheel puede operar sin depender del entorno editable del desarrollador y que conserva el baseline económico gobernado.
+`v0.5.0` solo se publica si la candidata funcional probada conserva el mismo código productivo que la versión final, la GUI y la CLI operan sobre el mismo núcleo, el baseline 2026S1 no cambia y tanto la candidata como el artefacto exacto del tag superan verificación, Microsoft Defender y smoke sin entorno de desarrollo. Authenticode se verifica cuando existen credenciales institucionales de firma.
 
-La release no sustituye las autorizaciones institucionales sobre código, datos, resultados o destinatarios. La distribución se rige por [`NOTICE.md`](../NOTICE.md).
+La evidencia operacional completa permanece fuera de Git. El repositorio conserva solo la captura canónica y `docs/assets/UAT-v0.5.0-sanitizado.json`; el mismo JSON sanitizado se adjunta a la GitHub Release.
 
-## 2. Alcance mínimo de UAT
+## 2. Matriz mínima
 
-La UAT de `v0.4.0` cubre enero–junio de 2026 y verifica conjuntamente:
+| Área | Aceptación |
+|---|---|
+| Baseline 2026S1 | enero–junio sin deriva contra golden y baseline liberado |
+| Julio 2026 | input inventory, preflight, corrida GUI, corrida CLI forzada y comparación |
+| MA | Z2/Z3 y gráficos presentes en Excel oficial |
+| DVC | total mensual y desglose CNE conciliados |
+| Historial | dos corridas de julio visibles, con `run_id` y manifests distintos |
+| Rango | secuencial, checkpoint y reanudación sin repetir meses completos |
+| Lifecycle | económica, performance, elegibilidad, publicación y package separados |
+| Windows | EXE portable, sin admin/Python/Git/uv/PowerShell externo |
+| Encoding | rutas, nombres y mensajes con espacios y acentos |
+| Autoría | todos los commits desde `v0.4.10` autorizados |
+| Release | wheel, sdist, ZIP portable, SBOM, provenance y checksums |
 
-```text
-instalación limpia desde wheel
-→ configuración y doctor
-→ ejecución inmutable de seis períodos
-→ verificación y validación sellada
-→ paridad económica contra golden
-→ presupuestos de rendimiento
-→ publicación y paquete representativo de junio
-→ reproducibilidad byte a byte del paquete
-```
-
-La comparación autoritativa usa `tests/golden/2026S1/expected_totals.json`. El baseline no se modifica para aprobar la release.
-
-## 3. Criterios económicos
-
-Por cada período se exige:
-
-- horas e intervalos operacionales iguales al golden;
-- precio indexado dentro de la tolerancia gobernada;
-- energía equivalente Z2, Z3 y total dentro de `1e-6 MWh`;
-- DVC Z2, Z3 y total dentro de `0.01 US$`;
-- corrida `VALIDATED`, verificación `PASS` y `publishable = true`.
-
-Para el semestre se exige:
+## 3. Evidencia local
 
 ```text
-horas operacionales       4345
-energía equivalente total 669164.779384948349 MWh
-DVC total                 -15145795.443761174676 US$
+C:\Trabajo\_uat-v050\
+├── evidence\gui-final\
+├── evidence\gui-live-run\
+├── evidence\gui-live-observation\
+├── evidence\cli\
+├── evidence\range\
+├── release-evidence\
+└── workspace-range\
 ```
 
-La precisión autoritativa permanece en el JSON golden.
+No copie raw inputs ni runs completos al repositorio.
 
-## 4. Rendimiento
+## 4. UAT GUI portable de julio
 
-No se repite el benchmark formal cold/warm de la release anterior durante cada UAT. La aceptación combina:
+1. Descargue el artifact Windows del SHA candidato.
+2. Consúmalo y verifíquelo con `tools.build.consume_ci_artifact`.
+3. Abra `MA-DVC.exe` una vez para materializar la raíz operacional escribible.
+4. Desde CMD sincronice enero–julio desde la raíz canónica de fuentes con `ma-dvc inputs sync`; en **Insumos**, seleccione `2026-07` y confirme los siete requisitos declarados.
+5. Confirme que el inventario indica `LISTO` y muestra SHA-256.
+6. Ejecute preflight y corrija cualquier bloqueo.
+7. Ejecute julio y espere el término de todas las etapas. Mantenga **Recalcular desde cero** desactivado en la primera corrida.
+8. Revise historial, resultados, DVC CNE, MA Z2/Z3 y Excel. Verifique también que **Recalcular desde cero** y **Reanudar rango** estén visibles y explicados.
+9. Finalice la corrida y verifique publicación y package.
+10. Capture el dashboard real para `docs/assets/gui-dashboard-v0.5.0.png`.
 
-1. evidencia formal preservada de la comparación `v0.3.1 → v0.4.0`;
-2. presupuesto absoluto de publicación en `config/performance/budgets.toml`;
-3. duración y métricas registradas por las seis corridas UAT;
-4. ausencia de regresiones en los benchmarks sintéticos de CI.
+## 5. UAT CLI de julio
 
-Cada corrida debe respetar, como mínimo:
-
-```text
-workflow completo <= 1200 s
-etapa DVC          <= 300 s
-```
-
-## 5. Entorno limpio
-
-La UAT primaria se ejecuta con:
-
-- Python 3.12;
-- wheel construido desde el commit candidato;
-- entorno virtual nuevo;
-- `PYTHONPATH` vacío;
-- inputs oficiales locales verificados por hash;
-- raíz de corridas separada de la operación mensual;
-- Git del repositorio fuente limpio.
-
-El código instalado se consulta mediante:
+La CLI usa la misma raíz operacional y el mismo workspace. Primero identifique esas rutas en **Diagnóstico** o con `workspace show`.
 
 ```bat
-ma-dvc version --json
+ma-dvc inputs sync "<raíz-fuente>" 2026-01 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
+ma-dvc inputs list 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
+ma-dvc plan 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
+ma-dvc runs list 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
 ```
 
-La ruta del ejecutable debe pertenecer al entorno UAT, no a `.venv` del repositorio.
+Cree una segunda corrida inmutable:
 
-## 6. Segunda persona
+```bat
+ma-dvc run 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02 --force
+```
 
-Una persona autorizada y ajena al desarrollo ejecuta, como mínimo, junio de 2026 desde el wheel y siguiendo [`GUIA_OPERADOR.md`](GUIA_OPERADOR.md). Debe producir y verificar:
+Compare ambas corridas con `tools.uat.v050 compare`. Se exige DVC total dentro de `0.01 US$`, `run_id` distintos y manifests distintos.
 
-- `doctor` y `plan` en PASS;
-- corrida inmutable nueva;
-- `verify` y `validate run` en PASS;
-- DVC dentro del golden;
-- publicación UAT;
-- paquete oficial verificable y reproducible.
+## 6. Histórico y rango
 
-La evidencia debe registrar nombre, rol, fecha, commit, versión instalada, `run_id`, SHA-256 del paquete y resultado final. La firma o aprobación ocurre fuera de Git.
+```bat
+ma-dvc runs list --from 2026-01 --to 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
+ma-dvc run-range 2026-01 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
+```
 
-## 7. Deriva de referencias
+La UAT ejecuta enero–julio en un workspace aislado y reanuda el mismo batch `COMPLETED`; el catálogo anterior y posterior debe conservar exactamente los siete `run_id`. Los fallos intermedios se cubren además con fixtures controlados.
 
-Antes del tag se revisa `tests/golden/2026S1/reference_state_drift.json`. Para cada registro `content_drift_requires_governance_review` debe existir evidencia externa de una decisión:
-
-- restaurar la referencia autoritativa del baseline; o
-- aprobar la referencia vigente, documentar su procedencia y demostrar el impacto económico.
-
-La UAT económica por sí sola no reemplaza la aprobación de procedencia.
-
-## 8. Gate institucional
-
-Antes de etiquetar `v0.4.0` debe constar aprobación sobre:
-
-- modalidad jurídica y alcance de uso;
-- titularidad y aviso de copyright;
-- destinatarios autorizados;
-- clasificación de inputs y resultados;
-- canal de soporte;
-- canal de vulnerabilidades;
-- garantías y responsabilidad;
-- política de retención;
-- deriva de referencias 2026S1.
-
-Mientras un gate permanezca pendiente no se distribuye el código a la industria. Puede mantenerse un candidato interno sin tag público.
-
-## 9. Flujo de ramas
+## 7. Branches y release
 
 ```text
-release/* desde dev
-→ UAT y gates institucionales
-→ versión 0.4.0 y CHANGELOG
-→ PR release/* → dev (merge commit)
-→ CI de dev
-→ PR dev → main (merge commit)
-→ CI de main
-→ tag anotado local
-→ corrida final representativa desde el tag
-→ paquete y activos de release
-→ push del tag
+features cerradas → PR a dev
+→ dev integrado
+→ release/v0.5.0
+→ UAT y promoción final
+→ PR release/v0.5.0 a main
+→ merge commit en main
+→ tag anotado v0.5.0
+→ artifacts exactos del tag
 → GitHub Release
-→ fast-forward de dev a main
+→ fast-forward dev a main
+→ eliminación de release/v0.5.0
 ```
 
-El PR `dev → main` usa merge commit para conservar a `dev` como ancestro y permitir su sincronización posterior por fast-forward.
+Los PR usan merge commit para preservar commits significativos y un punto explícito de integración.
 
-## 10. Activos de release
+Audite la autoría acumulada antes del PR final:
 
-La entrega controlada incluye:
+```bat
+uv run --locked python -m tools.git.check_authorship audit-range --base v0.4.10 --head HEAD --mode release --report _ci/authorship-release.json
+```
+
+## 8. Firma y antivirus
+
+La distribución de release exige Microsoft Defender en `PASS`, checksum externo, SBOM, provenance y smoke autocontenido.
+
+La firma Authenticode es una capacidad soportada, no un prerrequisito de `v0.5.0`. Si existen `WINDOWS_SIGNING_PFX_BASE64` y `WINDOWS_SIGNING_PFX_PASSWORD`, el pipeline firma el ejecutable y verifica la firma. Si no existen credenciales institucionales, `SIGNING.json` registra `NOT_CONFIGURED` y la release puede continuar siempre que el resto de los gates obligatorios permanezca en `PASS`.
+
+No se generan certificados autofirmados para aparentar una identidad institucional.
+
+## 9. Assets de GitHub Release
 
 ```text
-source archive exacto del tag
-wheel 0.4.0
-uv.lock
-requirements.txt
-NOTICE.md
-SECURITY.md
-SBOM SPDX
-informe UAT sanitizado
-manifest de release
+MA-DVC-0.5.0-windows-x64.zip
+MA-DVC-0.5.0-windows-x64.zip.sha256.txt
+licitacion_2025_02_ma_dvc-0.5.0-py3-none-any.whl
+licitacion_2025_02_ma_dvc-0.5.0.tar.gz
+SBOM.spdx.json
 CHECKSUMS.sha256
-paquete oficial de junio + sidecar
+UAT-v0.5.0-sanitizado.json
+RELEASE-MANIFEST.json
 ```
 
-Los activos no incluyen raw, inputs mensuales, runs completos, logs personales, `.git`, `.venv`, caches ni evidencia interna no autorizada.
+Cree primero una release **draft**, adjunte todos los assets, verifique checksums y luego publíquela.
 
-## 11. Corrida final desde el tag
+## 10. Cierre
 
-Antes de publicar la release se crea un worktree del tag local `v0.4.0`, se instalan sus dependencias desde lockfile y se ejecuta junio de 2026 con inputs autorizados enlazados al worktree.
+La release queda cerrada cuando:
 
-La corrida final debe:
+1. UAT GUI y CLI de julio está en PASS;
+2. baseline 2026S1 sigue en PASS;
+3. DVC CNE, MA y Excel están aceptados;
+4. distribución, Microsoft Defender y smoke están en PASS; Authenticode se verifica cuando está configurado;
+5. CI de release, `dev` y `main` está verde;
+6. tag `v0.5.0` apunta al merge de `main`;
+7. GitHub Release contiene todos los assets y checksums;
+8. `dev`, `main` y el commit del tag están alineados;
+9. ramas feature y release fueron eliminadas;
+10. autoría acumulada desde `v0.4.10` está en PASS.
 
-- declarar versión `0.4.0`;
-- registrar el commit exacto del tag;
-- reproducir el golden de junio;
-- superar `verify` y `validate run`;
-- publicarse en una raíz de release separada;
-- generar dos paquetes con el mismo SHA-256.
+## Aceptación de experiencia operacional
 
-Solo después se empuja el tag al remoto.
+Antes de promover una versión candidata se comprueba en la aplicación Windows:
 
-## 12. GitHub Release
+1. preflight visible con distinción entre `PASS`, `WARNING` y `FAIL`;
+2. etapas incrementales, incluida la modulación contractual;
+3. log resumido en tiempo real y log técnico persistente;
+4. `FAILED` cuando el núcleo falla, sin falsos `COMPLETED`;
+5. historial y resultados actualizados automáticamente;
+6. apertura real del reporte técnico, informe oficial y package;
+7. acciones oficiales deshabilitadas hasta completar el lifecycle;
+8. tema claro y oscuro legibles;
+9. versión, commit, rama y workspace visibles;
+10. workspace corto y presupuesto real de rutas Windows.
 
-La release se crea sobre el tag `v0.4.0` con:
-
-- título claro;
-- notas de alcance, metodología, UAT, compatibilidad y seguridad;
-- assets y checksums;
-- aviso de distribución controlada;
-- ausencia de afirmaciones regulatorias o de licencia no aprobadas.
-
-La release no se marca como pre-release una vez aprobada. El repositorio permanece privado o con acceso controlado mientras lo exija `NOTICE.md`.
-
-## 13. Evidencia y retención
-
-Conservar fuera de Git:
-
-- reportes UAT primario y de segunda persona;
-- aprobación institucional;
-- revisión de deriva;
-- logs sanitizados;
-- manifests de las corridas;
-- paquete final y sidecar;
-- bundle de release y checksum;
-- captura o enlace del CI de `dev` y `main`;
-- identidad del tag y de la GitHub Release.
-
-## 14. Criterio de cierre
-
-La release está cerrada cuando:
-
-1. UAT enero–junio está en PASS;
-2. segunda persona está en PASS;
-3. deriva y gates institucionales están aprobados;
-4. versión y changelog son definitivos;
-5. CI de `dev` y `main` está verde;
-6. tag anotado corresponde a `main`;
-7. corrida final desde tag conserva el golden;
-8. paquete final es verificable y reproducible;
-9. assets y checksums están publicados;
-10. `dev` vuelve a quedar alineado con `main`;
-11. la auditoría de autoría desde el tag anterior está en PASS.
-
-## 15. Baseline auténtico de la release v0.4.0
-
-La evolución posterior utiliza una segunda referencia que no reemplaza el golden histórico. Su objetivo es congelar exactamente lo que fue calculado, validado, publicado y empaquetado por `v0.4.0`.
-
-La selección canónica está en:
-
-```text
-tests/golden/2026S1/released_v0.4.0.selection.json
-```
-
-Cada `run_id` debe verificarse de manera explícita. No se admite sustituirlo por la corrida más reciente ni por un alias mutable.
-
-La captura se ejecuta con:
-
-```bat
-uv run --locked python -m tools.baseline.capture_released_v040 capture
-uv run --locked python -m tools.baseline.capture_released_v040 check
-```
-
-La herramienta exige para los seis períodos:
-
-- corrida `VALIDATED`, completa, sellada, publicable y asociada al commit de `v0.4.0`;
-- `validation_report.json` pre-sellado en `PASS` y `PENDING`, más validación sellada `PASS` y publicable;
-- publicación inmutable coherente con el manifest de corrida;
-- package oficial y sidecar íntegros;
-- igualdad entre DVC quinceminutal, DVC horario y resumen mensual dentro de tolerancias;
-- paridad con el golden histórico;
-- coincidencia de referencias versionadas y snapshots de las seis corridas.
-
-El resultado versionado es `tests/golden/2026S1/released_v0.4.0.json`. La CI valida su consistencia interna; la comprobación completa contra runs y packages se ejecuta en el entorno operacional que conserva esa evidencia.
-
-## 16. Checksum de handoffs
-
-El checksum de un ZIP de traspaso se calcula después de cerrar el ZIP y se guarda como archivo hermano externo. No debe incluirse dentro del mismo ZIP porque eso vuelve autorreferencial el procedimiento.
-
-```bat
-uv run --locked python -m tools.baseline.write_external_checksum write "<ruta-del-handoff.zip>"
-uv run --locked python -m tools.baseline.write_external_checksum check "<ruta-del-handoff.zip>"
-```
-
-El resultado esperado es:
-
-```text
-<ruta-del-handoff.zip>
-<ruta-del-handoff.zip>.sha256.txt
-```
-
-La herramienta rechaza ZIP que todavía contengan un sidecar de handoff interno.
-
-## 17. Auditoría de autoría del release
-
-Antes del PR final hacia `main` se genera evidencia completa desde el tag anterior:
-
-```bat
-uv run --locked python -m tools.git.check_authorship audit-range --base v0.4.0 --head HEAD --mode release --report _ci/authorship-release.json
-```
-
-El reporte debe quedar en `PASS`, listar todos los authors y committers y no contener identidades denegadas ni `Co-authored-by` no autorizados. Los commits históricos alcanzados hasta `cdb85b968a33b303d569a978c65c6e6e44b2080e` se evalúan con la allowlist histórica; los posteriores exigen la identidad personal canónica autorizada o la excepción estricta de merge creada por GitHub.
+La evidencia de una corrida publicada debe registrar cálculo `COMPLETED`,
+validación económica `PASS`, performance `PASS`, elegibilidad `ELIGIBLE`,
+publicación activa y package `VERIFIED`.

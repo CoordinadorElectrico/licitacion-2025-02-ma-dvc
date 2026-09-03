@@ -9,6 +9,11 @@ from pathlib import Path
 
 import pytest
 
+from licitacion_2025_02.infrastructure.runtime_encoding import (
+    decode_utf8_strict,
+    utf8_child_environment,
+)
+
 PRODUCTIVE_ENTRYPOINTS = (
     "src/licitacion_2025_02/pipelines/procesar_cmg_pipeline.py",
     "src/licitacion_2025_02/steps/extraer_cmg_barras.py",
@@ -39,14 +44,21 @@ def test_productive_entrypoint_help(relative_path: str) -> None:
     result = subprocess.run(  # noqa: S603
         [sys.executable, str(root / relative_path), "--help"],
         cwd=root,
-        env=environment,
+        env=utf8_child_environment(environment),
         capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
+        text=False,
         timeout=30,
         check=False,
     )
 
-    assert result.returncode == 0, result.stderr
-    assert "usage:" in result.stdout.lower()
+    stdout = decode_utf8_strict(
+        result.stdout or b"",
+        source=f"{relative_path}:stdout",
+    )
+    stderr = decode_utf8_strict(
+        result.stderr or b"",
+        source=f"{relative_path}:stderr",
+    )
+
+    assert result.returncode == 0, stderr
+    assert "usage:" in stdout.lower()

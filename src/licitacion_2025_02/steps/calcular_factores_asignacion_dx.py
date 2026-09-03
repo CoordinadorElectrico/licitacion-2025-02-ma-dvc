@@ -63,7 +63,7 @@ def open_text_file(path: Path, encoding: str):
     return path.open(
         "r",
         encoding=csv_encoding(encoding),
-        errors="replace",
+        errors="strict",
         newline="",
     )
 

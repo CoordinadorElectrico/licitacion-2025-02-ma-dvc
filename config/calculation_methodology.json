@@ -2,7 +2,7 @@
   "methodology": {
     "methodology_id": "ma_dvc_15min_valoriza_luego_agrega",
     "methodology_extension_id": "calendario_operacional_v1",
-    "version_target": "v0.4.0",
+    "version_target": "v0.5.0",
     "status": "productive",
     "description": "Metodología productiva para calcular PrecioEnergía, PCi, MA y DVC con granularidad quinceminutal, motor contractual Python y consolidación posterior por hora operacional y mes.",
     "source_granularity": "15min",

@@ -7,9 +7,11 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from ..domain.lifecycle import PublicationEligibilityDecision
 from ..domain.period import Period, parse_period
 from ..domain.runs import RunManifest, RunStatus, SnapshotMode, VerificationReport
 from ..domain.validation import ValidationDecision, ValidationReport
+from ..infrastructure.lifecycle_repository import LifecycleRepository
 from ..infrastructure.run_repository import RunRepository
 from .project_configuration import ProjectConfiguration, load_project_configuration
 
@@ -88,8 +90,24 @@ def validate_sealed_run(
         errors.append("manifest_not_sealed")
     if not manifest.complete or not manifest.options.full_run:
         errors.append("run_not_complete")
-    if manifest.status != RunStatus.VALIDATED or not manifest.publishable:
-        errors.append("manifest_not_publishable")
+    legacy_publishable = manifest.status == RunStatus.VALIDATED and manifest.publishable
+    lifecycle_eligibility: PublicationEligibilityDecision | None = None
+    if not legacy_publishable:
+        latest = LifecycleRepository(repository.runs_root).latest(
+            contract_id=manifest.contract_id,
+            period=manifest.period,
+            run_id=manifest.run_id,
+            kind="publication_eligibility",
+            model_type=PublicationEligibilityDecision,
+        )
+        if latest is None:
+            errors.append("publication_eligibility_missing")
+        else:
+            lifecycle_eligibility = latest[1]
+            if not lifecycle_eligibility.accepted:
+                errors.extend(lifecycle_eligibility.reasons or ("publication_eligibility_blocked",))
+            if lifecycle_eligibility.run_manifest_sha256 != verification.manifest_sha256:
+                errors.append("publication_eligibility_manifest_mismatch")
     if not manifest.git.available or manifest.git.dirty:
         errors.append("git_not_clean")
     if manifest.options.snapshot_mode != SnapshotMode.CONTENT_STORE:
@@ -97,7 +115,12 @@ def validate_sealed_run(
 
     performance = manifest.metrics.get("performance_gate")
     performance_passed = (
-        isinstance(performance, dict) and str(performance.get("status", "FAIL")).upper() == "PASS"
+        lifecycle_eligibility.accepted
+        if lifecycle_eligibility is not None
+        else (
+            isinstance(performance, dict)
+            and str(performance.get("status", "FAIL")).upper() == "PASS"
+        )
     )
     if effective.validation.require_performance_gate and not performance_passed:
         errors.append("performance_gate_failed")
@@ -113,8 +136,8 @@ def validate_sealed_run(
             errors.append(f"formal_validation_{formal.status.value.lower()}")
 
     postseal_status: Literal["PASS", "FAIL"] = "PASS" if verification.passed else "FAIL"
-    preseal_eligible = (
-        manifest.publishable and manifest.complete and manifest.status == RunStatus.VALIDATED
+    preseal_eligible = legacy_publishable or (
+        lifecycle_eligibility is not None and lifecycle_eligibility.accepted
     )
     publishable = (
         preseal_eligible

@@ -3,7 +3,34 @@
 Todos los cambios relevantes del producto se documentan en este archivo. El proyecto utiliza versionado semántico para la aplicación y versionado independiente para sus schemas.
 
 ## [Unreleased]
-Sin cambios registrados.
+
+Sin cambios posteriores a `v0.5.0`.
+
+## [0.5.0] — 2026-09-03
+
+### Producto e interfaces
+
+- incorpora GUI Flet Material Design 3 y conserva la CLI Typer/Rich sobre la misma `AppFacade`;
+- agrega dashboard, preflight, progreso y logs incrementales, historial, resultados, publicaciones y diagnóstico;
+- mantiene modo claro/oscuro, edición estable de períodos y estados operacionales accionables.
+
+### Cálculo, DVC CNE e informe oficial
+
+- conserva el baseline económico `2026S1` y la paridad exacta GUI/CLI de julio;
+- mantiene identidad por distribuidora, bloque, código CNE, suministrador y zona hasta la valorización DVC;
+- incorpora hojas `MA_15min_Z2/Z3`, gráficos y desglose CNE directamente en el Excel oficial, sin edición manual.
+
+### Lifecycle y operación multiperíodo
+
+- separa cálculo, validación económica, performance, elegibilidad, publicación y package mediante registros inmutables;
+- permite reevaluar performance sin recalcular MA/DVC;
+- agrega batches secuenciales, checkpoints, reanudación, aliases `latest/current/published` y finalización idempotente por mes o rango.
+
+### Windows, trazabilidad y calidad
+
+- usa workspace externo, UTF-8 estricto y política de rutas Windows sin depender de configuración manual;
+- distribuye ZIP Windows x64 portable sin Python, `uv`, Git, PowerShell ni privilegios administrativos;
+- exige checksums, SBOM, provenance, Microsoft Defender, UAT sanitizado, autoría y gates completos de release; Authenticode se usa cuando existen credenciales institucionales.
 
 ## [0.4.10] — 2026-08-27
 ### Códigos contractuales e informe oficial
