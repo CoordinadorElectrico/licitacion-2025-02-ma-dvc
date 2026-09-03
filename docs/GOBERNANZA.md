@@ -133,7 +133,7 @@ Autor: Alvaro Arteaga <83927256+AlvaroArteaga@users.noreply.github.com>
 Committer: GitHub <noreply@github.com>
 ```
 
-Esa excepción solo es válida para commits con al menos dos padres y asunto `Merge pull request...` o `Merge release: ...`. No autoriza commits regulares de servicio, squash commits ni autores automatizados.
+Esa excepción solo es válida para commits con al menos dos padres y asunto `Merge pull request...`, `Merge release: ...` o `release: publicar MA/DVC v...`. No autoriza commits regulares de servicio, squash commits ni autores automatizados.
 
 La contribución asistida por IA puede producir código, patches, análisis e instrucciones. El commit final del repositorio debe ser creado y revisado bajo una identidad humana autorizada. No se permiten como author, committer ni `Co-authored-by` identidades como `OpenAI`, `Codex`, `Phase 11 Builder`, `test`, dominios `example.invalid` u otros agentes no autorizados.
 

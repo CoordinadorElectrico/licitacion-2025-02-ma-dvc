@@ -129,6 +129,19 @@ def test_github_service_identity_is_accepted_only_for_governed_merge() -> None:
     assert "INVALID_COMMITTER" in {finding.code for finding in audit.findings}
 
 
+def test_v050_release_publication_merge_subject_is_accepted_by_governance_policy() -> None:
+    policy = load_policy(POLICY_PATH)
+    release_merge = _commit(
+        author=GITHUB_AUTHOR,
+        committer=GITHUB_COMMITTER,
+        parents=("a" * 40, "b" * 40),
+        subject="release: publicar MA/DVC v0.5.0",
+        message="release: publicar MA/DVC v0.5.0",
+    )
+
+    assert audit_commit(policy, release_merge, historical=False).status == "PASS"
+
+
 def test_release_merge_subject_is_accepted_by_governance_policy() -> None:
     policy = load_policy(POLICY_PATH)
     release_merge = _commit(
