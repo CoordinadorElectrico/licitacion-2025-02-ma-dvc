@@ -1221,6 +1221,24 @@ def _progress(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
 
 
 def _runs(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
+    draft_period = state.period
+
+    def remember_period(event: Any) -> None:
+        nonlocal draft_period
+        draft_period = str(event.control.value or "").strip()
+
+    def refresh_runs(_: Any) -> None:
+        selected_period = _normalized_period(draft_period)
+        if selected_period != state.period:
+            cb.set_period(selected_period)
+        cb.execute(
+            GuiOperation.RUNS_LIST,
+            {
+                "period": selected_period,
+                "contract_id": state.contract_id,
+            },
+        )
+
     toolbar = section_card(
         ft,
         ft.Row(
@@ -1228,20 +1246,22 @@ def _runs(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                 ft.TextField(
                     label="Período",
                     value=state.period,
+                    hint_text="YYYY-MM",
                     width=180,
-                    on_change=lambda event: cb.set_period(event.control.value),
+                    on_change=remember_period,
                 ),
                 ft.FilledButton(
                     "Actualizar",
                     icon=icon(ft, "REFRESH"),
-                    on_click=lambda _: cb.execute(
-                        GuiOperation.RUNS_LIST,
-                        {"period": state.period, "contract_id": state.contract_id},
-                    ),
+                    on_click=refresh_runs,
                 ),
-                ft.Container(expand=True),
-                ft.Text(f"{len(state.runs)} corridas", color=PALETTE.ink_muted),
+                status_badge(
+                    ft,
+                    f"{len(state.runs)} corridas",
+                    "PASS" if state.runs else "PENDING",
+                ),
             ],
+            spacing=SPACE.md,
             wrap=True,
         ),
     )
@@ -1762,13 +1782,13 @@ def _diagnostics(ft: Any, state: GuiState, cb: ViewCallbacks) -> Any:
                         ft,
                         "Workspace operacional",
                         ("Runs, logs, publicaciones y packages se guardan fuera del repositorio."),
-                        "FOLDER_MANAGED",
+                        "FOLDER_OPEN",
                     ),
                     _check_row(
                         ft,
                         "Estado",
                         (
-                            "Preparado y disponible"
+                            "Carpetas preparadas y escritura validada"
                             if workspace_status.upper() == "PASS"
                             else (
                                 "Ruta configurada; falta preparar sus carpetas."

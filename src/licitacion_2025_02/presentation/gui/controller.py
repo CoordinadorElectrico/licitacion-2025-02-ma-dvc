@@ -194,7 +194,7 @@ class GuiController:
                 "contract_id": self.state.contract_id,
             },
         )
-        workspace = await self._safe_invoke(GuiOperation.WORKSPACE_SHOW, {})
+        workspace = await self._safe_invoke(GuiOperation.WORKSPACE_SHOW, {"prepare": True})
         inputs = await self._safe_invoke(
             GuiOperation.INPUTS_LIST,
             {"period": effective_period},
@@ -428,7 +428,7 @@ class GuiController:
                 GuiOperation.CONFIG_CHECK,
                 {"contract_id": self.state.contract_id},
             ),
-            self._safe_invoke(GuiOperation.WORKSPACE_SHOW, {}),
+            self._safe_invoke(GuiOperation.WORKSPACE_SHOW, {"prepare": True}),
         )
         self._set(
             replace(
@@ -492,7 +492,7 @@ class GuiController:
                     GuiOperation.CONFIG_CHECK,
                     {"contract_id": self.state.contract_id},
                 ),
-                self._safe_invoke(GuiOperation.WORKSPACE_SHOW, {}),
+                self._safe_invoke(GuiOperation.WORKSPACE_SHOW, {"prepare": True}),
             )
             self._set(
                 replace(

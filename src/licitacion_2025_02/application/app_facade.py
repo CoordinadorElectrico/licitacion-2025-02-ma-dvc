@@ -714,6 +714,13 @@ class AppFacade:
         layout = resolve_workspace(workspace_root)
         if prepare:
             layout = layout.prepare()
+        directories = (
+            layout.root,
+            layout.runs,
+            layout.packages,
+            layout.logs,
+            layout.exports,
+        )
         values = layout.to_dict()
         return WorkspaceViewModel(
             root=values["root"],
@@ -722,7 +729,7 @@ class AppFacade:
             logs=values["logs"],
             exports=values["exports"],
             environment_variable=WORKSPACE_ENV,
-            prepared=prepare,
+            prepared=all(directory.is_dir() for directory in directories),
         )
 
     def _catalog(self) -> RunCatalogService:
