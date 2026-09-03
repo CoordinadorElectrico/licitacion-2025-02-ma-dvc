@@ -125,4 +125,8 @@ def test_windows_portable_workflow_builds_verifies_and_smokes_without_powershell
     assert "push:" in workflow
     assert "branches: [dev]" in workflow
     assert "release_candidate" in workflow
+    assert "github.base_ref == 'main'" in workflow
+    assert "startsWith(github.head_ref, 'release/')" in workflow
+    assert workflow.count("--require-signing") >= 2
+    assert workflow.count("--require-antivirus") >= 2
     assert "if-no-files-found: error" in workflow

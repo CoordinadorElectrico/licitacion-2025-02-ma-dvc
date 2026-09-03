@@ -110,6 +110,17 @@ jobs:
           --require-signing
           --require-antivirus
 
+      - name: Reconstruir candidato firmado para PR de release
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && startsWith(github.head_ref, 'release/')
+        run: >-
+          uv run --locked python -m tools.build.windows_portable
+          --repo-root .
+          --work-root _build\windows-portable
+          --output-root _dist\windows-portable
+          --clean
+          --require-signing
+          --require-antivirus
+
       - name: Verificar estructura, hashes, SBOM y provenance
         run: >-
           for %%F in (_dist\windows-portable\*.zip) do
