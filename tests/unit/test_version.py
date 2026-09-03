@@ -35,4 +35,4 @@ def test_installed_version_uses_fallback_when_metadata_is_unavailable(
 
     monkeypatch.setattr(version_module, "version", raise_package_not_found)
 
-    assert version_module.installed_version() == "0.5.0rc1"
+    assert version_module.installed_version() == "0.5.0"

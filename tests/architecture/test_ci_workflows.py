@@ -123,6 +123,8 @@ def test_windows_portable_workflow_builds_verifies_and_smokes_without_powershell
     assert "fetch-depth: 0" in workflow
     assert "push:" in workflow
     assert "branches: [dev]" in workflow
+    assert 'tags: ["v*"]' in workflow
+    assert "startsWith(github.ref, 'refs/tags/v')" in workflow
     assert "release_candidate" in workflow
     assert "github.base_ref == 'main'" in workflow
     assert "startsWith(github.head_ref, 'release/')" in workflow

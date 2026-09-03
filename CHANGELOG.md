@@ -3,16 +3,35 @@
 Todos los cambios relevantes del producto se documentan en este archivo. El proyecto utiliza versionado semántico para la aplicación y versionado independiente para sus schemas.
 
 ## [Unreleased]
-### Runtime y operación Windows
-- inicializa UTF-8 estricto, gobierna procesos hijos e I/O sin reemplazos, usa pywin32 para Excel COM y separa corridas, packages, logs y exports en un workspace externo.
-- incorpora ZIP Windows x64 portable con runtime Flet/Python embebido, recursos contractuales autorizados, firma opcional de desarrollo, gate Authenticode/Defender de release, SBOM, provenance, checksums y smoke sin entorno de desarrollo.
+
+Sin cambios posteriores a `v0.5.0`.
+
+## [0.5.0] — 2026-09-03
+
+### Producto e interfaces
+
+- incorpora GUI Flet Material Design 3 y conserva la CLI Typer/Rich sobre la misma `AppFacade`;
+- agrega dashboard, preflight, progreso y logs incrementales, historial, resultados, publicaciones y diagnóstico;
+- mantiene modo claro/oscuro, edición estable de períodos y estados operacionales accionables.
+
+### Cálculo, DVC CNE e informe oficial
+
+- conserva el baseline económico `2026S1` y la paridad exacta GUI/CLI de julio;
+- mantiene identidad por distribuidora, bloque, código CNE, suministrador y zona hasta la valorización DVC;
+- incorpora hojas `MA_15min_Z2/Z3`, gráficos y desglose CNE directamente en el Excel oficial, sin edición manual.
+
 ### Lifecycle y operación multiperíodo
-- separa cálculo, validez económica, performance, elegibilidad, publicación y package mediante registros inmutables; permite reevaluar performance sin recalcular MA/DVC;
-- incorpora batches secuenciales reanudables, catálogo humano, aliases `latest/current/published`, apertura directa de artefactos y `finalize range` con índice/package consolidado.
-### Fachada y presentación
-- incorpora `AppFacade`, requests tipados, modelos de vista inmutables y eventos estructurados para compartir casos de uso entre CLI y GUI;
-- mantiene Typer/Rich como interfaz estable y mueve el renderizado a `presentation/cli/`, sin subprocess hacia la propia CLI ni dependencia Flet anticipada;
-- define navegación, estados, flujos, incidencias y wireframes de la aplicación de escritorio.
+
+- separa cálculo, validación económica, performance, elegibilidad, publicación y package mediante registros inmutables;
+- permite reevaluar performance sin recalcular MA/DVC;
+- agrega batches secuenciales, checkpoints, reanudación, aliases `latest/current/published` y finalización idempotente por mes o rango.
+
+### Windows, trazabilidad y calidad
+
+- usa workspace externo, UTF-8 estricto y política de rutas Windows sin depender de configuración manual;
+- distribuye ZIP Windows x64 portable sin Python, `uv`, Git, PowerShell ni privilegios administrativos;
+- exige checksums, SBOM, provenance, Microsoft Defender, UAT sanitizado, autoría y gates completos de release; Authenticode se usa cuando existen credenciales institucionales.
+
 ## [0.4.10] — 2026-08-27
 ### Códigos contractuales e informe oficial
 - reconstruye `codigo_cne` desde contexto confiable, homologa aliases y valida contra una whitelist literal de 24 códigos; las ambigüedades bloquean la corrida y quedan auditadas;
@@ -97,10 +116,3 @@ DVC total                   -15145795.443761174676 US$
 ```
 
 La baseline es una referencia técnica interna, no una aprobación regulatoria.
-
-### GUI Flet Material Design 3
-
-- Se incorpora una aplicación de escritorio Flet fijada en versión reproducible.
-- CLI y GUI consumen `AppFacade`; la CLI Typer/Rich permanece como interfaz productiva de primera clase.
-- Se agregan navegación responsive, dashboard, ejecución guiada, progreso no bloqueante, historial, resultados, publicación y diagnóstico.
-- Se incorporan pruebas headless, arquitectura de presentación y comando de diagnóstico `ma-dvc-gui --check`.
