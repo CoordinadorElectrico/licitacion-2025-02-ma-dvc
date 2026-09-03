@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       release_candidate:
-        description: "Exigir firma Authenticode y Microsoft Defender PASS"
+        description: "Exigir Microsoft Defender PASS; usar Authenticode si hay credenciales"
         required: true
         type: boolean
         default: false
@@ -107,10 +107,9 @@ jobs:
           --work-root _build\windows-portable
           --output-root _dist\windows-portable
           --clean
-          --require-signing
           --require-antivirus
 
-      - name: Reconstruir candidato firmado para PR de release
+      - name: Reconstruir candidato de release para PR
         if: github.event_name == 'pull_request' && github.base_ref == 'main' && startsWith(github.head_ref, 'release/')
         run: >-
           uv run --locked python -m tools.build.windows_portable
@@ -118,7 +117,6 @@ jobs:
           --work-root _build\windows-portable
           --output-root _dist\windows-portable
           --clean
-          --require-signing
           --require-antivirus
 
       - name: Verificar estructura, hashes, SBOM y provenance

@@ -384,7 +384,7 @@ También se verifican navegación, temas claro/oscuro, edición de períodos sin
 
 La especificación quedó materializada con navegación responsive, Material Design 3, controlador asíncrono, exclusión de operaciones productivas, catálogo humano, DVC CNE paginado, finalización guiada y pruebas headless que confinan Flet a `presentation/gui`.
 
-La distribución Windows x64 incluye runtime embebido, firma Authenticode, Microsoft Defender, checksums, SBOM, provenance y smoke sin Python, Git, `uv`, PowerShell ni privilegios administrativos.
+La distribución Windows x64 incluye runtime embebido, Microsoft Defender, checksums, SBOM, provenance y smoke sin Python, Git, `uv`, PowerShell ni privilegios administrativos. Authenticode está soportado cuando existen credenciales institucionales de firma.
 
 ## 21. Estados operacionales y retroalimentación
 

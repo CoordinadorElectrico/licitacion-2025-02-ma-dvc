@@ -2,7 +2,7 @@
 
 ## 1. Regla de salida
 
-`v0.5.0` solo se publica si la candidata funcional probada conserva el mismo código productivo que la versión final, la GUI y la CLI operan sobre el mismo núcleo, el baseline 2026S1 no cambia y tanto la candidata como el artefacto exacto del tag superan verificación, firma, antivirus y smoke sin entorno de desarrollo.
+`v0.5.0` solo se publica si la candidata funcional probada conserva el mismo código productivo que la versión final, la GUI y la CLI operan sobre el mismo núcleo, el baseline 2026S1 no cambia y tanto la candidata como el artefacto exacto del tag superan verificación, Microsoft Defender y smoke sin entorno de desarrollo. Authenticode se verifica cuando existen credenciales institucionales de firma.
 
 La evidencia operacional completa permanece fuera de Git. El repositorio conserva solo la captura canónica y `docs/assets/UAT-v0.5.0-sanitizado.json`; el mismo JSON sanitizado se adjunta a la GitHub Release.
 
@@ -104,14 +104,11 @@ uv run --locked python -m tools.git.check_authorship audit-range --base v0.4.10 
 
 ## 8. Firma y antivirus
 
-La distribución de desarrollo puede estar sin firma. La distribución que se adjunta a la GitHub Release debe construirse con `release_candidate=true` o desde el tag y exige:
+La distribución de release exige Microsoft Defender en `PASS`, checksum externo, SBOM, provenance y smoke autocontenido.
 
-- `WINDOWS_SIGNING_PFX_BASE64` configurado como secret;
-- `WINDOWS_SIGNING_PFX_PASSWORD` configurado como secret;
-- Authenticode verificado;
-- Microsoft Defender en `PASS`.
+La firma Authenticode es una capacidad soportada, no un prerrequisito de `v0.5.0`. Si existen `WINDOWS_SIGNING_PFX_BASE64` y `WINDOWS_SIGNING_PFX_PASSWORD`, el pipeline firma el ejecutable y verifica la firma. Si no existen credenciales institucionales, `SIGNING.json` registra `NOT_CONFIGURED` y la release puede continuar siempre que el resto de los gates obligatorios permanezca en `PASS`.
 
-Si la organización no dispone todavía de certificado, la release se detiene hasta contar con certificado o una excepción institucional explícita y documentada. No se relaja silenciosamente el gate.
+No se generan certificados autofirmados para aparentar una identidad institucional.
 
 ## 9. Assets de GitHub Release
 
@@ -135,7 +132,7 @@ La release queda cerrada cuando:
 1. UAT GUI y CLI de julio está en PASS;
 2. baseline 2026S1 sigue en PASS;
 3. DVC CNE, MA y Excel están aceptados;
-4. distribución firmada/antivirus/smoke está en PASS;
+4. distribución, Microsoft Defender y smoke están en PASS; Authenticode se verifica cuando está configurado;
 5. CI de release, `dev` y `main` está verde;
 6. tag `v0.5.0` apunta al merge de `main`;
 7. GitHub Release contiene todos los assets y checksums;

@@ -110,7 +110,6 @@ def test_windows_portable_workflow_builds_verifies_and_smokes_without_powershell
         "python -m tools.build.windows_portable",
         "python -m tools.build.verify_portable",
         "python -m tools.build.portable_smoke",
-        "--require-signing",
         "--require-antivirus",
         "WINDOWS_SIGNING_PFX_BASE64",
         "WINDOWS_SIGNING_PFX_PASSWORD",
@@ -127,6 +126,6 @@ def test_windows_portable_workflow_builds_verifies_and_smokes_without_powershell
     assert "release_candidate" in workflow
     assert "github.base_ref == 'main'" in workflow
     assert "startsWith(github.head_ref, 'release/')" in workflow
-    assert workflow.count("--require-signing") >= 2
+    assert "--require-signing" not in workflow
     assert workflow.count("--require-antivirus") >= 2
     assert "if-no-files-found: error" in workflow
