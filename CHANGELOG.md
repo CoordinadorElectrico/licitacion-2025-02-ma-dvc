@@ -2,6 +2,20 @@
 
 Todos los cambios relevantes del producto se documentan en este archivo. El proyecto utiliza versionado semántico para la aplicación y versionado independiente para sus schemas.
 
+## [0.5.1] - 2026-09-07
+
+### Cambiado
+
+- Perfil `cne_parameters_3dp_v1`: promedios CPI base y mensual, precio indexado y cinco productos por PMMe redondeados a tres decimales antes de aplicarse, con `ROUND_HALF_UP`.
+- El reporte MA y el informe oficial muestran los parámetros efectivamente aplicados con tres decimales; se conserva la precisión de CMg, MAi, energía y DVC.
+- El template continúa como recurso del reporte, no como fuente del motor económico. La copia de ejecución se sincroniza con Python y el control Excel conserva fórmulas independientes.
+- Cambios exclusivamente estéticos del template registrados mediante huella binaria y equivalencia de contenido/fórmulas.
+
+### Compatibilidad
+
+- Los contratos históricos sin política explícita conservan `legacy_full_precision_v1`; no se reescriben goldens ni corridas publicadas.
+- Las corridas nuevas pueden cambiar MA/DVC. Se incorpora un comparador de impacto que mantiene insumos/energía y explica el delta, en lugar de exigir igualdad contra v0.5.0.
+
 ## [Unreleased]
 
 Sin cambios posteriores a `v0.5.0`.

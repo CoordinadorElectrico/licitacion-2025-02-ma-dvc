@@ -1,0 +1,2500 @@
+{
+  "schema_version": "1.1.0",
+  "path": "templates/ma/MA_Licitacion2025_02_template.xlsx",
+  "baseline_sha256": "50cbbd4d71ecfa51a2543a9e58378b7f1e465867466eda8341c91cacc40db2d3",
+  "current_sha256": "06fff442adb003476817f33ad9f08bef78d96d8ecf18728576271cac3ef7727e",
+  "baseline_semantic_sha256": "725f88756fc7dc4717f3b1657c77ea3fdfd1b6b401b5bf3a4f30ee081d4d60c1",
+  "semantic_sha256": "ee0645cf5c572a1570b6aee7d062d2906903c5aa30b259aa000471a99135d5fc",
+  "scope": "presentation_plus_unused_content_cleanup",
+  "reason": "Corrección conceptual del template MA v0.5.1: eliminación de contenido explicativo obsoleto o duplicado de la primera hoja; limpieza no funcional auditada.",
+  "removed_cells_count": 16,
+  "removed_cells": [
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "D31",
+      "type": "s",
+      "value": "x"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "D33",
+      "type": "s",
+      "value": "x"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "D35",
+      "type": "s",
+      "value": "x"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "E31",
+      "type": "s",
+      "value": "PMMe"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "E33",
+      "type": "s",
+      "value": "PMMe"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "E35",
+      "type": "s",
+      "value": "PMMe"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "J29",
+      "type": "s",
+      "value": "x"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "J31",
+      "type": "s",
+      "value": "x"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "J33",
+      "type": "s",
+      "value": "x"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "J35",
+      "type": "s",
+      "value": "x"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "J37",
+      "type": "s",
+      "value": "x"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "K29",
+      "type": "s",
+      "value": "PMMe"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "K31",
+      "type": "s",
+      "value": "PMMe"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "K33",
+      "type": "s",
+      "value": "PMMe"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "K35",
+      "type": "s",
+      "value": "PMMe"
+    },
+    {
+      "sheet": "Mecanismo_Ajuste_Precios",
+      "cell": "K37",
+      "type": "s",
+      "value": "PMMe"
+    }
+  ],
+  "safety_checks": {
+    "at_least_one_cell_removed": true,
+    "no_cells_added": true,
+    "no_existing_cells_changed": true,
+    "no_formula_cells_removed": true,
+    "no_formula_dependencies": true,
+    "no_defined_name_dependencies": true,
+    "no_runtime_cells_removed": true,
+    "same_sheet_order": true,
+    "same_sheet_set": true,
+    "same_defined_names": true,
+    "same_tables": true
+  },
+  "baseline_semantic_content": {
+    "sheets": [
+      {
+        "name": "Mecanismo_Ajuste_Precios",
+        "cells": {
+          "B2": {
+            "type": "s",
+            "value": "Mecanismo Especial de Ajuste de Precios"
+          },
+          "K2": {
+            "type": "s",
+            "value": "MES"
+          },
+          "L2": {
+            "type": "s",
+            "value": ":"
+          },
+          "AB2": {
+            "type": "s",
+            "value": "PUNTOS DE OFERTA"
+          },
+          "AE2": {
+            "type": "s",
+            "value": "nombre_barra"
+          },
+          "AF2": {
+            "type": "s",
+            "value": "tension"
+          },
+          "B3": {
+            "type": "s",
+            "value": "Licitación 2025/02"
+          },
+          "AB3": {
+            "type": "s",
+            "value": "Alto Jahuel 220 kV"
+          },
+          "AC3": {
+            "type": "s",
+            "value": "Zona 2 "
+          },
+          "AE3": {
+            "type": "s",
+            "value": "A.JAHUEL"
+          },
+          "AF3": {
+            "type": "n",
+            "value": 220
+          },
+          "B4": {
+            "type": "s",
+            "value": "Los contratos resultantes de las referidas licitaciones estarán sujetos a un mecanismo especial de ajuste de precios . "
+          },
+          "AB4": {
+            "type": "s",
+            "value": "Charrúa 220 kV"
+          },
+          "AC4": {
+            "type": "s",
+            "value": "Zona 3"
+          },
+          "AE4": {
+            "type": "s",
+            "value": "CHARRUA"
+          },
+          "AF4": {
+            "type": "n",
+            "value": 220
+          },
+          "B6": {
+            "type": "s",
+            "value": "Definiciones:"
+          },
+          "AD6": {
+            "type": "n",
+            "value": 1.7
+          },
+          "AE6": {
+            "type": "s",
+            "value": "x"
+          },
+          "AF6": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "AG6": {
+            "type": "f",
+            "value": "=+AD6*PMMe"
+          },
+          "C7": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "D7": {
+            "type": "s",
+            "value": "Costo Marginal en el Punto de Oferta a la hora i,en US$/MWh"
+          },
+          "AD7": {
+            "type": "n",
+            "value": 1.5
+          },
+          "AE7": {
+            "type": "s",
+            "value": "x"
+          },
+          "AF7": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "AG7": {
+            "type": "f",
+            "value": "=+AD7*PMMe"
+          },
+          "C8": {
+            "type": "s",
+            "value": "Precioenergía"
+          },
+          "D8": {
+            "type": "s",
+            "value": "Precio de Adjudicación del Contrato indexado"
+          },
+          "AD8": {
+            "type": "n",
+            "value": 1
+          },
+          "AE8": {
+            "type": "s",
+            "value": "x"
+          },
+          "AF8": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "AG8": {
+            "type": "f",
+            "value": "=+AD8*PMMe"
+          },
+          "C9": {
+            "type": "s",
+            "value": "PCi"
+          },
+          "D9": {
+            "type": "s",
+            "value": "Precio del Contrato a la hora i"
+          },
+          "AD9": {
+            "type": "n",
+            "value": 0.5
+          },
+          "AE9": {
+            "type": "s",
+            "value": "x"
+          },
+          "AF9": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "AG9": {
+            "type": "f",
+            "value": "=+AD9*PMMe"
+          },
+          "C10": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "D10": {
+            "type": "s",
+            "value": "Componente de Energía del PMM,en US$/MWh"
+          },
+          "AD10": {
+            "type": "n",
+            "value": 0.3
+          },
+          "AE10": {
+            "type": "s",
+            "value": "x"
+          },
+          "AF10": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "AG10": {
+            "type": "f",
+            "value": "=+AD10*PMMe"
+          },
+          "C11": {
+            "type": "s",
+            "value": "MAi"
+          },
+          "D11": {
+            "type": "s",
+            "value": "Mecanismo de Ajuste del precio de energía del Contrato en la hora “i”, determinado por el Coordinador, en US$."
+          },
+          "B13": {
+            "type": "s",
+            "value": "Este mecanismo de ajuste de precio se activará en los siguientes casos:"
+          },
+          "B15": {
+            "type": "s",
+            "value": "Si"
+          },
+          "G15": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "H15": {
+            "type": "s",
+            "value": ">"
+          },
+          "I15": {
+            "type": "n",
+            "value": 1.7
+          },
+          "J15": {
+            "type": "s",
+            "value": "x"
+          },
+          "K15": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "M15": {
+            "type": "s",
+            "value": "entonces"
+          },
+          "O15": {
+            "type": "s",
+            "value": "PCi"
+          },
+          "P15": {
+            "type": "s",
+            "value": "="
+          },
+          "Q15": {
+            "type": "n",
+            "value": 1.7
+          },
+          "R15": {
+            "type": "s",
+            "value": "x"
+          },
+          "S15": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "U15": {
+            "type": "s",
+            "value": "MAi"
+          },
+          "V15": {
+            "type": "s",
+            "value": "="
+          },
+          "W15": {
+            "type": "n",
+            "value": 1.7
+          },
+          "X15": {
+            "type": "s",
+            "value": "x"
+          },
+          "Y15": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "Z15": {
+            "type": "s",
+            "value": "-"
+          },
+          "AA15": {
+            "type": "s",
+            "value": "Precioenergía"
+          },
+          "B17": {
+            "type": "s",
+            "value": "Si"
+          },
+          "C17": {
+            "type": "n",
+            "value": 1.5
+          },
+          "D17": {
+            "type": "s",
+            "value": "x"
+          },
+          "E17": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "F17": {
+            "type": "s",
+            "value": "≤"
+          },
+          "G17": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "H17": {
+            "type": "s",
+            "value": "≤"
+          },
+          "I17": {
+            "type": "n",
+            "value": 1.7
+          },
+          "J17": {
+            "type": "s",
+            "value": "x"
+          },
+          "K17": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "M17": {
+            "type": "s",
+            "value": "entonces"
+          },
+          "O17": {
+            "type": "s",
+            "value": "PCi"
+          },
+          "P17": {
+            "type": "s",
+            "value": "="
+          },
+          "Q17": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "U17": {
+            "type": "s",
+            "value": "MAi"
+          },
+          "V17": {
+            "type": "s",
+            "value": "="
+          },
+          "W17": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "X17": {
+            "type": "s",
+            "value": "-"
+          },
+          "Y17": {
+            "type": "s",
+            "value": "Precioenergía"
+          },
+          "B19": {
+            "type": "s",
+            "value": "Si"
+          },
+          "C19": {
+            "type": "n",
+            "value": 0.5
+          },
+          "D19": {
+            "type": "s",
+            "value": "x"
+          },
+          "E19": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "F19": {
+            "type": "s",
+            "value": "<"
+          },
+          "G19": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "H19": {
+            "type": "s",
+            "value": "<"
+          },
+          "I19": {
+            "type": "n",
+            "value": 1.5
+          },
+          "J19": {
+            "type": "s",
+            "value": "x"
+          },
+          "K19": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "M19": {
+            "type": "s",
+            "value": "entonces"
+          },
+          "O19": {
+            "type": "s",
+            "value": "PCi"
+          },
+          "P19": {
+            "type": "s",
+            "value": "="
+          },
+          "Q19": {
+            "type": "s",
+            "value": "Precioenergía"
+          },
+          "U19": {
+            "type": "s",
+            "value": "MAi"
+          },
+          "V19": {
+            "type": "s",
+            "value": "="
+          },
+          "W19": {
+            "type": "n",
+            "value": 0
+          },
+          "B21": {
+            "type": "s",
+            "value": "Si"
+          },
+          "C21": {
+            "type": "n",
+            "value": 0.3
+          },
+          "D21": {
+            "type": "s",
+            "value": "x"
+          },
+          "E21": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "F21": {
+            "type": "s",
+            "value": "≤"
+          },
+          "G21": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "H21": {
+            "type": "s",
+            "value": "≤"
+          },
+          "I21": {
+            "type": "n",
+            "value": 0.5
+          },
+          "J21": {
+            "type": "s",
+            "value": "x"
+          },
+          "K21": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "M21": {
+            "type": "s",
+            "value": "entonces"
+          },
+          "O21": {
+            "type": "s",
+            "value": "PCi"
+          },
+          "P21": {
+            "type": "s",
+            "value": "="
+          },
+          "Q21": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "U21": {
+            "type": "s",
+            "value": "MAi"
+          },
+          "V21": {
+            "type": "s",
+            "value": "="
+          },
+          "W21": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "X21": {
+            "type": "s",
+            "value": "-"
+          },
+          "Y21": {
+            "type": "s",
+            "value": "Precioenergía"
+          },
+          "B23": {
+            "type": "s",
+            "value": "Si"
+          },
+          "G23": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "H23": {
+            "type": "s",
+            "value": "<"
+          },
+          "I23": {
+            "type": "n",
+            "value": 0.3
+          },
+          "J23": {
+            "type": "s",
+            "value": "x"
+          },
+          "K23": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "M23": {
+            "type": "s",
+            "value": "entonces"
+          },
+          "O23": {
+            "type": "s",
+            "value": "PCi"
+          },
+          "P23": {
+            "type": "s",
+            "value": "="
+          },
+          "Q23": {
+            "type": "n",
+            "value": 0.3
+          },
+          "R23": {
+            "type": "s",
+            "value": "x"
+          },
+          "S23": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "U23": {
+            "type": "s",
+            "value": "MAi"
+          },
+          "V23": {
+            "type": "s",
+            "value": "="
+          },
+          "W23": {
+            "type": "n",
+            "value": 0.3
+          },
+          "X23": {
+            "type": "s",
+            "value": "x"
+          },
+          "Y23": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "Z23": {
+            "type": "s",
+            "value": "-"
+          },
+          "AA23": {
+            "type": "s",
+            "value": "Precioenergía"
+          },
+          "B25": {
+            "type": "s",
+            "value": "Las bandas del mecanismo de ajuste dependen del valor de la componente de energía del Precio Medio de Mercado PMM, señalado en el informe técnico del PNCP vigente al momento del llamado a Licitación"
+          },
+          "C27": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "D27": {
+            "type": "s",
+            "value": "="
+          },
+          "E27": {
+            "type": "n",
+            "value": 86.072
+          },
+          "G27": {
+            "type": "s",
+            "value": "US$/MWh "
+          },
+          "B29": {
+            "type": "s",
+            "value": "Si"
+          },
+          "G29": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "H29": {
+            "type": "s",
+            "value": ">"
+          },
+          "I29": {
+            "type": "f",
+            "value": "=1.7*PMMe"
+          },
+          "J29": {
+            "type": "s",
+            "value": "x"
+          },
+          "K29": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "M29": {
+            "type": "s",
+            "value": "entonces"
+          },
+          "O29": {
+            "type": "s",
+            "value": "PCi"
+          },
+          "P29": {
+            "type": "s",
+            "value": "="
+          },
+          "Q29": {
+            "type": "f",
+            "value": "=1.7*PMMe"
+          },
+          "U29": {
+            "type": "s",
+            "value": "MAi"
+          },
+          "V29": {
+            "type": "s",
+            "value": "="
+          },
+          "W29": {
+            "type": "f",
+            "value": "=1.7*PMMe"
+          },
+          "X29": {
+            "type": "s",
+            "value": "-"
+          },
+          "Y29": {
+            "type": "s",
+            "value": "Precioenergía"
+          },
+          "B31": {
+            "type": "s",
+            "value": "Si"
+          },
+          "C31": {
+            "type": "f",
+            "value": "=1.5*PMMe"
+          },
+          "D31": {
+            "type": "s",
+            "value": "x"
+          },
+          "E31": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "F31": {
+            "type": "s",
+            "value": "≤"
+          },
+          "G31": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "H31": {
+            "type": "s",
+            "value": "≤"
+          },
+          "I31": {
+            "type": "f",
+            "value": "=1.7*PMMe"
+          },
+          "J31": {
+            "type": "s",
+            "value": "x"
+          },
+          "K31": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "M31": {
+            "type": "s",
+            "value": "entonces"
+          },
+          "O31": {
+            "type": "s",
+            "value": "PCi"
+          },
+          "P31": {
+            "type": "s",
+            "value": "="
+          },
+          "Q31": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "U31": {
+            "type": "s",
+            "value": "MAi"
+          },
+          "V31": {
+            "type": "s",
+            "value": "="
+          },
+          "W31": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "X31": {
+            "type": "s",
+            "value": "-"
+          },
+          "Y31": {
+            "type": "s",
+            "value": "Precioenergía"
+          },
+          "B33": {
+            "type": "s",
+            "value": "Si"
+          },
+          "C33": {
+            "type": "f",
+            "value": "=0.5*PMMe"
+          },
+          "D33": {
+            "type": "s",
+            "value": "x"
+          },
+          "E33": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "F33": {
+            "type": "s",
+            "value": "<"
+          },
+          "G33": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "H33": {
+            "type": "s",
+            "value": "<"
+          },
+          "I33": {
+            "type": "f",
+            "value": "=1.5*PMMe"
+          },
+          "J33": {
+            "type": "s",
+            "value": "x"
+          },
+          "K33": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "M33": {
+            "type": "s",
+            "value": "entonces"
+          },
+          "O33": {
+            "type": "s",
+            "value": "PCi"
+          },
+          "P33": {
+            "type": "s",
+            "value": "="
+          },
+          "Q33": {
+            "type": "s",
+            "value": "PAdj"
+          },
+          "U33": {
+            "type": "s",
+            "value": "MAi"
+          },
+          "V33": {
+            "type": "s",
+            "value": "="
+          },
+          "W33": {
+            "type": "n",
+            "value": 0
+          },
+          "B35": {
+            "type": "s",
+            "value": "Si"
+          },
+          "C35": {
+            "type": "f",
+            "value": "=0.3*PMMe"
+          },
+          "D35": {
+            "type": "s",
+            "value": "x"
+          },
+          "E35": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "F35": {
+            "type": "s",
+            "value": "≤"
+          },
+          "G35": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "H35": {
+            "type": "s",
+            "value": "≤"
+          },
+          "I35": {
+            "type": "f",
+            "value": "=0.5*PMMe"
+          },
+          "J35": {
+            "type": "s",
+            "value": "x"
+          },
+          "K35": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "M35": {
+            "type": "s",
+            "value": "entonces"
+          },
+          "O35": {
+            "type": "s",
+            "value": "PCi"
+          },
+          "P35": {
+            "type": "s",
+            "value": "="
+          },
+          "Q35": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "U35": {
+            "type": "s",
+            "value": "MAi"
+          },
+          "V35": {
+            "type": "s",
+            "value": "="
+          },
+          "W35": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "X35": {
+            "type": "s",
+            "value": "-"
+          },
+          "Y35": {
+            "type": "s",
+            "value": "Precioenergía"
+          },
+          "B37": {
+            "type": "s",
+            "value": "Si"
+          },
+          "G37": {
+            "type": "s",
+            "value": "CMGpoi"
+          },
+          "H37": {
+            "type": "s",
+            "value": "<"
+          },
+          "I37": {
+            "type": "f",
+            "value": "=0.3*PMMe"
+          },
+          "J37": {
+            "type": "s",
+            "value": "x"
+          },
+          "K37": {
+            "type": "s",
+            "value": "PMMe"
+          },
+          "M37": {
+            "type": "s",
+            "value": "entonces"
+          },
+          "O37": {
+            "type": "s",
+            "value": "PCi"
+          },
+          "P37": {
+            "type": "s",
+            "value": "="
+          },
+          "Q37": {
+            "type": "f",
+            "value": "=0.3*PMMe"
+          },
+          "U37": {
+            "type": "s",
+            "value": "MAi"
+          },
+          "V37": {
+            "type": "s",
+            "value": "="
+          },
+          "W37": {
+            "type": "f",
+            "value": "=0.3*PMMe"
+          },
+          "X37": {
+            "type": "s",
+            "value": "-"
+          },
+          "Y37": {
+            "type": "s",
+            "value": "Precioenergía"
+          }
+        },
+        "tables": {}
+      },
+      {
+        "name": "Precio",
+        "cells": {
+          "B2": {
+            "type": "s",
+            "value": "Adjudicación Oferta Económica"
+          },
+          "B4": {
+            "type": "s",
+            "value": "Bloque de Suministro N°1"
+          },
+          "B5": {
+            "type": "s",
+            "value": "Proponente"
+          },
+          "C5": {
+            "type": "s",
+            "value": "Bloque Zonal"
+          },
+          "D5": {
+            "type": "s",
+            "value": "Bloque Horario"
+          },
+          "E5": {
+            "type": "s",
+            "value": "N° de Sub-bloques Adjudicados"
+          },
+          "F5": {
+            "type": "s",
+            "value": "Energía Adjudicada [GWh/año]"
+          },
+          "G5": {
+            "type": "s",
+            "value": "Precio Ofertado [USD/MWh]"
+          },
+          "B6": {
+            "type": "s",
+            "value": "Enel Generación Chile"
+          },
+          "C6": {
+            "type": "s",
+            "value": "Z2"
+          },
+          "D6": {
+            "type": "s",
+            "value": "A/B"
+          },
+          "E6": {
+            "type": "n",
+            "value": 30
+          },
+          "F6": {
+            "type": "n",
+            "value": 158.5
+          },
+          "G6": {
+            "type": "n",
+            "value": 98.699
+          },
+          "B7": {
+            "type": "s",
+            "value": "Enel Generación Chile"
+          },
+          "C7": {
+            "type": "s",
+            "value": "Z2"
+          },
+          "D7": {
+            "type": "s",
+            "value": "C/B"
+          },
+          "E7": {
+            "type": "n",
+            "value": 30
+          },
+          "F7": {
+            "type": "n",
+            "value": 139.5
+          },
+          "G7": {
+            "type": "n",
+            "value": 98.699
+          },
+          "B8": {
+            "type": "s",
+            "value": "Enel Generación Chile"
+          },
+          "C8": {
+            "type": "s",
+            "value": "Z3"
+          },
+          "D8": {
+            "type": "s",
+            "value": "A/B"
+          },
+          "E8": {
+            "type": "n",
+            "value": 118
+          },
+          "F8": {
+            "type": "n",
+            "value": 621
+          },
+          "G8": {
+            "type": "n",
+            "value": 98.699
+          },
+          "B9": {
+            "type": "s",
+            "value": "Enel Generación Chile"
+          },
+          "C9": {
+            "type": "s",
+            "value": "Z3"
+          },
+          "D9": {
+            "type": "s",
+            "value": "C/B"
+          },
+          "E9": {
+            "type": "n",
+            "value": 118
+          },
+          "F9": {
+            "type": "n",
+            "value": 551
+          },
+          "G9": {
+            "type": "n",
+            "value": 98.699
+          },
+          "B18": {
+            "type": "s",
+            "value": "Coeficientes de indexación"
+          },
+          "B19": {
+            "type": "s",
+            "value": "a1"
+          },
+          "C19": {
+            "type": "n",
+            "value": 0
+          },
+          "B20": {
+            "type": "s",
+            "value": "a2"
+          },
+          "C20": {
+            "type": "n",
+            "value": 1
+          },
+          "B23": {
+            "type": "s",
+            "value": "Parámetros fijos del contrato"
+          },
+          "E23": {
+            "type": "s",
+            "value": "Salida operacional del mes"
+          },
+          "B24": {
+            "type": "s",
+            "value": "P0"
+          },
+          "C24": {
+            "type": "f",
+            "value": "=+G6"
+          },
+          "E24": {
+            "type": "s",
+            "value": "Mes de trabajo"
+          },
+          "F24": {
+            "type": "f",
+            "value": "=Mecanismo_Ajuste_Precios!$M$2"
+          },
+          "B25": {
+            "type": "s",
+            "value": "a1"
+          },
+          "C25": {
+            "type": "f",
+            "value": "=+C19"
+          },
+          "E25": {
+            "type": "s",
+            "value": "PrecioEnergia(m)"
+          },
+          "F25": {
+            "type": "f",
+            "value": "=_xlfn.XLOOKUP($F$24,$A$41:$A$52,$K$41:$K$52,\"\")"
+          },
+          "B26": {
+            "type": "s",
+            "value": "a2"
+          },
+          "C26": {
+            "type": "f",
+            "value": "=+C20"
+          },
+          "E26": {
+            "type": "s",
+            "value": "Index_2(m)"
+          },
+          "F26": {
+            "type": "f",
+            "value": "=_xlfn.XLOOKUP($F$24,$A$41:$A$52,$E$41:$E$52,\"\")"
+          },
+          "B27": {
+            "type": "s",
+            "value": "Fecha presentación propuestas"
+          },
+          "C27": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2025-12-02T00:00:00"
+            }
+          },
+          "E27": {
+            "type": "s",
+            "value": "Index_2(0)"
+          },
+          "F27": {
+            "type": "f",
+            "value": "=_xlfn.XLOOKUP($F$24,$A$41:$A$52,$I$41:$I$52,\"\")"
+          },
+          "E28": {
+            "type": "s",
+            "value": "Ratio"
+          },
+          "F28": {
+            "type": "f",
+            "value": "=IFERROR(F26/F27,\"\")"
+          },
+          "B31": {
+            "type": "s",
+            "value": "PrecioEnergia(m) = P0 × Index_2(m) / Index_2(0)"
+          },
+          "A40": {
+            "type": "s",
+            "value": "Mes_calculo"
+          },
+          "B40": {
+            "type": "s",
+            "value": "Mes_ancla_m"
+          },
+          "C40": {
+            "type": "s",
+            "value": "Inicio_ventana_m"
+          },
+          "D40": {
+            "type": "s",
+            "value": "Fin_ventana_m"
+          },
+          "E40": {
+            "type": "s",
+            "value": "Index_2(m)"
+          },
+          "F40": {
+            "type": "s",
+            "value": "Mes_ancla_0"
+          },
+          "G40": {
+            "type": "s",
+            "value": "Inicio_ventana_0"
+          },
+          "H40": {
+            "type": "s",
+            "value": "Fin_ventana_0"
+          },
+          "I40": {
+            "type": "s",
+            "value": "Index_2(0)"
+          },
+          "J40": {
+            "type": "s",
+            "value": "Ratio"
+          },
+          "K40": {
+            "type": "s",
+            "value": "PrecioEnergia(m)"
+          },
+          "A41": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-01-01T00:00:00"
+            }
+          },
+          "B41": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE(A41,-3)),MONTH(EDATE(A41,-3)),1)"
+          },
+          "C41": {
+            "type": "f",
+            "value": "=EDATE(B41,-5)"
+          },
+          "D41": {
+            "type": "f",
+            "value": "=B41"
+          },
+          "E41": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&C41,Indices_CNE!$A:$A,\"<=\"&D41)"
+          },
+          "F41": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE($C$27,-3)),MONTH(EDATE($C$27,-3)),1)"
+          },
+          "G41": {
+            "type": "f",
+            "value": "=EDATE(F41,-5)"
+          },
+          "H41": {
+            "type": "f",
+            "value": "=F41"
+          },
+          "I41": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&G41,Indices_CNE!$A:$A,\"<=\"&H41)"
+          },
+          "J41": {
+            "type": "f",
+            "value": "=IFERROR(E41/I41,\"\")"
+          },
+          "K41": {
+            "type": "f",
+            "value": "=IFERROR($C$24*J41,\"\")"
+          },
+          "A42": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-02-01T00:00:00"
+            }
+          },
+          "B42": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE(A42,-3)),MONTH(EDATE(A42,-3)),1)"
+          },
+          "C42": {
+            "type": "f",
+            "value": "=EDATE(B42,-5)"
+          },
+          "D42": {
+            "type": "f",
+            "value": "=B42"
+          },
+          "E42": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&C42,Indices_CNE!$A:$A,\"<=\"&D42)"
+          },
+          "F42": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE($C$27,-3)),MONTH(EDATE($C$27,-3)),1)"
+          },
+          "G42": {
+            "type": "f",
+            "value": "=EDATE(F42,-5)"
+          },
+          "H42": {
+            "type": "f",
+            "value": "=F42"
+          },
+          "I42": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&G42,Indices_CNE!$A:$A,\"<=\"&H42)"
+          },
+          "J42": {
+            "type": "f",
+            "value": "=IFERROR(E42/I42,\"\")"
+          },
+          "K42": {
+            "type": "f",
+            "value": "=IFERROR($C$24*J42,\"\")"
+          },
+          "A43": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-03-01T00:00:00"
+            }
+          },
+          "B43": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE(A43,-3)),MONTH(EDATE(A43,-3)),1)"
+          },
+          "C43": {
+            "type": "f",
+            "value": "=EDATE(B43,-5)"
+          },
+          "D43": {
+            "type": "f",
+            "value": "=B43"
+          },
+          "E43": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&C43,Indices_CNE!$A:$A,\"<=\"&D43)"
+          },
+          "F43": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE($C$27,-3)),MONTH(EDATE($C$27,-3)),1)"
+          },
+          "G43": {
+            "type": "f",
+            "value": "=EDATE(F43,-5)"
+          },
+          "H43": {
+            "type": "f",
+            "value": "=F43"
+          },
+          "I43": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&G43,Indices_CNE!$A:$A,\"<=\"&H43)"
+          },
+          "J43": {
+            "type": "f",
+            "value": "=IFERROR(E43/I43,\"\")"
+          },
+          "K43": {
+            "type": "f",
+            "value": "=IFERROR($C$24*J43,\"\")"
+          },
+          "A44": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-04-01T00:00:00"
+            }
+          },
+          "B44": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE(A44,-3)),MONTH(EDATE(A44,-3)),1)"
+          },
+          "C44": {
+            "type": "f",
+            "value": "=EDATE(B44,-5)"
+          },
+          "D44": {
+            "type": "f",
+            "value": "=B44"
+          },
+          "E44": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&C44,Indices_CNE!$A:$A,\"<=\"&D44)"
+          },
+          "F44": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE($C$27,-3)),MONTH(EDATE($C$27,-3)),1)"
+          },
+          "G44": {
+            "type": "f",
+            "value": "=EDATE(F44,-5)"
+          },
+          "H44": {
+            "type": "f",
+            "value": "=F44"
+          },
+          "I44": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&G44,Indices_CNE!$A:$A,\"<=\"&H44)"
+          },
+          "J44": {
+            "type": "f",
+            "value": "=IFERROR(E44/I44,\"\")"
+          },
+          "K44": {
+            "type": "f",
+            "value": "=IFERROR($C$24*J44,\"\")"
+          },
+          "A45": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-05-01T00:00:00"
+            }
+          },
+          "B45": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE(A45,-3)),MONTH(EDATE(A45,-3)),1)"
+          },
+          "C45": {
+            "type": "f",
+            "value": "=EDATE(B45,-5)"
+          },
+          "D45": {
+            "type": "f",
+            "value": "=B45"
+          },
+          "E45": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&C45,Indices_CNE!$A:$A,\"<=\"&D45)"
+          },
+          "F45": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE($C$27,-3)),MONTH(EDATE($C$27,-3)),1)"
+          },
+          "G45": {
+            "type": "f",
+            "value": "=EDATE(F45,-5)"
+          },
+          "H45": {
+            "type": "f",
+            "value": "=F45"
+          },
+          "I45": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&G45,Indices_CNE!$A:$A,\"<=\"&H45)"
+          },
+          "J45": {
+            "type": "f",
+            "value": "=IFERROR(E45/I45,\"\")"
+          },
+          "K45": {
+            "type": "f",
+            "value": "=IFERROR($C$24*J45,\"\")"
+          },
+          "A46": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-06-01T00:00:00"
+            }
+          },
+          "B46": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE(A46,-3)),MONTH(EDATE(A46,-3)),1)"
+          },
+          "C46": {
+            "type": "f",
+            "value": "=EDATE(B46,-5)"
+          },
+          "D46": {
+            "type": "f",
+            "value": "=B46"
+          },
+          "E46": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&C46,Indices_CNE!$A:$A,\"<=\"&D46)"
+          },
+          "F46": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE($C$27,-3)),MONTH(EDATE($C$27,-3)),1)"
+          },
+          "G46": {
+            "type": "f",
+            "value": "=EDATE(F46,-5)"
+          },
+          "H46": {
+            "type": "f",
+            "value": "=F46"
+          },
+          "I46": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&G46,Indices_CNE!$A:$A,\"<=\"&H46)"
+          },
+          "J46": {
+            "type": "f",
+            "value": "=IFERROR(E46/I46,\"\")"
+          },
+          "K46": {
+            "type": "f",
+            "value": "=IFERROR($C$24*J46,\"\")"
+          },
+          "A47": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-07-01T00:00:00"
+            }
+          },
+          "B47": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE(A47,-3)),MONTH(EDATE(A47,-3)),1)"
+          },
+          "C47": {
+            "type": "f",
+            "value": "=EDATE(B47,-5)"
+          },
+          "D47": {
+            "type": "f",
+            "value": "=B47"
+          },
+          "E47": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&C47,Indices_CNE!$A:$A,\"<=\"&D47)"
+          },
+          "F47": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE($C$27,-3)),MONTH(EDATE($C$27,-3)),1)"
+          },
+          "G47": {
+            "type": "f",
+            "value": "=EDATE(F47,-5)"
+          },
+          "H47": {
+            "type": "f",
+            "value": "=F47"
+          },
+          "I47": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&G47,Indices_CNE!$A:$A,\"<=\"&H47)"
+          },
+          "J47": {
+            "type": "f",
+            "value": "=IFERROR(E47/I47,\"\")"
+          },
+          "K47": {
+            "type": "f",
+            "value": "=IFERROR($C$24*J47,\"\")"
+          },
+          "A48": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-08-01T00:00:00"
+            }
+          },
+          "B48": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE(A48,-3)),MONTH(EDATE(A48,-3)),1)"
+          },
+          "C48": {
+            "type": "f",
+            "value": "=EDATE(B48,-5)"
+          },
+          "D48": {
+            "type": "f",
+            "value": "=B48"
+          },
+          "E48": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&C48,Indices_CNE!$A:$A,\"<=\"&D48)"
+          },
+          "F48": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE($C$27,-3)),MONTH(EDATE($C$27,-3)),1)"
+          },
+          "G48": {
+            "type": "f",
+            "value": "=EDATE(F48,-5)"
+          },
+          "H48": {
+            "type": "f",
+            "value": "=F48"
+          },
+          "I48": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&G48,Indices_CNE!$A:$A,\"<=\"&H48)"
+          },
+          "J48": {
+            "type": "f",
+            "value": "=IFERROR(E48/I48,\"\")"
+          },
+          "K48": {
+            "type": "f",
+            "value": "=IFERROR($C$24*J48,\"\")"
+          },
+          "A49": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-09-01T00:00:00"
+            }
+          },
+          "B49": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE(A49,-3)),MONTH(EDATE(A49,-3)),1)"
+          },
+          "C49": {
+            "type": "f",
+            "value": "=EDATE(B49,-5)"
+          },
+          "D49": {
+            "type": "f",
+            "value": "=B49"
+          },
+          "E49": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&C49,Indices_CNE!$A:$A,\"<=\"&D49)"
+          },
+          "F49": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE($C$27,-3)),MONTH(EDATE($C$27,-3)),1)"
+          },
+          "G49": {
+            "type": "f",
+            "value": "=EDATE(F49,-5)"
+          },
+          "H49": {
+            "type": "f",
+            "value": "=F49"
+          },
+          "I49": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&G49,Indices_CNE!$A:$A,\"<=\"&H49)"
+          },
+          "J49": {
+            "type": "f",
+            "value": "=IFERROR(E49/I49,\"\")"
+          },
+          "K49": {
+            "type": "f",
+            "value": "=IFERROR($C$24*J49,\"\")"
+          },
+          "A50": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-10-01T00:00:00"
+            }
+          },
+          "B50": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE(A50,-3)),MONTH(EDATE(A50,-3)),1)"
+          },
+          "C50": {
+            "type": "f",
+            "value": "=EDATE(B50,-5)"
+          },
+          "D50": {
+            "type": "f",
+            "value": "=B50"
+          },
+          "E50": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&C50,Indices_CNE!$A:$A,\"<=\"&D50)"
+          },
+          "F50": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE($C$27,-3)),MONTH(EDATE($C$27,-3)),1)"
+          },
+          "G50": {
+            "type": "f",
+            "value": "=EDATE(F50,-5)"
+          },
+          "H50": {
+            "type": "f",
+            "value": "=F50"
+          },
+          "I50": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&G50,Indices_CNE!$A:$A,\"<=\"&H50)"
+          },
+          "J50": {
+            "type": "f",
+            "value": "=IFERROR(E50/I50,\"\")"
+          },
+          "K50": {
+            "type": "f",
+            "value": "=IFERROR($C$24*J50,\"\")"
+          },
+          "A51": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-11-01T00:00:00"
+            }
+          },
+          "B51": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE(A51,-3)),MONTH(EDATE(A51,-3)),1)"
+          },
+          "C51": {
+            "type": "f",
+            "value": "=EDATE(B51,-5)"
+          },
+          "D51": {
+            "type": "f",
+            "value": "=B51"
+          },
+          "E51": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&C51,Indices_CNE!$A:$A,\"<=\"&D51)"
+          },
+          "F51": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE($C$27,-3)),MONTH(EDATE($C$27,-3)),1)"
+          },
+          "G51": {
+            "type": "f",
+            "value": "=EDATE(F51,-5)"
+          },
+          "H51": {
+            "type": "f",
+            "value": "=F51"
+          },
+          "I51": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&G51,Indices_CNE!$A:$A,\"<=\"&H51)"
+          },
+          "J51": {
+            "type": "f",
+            "value": "=IFERROR(E51/I51,\"\")"
+          },
+          "K51": {
+            "type": "f",
+            "value": "=IFERROR($C$24*J51,\"\")"
+          },
+          "A52": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-12-01T00:00:00"
+            }
+          },
+          "B52": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE(A52,-3)),MONTH(EDATE(A52,-3)),1)"
+          },
+          "C52": {
+            "type": "f",
+            "value": "=EDATE(B52,-5)"
+          },
+          "D52": {
+            "type": "f",
+            "value": "=B52"
+          },
+          "E52": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&C52,Indices_CNE!$A:$A,\"<=\"&D52)"
+          },
+          "F52": {
+            "type": "f",
+            "value": "=DATE(YEAR(EDATE($C$27,-3)),MONTH(EDATE($C$27,-3)),1)"
+          },
+          "G52": {
+            "type": "f",
+            "value": "=EDATE(F52,-5)"
+          },
+          "H52": {
+            "type": "f",
+            "value": "=F52"
+          },
+          "I52": {
+            "type": "f",
+            "value": "=AVERAGEIFS(Indices_CNE!$B:$B,Indices_CNE!$A:$A,\">=\"&G52,Indices_CNE!$A:$A,\"<=\"&H52)"
+          },
+          "J52": {
+            "type": "f",
+            "value": "=IFERROR(E52/I52,\"\")"
+          },
+          "K52": {
+            "type": "f",
+            "value": "=IFERROR($C$24*J52,\"\")"
+          }
+        },
+        "tables": {}
+      },
+      {
+        "name": "Indices_CNE",
+        "cells": {
+          "A1": {
+            "type": "s",
+            "value": "Mes"
+          },
+          "B1": {
+            "type": "s",
+            "value": "Index_2_CPI"
+          },
+          "C1": {
+            "type": "s",
+            "value": "Fuente"
+          },
+          "D1": {
+            "type": "s",
+            "value": "Archivo_CNE"
+          },
+          "E1": {
+            "type": "s",
+            "value": "Fecha_descarga"
+          },
+          "F1": {
+            "type": "s",
+            "value": "Observacion"
+          },
+          "A2": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2025-04-01T00:00:00"
+            }
+          },
+          "B2": {
+            "type": "n",
+            "value": 320.795
+          },
+          "C2": {
+            "type": "s",
+            "value": "CNE/BLS"
+          },
+          "D2": {
+            "type": "s",
+            "value": "serie CPI CNE"
+          },
+          "E2": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-03-16T00:00:00"
+            }
+          },
+          "A3": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2025-05-01T00:00:00"
+            }
+          },
+          "B3": {
+            "type": "n",
+            "value": 321.465
+          },
+          "C3": {
+            "type": "s",
+            "value": "CNE/BLS"
+          },
+          "D3": {
+            "type": "s",
+            "value": "serie CPI CNE"
+          },
+          "E3": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-03-16T00:00:00"
+            }
+          },
+          "A4": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2025-06-01T00:00:00"
+            }
+          },
+          "B4": {
+            "type": "n",
+            "value": 322.561
+          },
+          "C4": {
+            "type": "s",
+            "value": "CNE/BLS"
+          },
+          "D4": {
+            "type": "s",
+            "value": "serie CPI CNE"
+          },
+          "E4": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-03-16T00:00:00"
+            }
+          },
+          "A5": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2025-07-01T00:00:00"
+            }
+          },
+          "B5": {
+            "type": "n",
+            "value": 323.048
+          },
+          "C5": {
+            "type": "s",
+            "value": "CNE/BLS"
+          },
+          "D5": {
+            "type": "s",
+            "value": "serie CPI CNE"
+          },
+          "E5": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-03-16T00:00:00"
+            }
+          },
+          "A6": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2025-08-01T00:00:00"
+            }
+          },
+          "B6": {
+            "type": "n",
+            "value": 323.976
+          },
+          "C6": {
+            "type": "s",
+            "value": "CNE/BLS"
+          },
+          "D6": {
+            "type": "s",
+            "value": "serie CPI CNE"
+          },
+          "E6": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-03-16T00:00:00"
+            }
+          },
+          "A7": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2025-09-01T00:00:00"
+            }
+          },
+          "B7": {
+            "type": "n",
+            "value": 324.8
+          },
+          "C7": {
+            "type": "s",
+            "value": "CNE/BLS"
+          },
+          "D7": {
+            "type": "s",
+            "value": "serie CPI CNE"
+          },
+          "E7": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-03-16T00:00:00"
+            }
+          },
+          "A8": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2025-10-01T00:00:00"
+            }
+          },
+          "B8": {
+            "type": "n",
+            "value": 324.8
+          },
+          "C8": {
+            "type": "s",
+            "value": "CNE"
+          },
+          "D8": {
+            "type": "s",
+            "value": "Res. Ex. CNE N°740/2025"
+          },
+          "E8": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-03-16T00:00:00"
+            }
+          },
+          "F8": {
+            "type": "s",
+            "value": "Para octubre 2025 la CNE usa el valor de septiembre 2025 por falta de publicación BLS"
+          },
+          "A9": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2025-11-01T00:00:00"
+            }
+          },
+          "B9": {
+            "type": "n",
+            "value": 324.122
+          },
+          "C9": {
+            "type": "s",
+            "value": "CNE/BLS"
+          },
+          "D9": {
+            "type": "s",
+            "value": "Res. Ex. CNE N°819/2025, que rectifica Res. Ex. CNE N°816/2025"
+          },
+          "E9": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-06-24T00:00:00"
+            }
+          },
+          "F9": {
+            "type": "s",
+            "value": "Valor informado por CNE para ene-26 con rezago nov-25"
+          },
+          "A10": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2025-12-01T00:00:00"
+            }
+          },
+          "B10": {
+            "type": "n",
+            "value": 324.054
+          },
+          "C10": {
+            "type": "s",
+            "value": "CNE/BLS"
+          },
+          "D10": {
+            "type": "s",
+            "value": "Res. Ex. CNE N°20/2026 / serie CPIAUCNS"
+          },
+          "E10": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-06-24T00:00:00"
+            }
+          },
+          "F10": {
+            "type": "s",
+            "value": "CPI-U All Urban Consumers, not seasonally adjusted"
+          },
+          "A11": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-01-01T00:00:00"
+            }
+          },
+          "B11": {
+            "type": "n",
+            "value": 325.252
+          },
+          "C11": {
+            "type": "s",
+            "value": "CNE/BLS"
+          },
+          "D11": {
+            "type": "s",
+            "value": "Res. Ex. CNE N°82/2026"
+          },
+          "E11": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-06-24T00:00:00"
+            }
+          },
+          "F11": {
+            "type": "s",
+            "value": "CPI-U All Urban Consumers, not seasonally adjusted"
+          },
+          "A12": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-02-01T00:00:00"
+            }
+          },
+          "B12": {
+            "type": "n",
+            "value": 326.785
+          },
+          "C12": {
+            "type": "s",
+            "value": "CNE/BLS"
+          },
+          "D12": {
+            "type": "s",
+            "value": "Res. Ex. CNE N°137/2026"
+          },
+          "E12": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-06-24T00:00:00"
+            }
+          },
+          "F12": {
+            "type": "s",
+            "value": "CPI-U All Urban Consumers, not seasonally adjusted"
+          },
+          "A13": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-03-01T00:00:00"
+            }
+          },
+          "B13": {
+            "type": "n",
+            "value": 330.213
+          },
+          "C13": {
+            "type": "s",
+            "value": "CNE/BLS"
+          },
+          "D13": {
+            "type": "s",
+            "value": "Res. Ex. CNE N°189/2026"
+          },
+          "E13": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-06-24T00:00:00"
+            }
+          },
+          "F13": {
+            "type": "s",
+            "value": "CPI-U All Urban Consumers, not seasonally adjusted"
+          },
+          "A14": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-04-01T00:00:00"
+            }
+          },
+          "B14": {
+            "type": "n",
+            "value": 333.02
+          },
+          "C14": {
+            "type": "s",
+            "value": "CNE/BLS"
+          },
+          "D14": {
+            "type": "s",
+            "value": "Res. Ex. CNE N°244/2026"
+          },
+          "E14": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-06-24T00:00:00"
+            }
+          },
+          "F14": {
+            "type": "s",
+            "value": "CPI-U All Urban Consumers, not seasonally adjusted"
+          },
+          "A15": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-05-01T00:00:00"
+            }
+          },
+          "B15": {
+            "type": "n",
+            "value": 335.123
+          },
+          "C15": {
+            "type": "s",
+            "value": "CNE/BLS"
+          },
+          "D15": {
+            "type": "s",
+            "value": "Res. Ex. CNE N°308/2026"
+          },
+          "E15": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-06-24T00:00:00"
+            }
+          },
+          "F15": {
+            "type": "s",
+            "value": "CPI-U All Urban Consumers, not seasonally adjusted"
+          },
+          "A16": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-06-01T00:00:00"
+            }
+          },
+          "B16": {
+            "type": "n",
+            "value": 333.952
+          },
+          "C16": {
+            "type": "s",
+            "value": "CNE/BLS"
+          },
+          "D16": {
+            "type": "s",
+            "value": "Res. Ex. CNE N°380/2026, que rectifica Res. Ex. CNE N°368/2026"
+          },
+          "E16": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-08-04T00:00:00"
+            }
+          },
+          "F16": {
+            "type": "s",
+            "value": "CPI-U All Urban Consumers, serie CUUR0000SA0, no desestacionalizado"
+          },
+          "A17": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-07-01T00:00:00"
+            }
+          },
+          "C17": {
+            "type": "s",
+            "value": "BLS/FRED"
+          },
+          "D17": {
+            "type": "s",
+            "value": "serie CPIAUCNS"
+          },
+          "E17": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-06-24T00:00:00"
+            }
+          },
+          "F17": {
+            "type": "s",
+            "value": "No publicado aún a esta fecha"
+          },
+          "A18": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-08-01T00:00:00"
+            }
+          },
+          "C18": {
+            "type": "s",
+            "value": "BLS/FRED"
+          },
+          "D18": {
+            "type": "s",
+            "value": "serie CPIAUCNS"
+          },
+          "E18": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-06-24T00:00:00"
+            }
+          },
+          "F18": {
+            "type": "s",
+            "value": "No publicado aún a esta fecha"
+          },
+          "A19": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-09-01T00:00:00"
+            }
+          },
+          "C19": {
+            "type": "s",
+            "value": "BLS/FRED"
+          },
+          "D19": {
+            "type": "s",
+            "value": "serie CPIAUCNS"
+          },
+          "E19": {
+            "type": "d",
+            "value": {
+              "type": "datetime",
+              "value": "2026-06-24T00:00:00"
+            }
+          },
+          "F19": {
+            "type": "s",
+            "value": "No publicado aún a esta fecha"
+          }
+        },
+        "tables": {}
+      },
+      {
+        "name": "cmgYYMM_1h__BARRA",
+        "cells": {
+          "A1": {
+            "type": "s",
+            "value": "hora_correlativo"
+          },
+          "B1": {
+            "type": "s",
+            "value": "nombre_barra"
+          },
+          "C1": {
+            "type": "s",
+            "value": "tension"
+          },
+          "D1": {
+            "type": "s",
+            "value": "FECHA"
+          },
+          "E1": {
+            "type": "s",
+            "value": "HORA"
+          },
+          "F1": {
+            "type": "s",
+            "value": "CMg[CLP/KWh]"
+          },
+          "G1": {
+            "type": "s",
+            "value": "CMg[USD/MWh]"
+          },
+          "H1": {
+            "type": "s",
+            "value": "nombre_barra_cmg"
+          },
+          "I1": {
+            "type": "s",
+            "value": "USD"
+          },
+          "J1": {
+            "type": "s",
+            "value": "PCi"
+          },
+          "K1": {
+            "type": "s",
+            "value": "MAi"
+          },
+          "J2": {
+            "type": "f",
+            "value": "=+IF(G2>1.7*PMMe,1.7*PMMe,IF(G2>=1.5*PMMe,G2,IF(G2>0.5*PMMe,Precio!$F$25,IF(G2>0.3*PMMe,G2,0.3*PMMe))))"
+          },
+          "K2": {
+            "type": "f",
+            "value": "=J2-Precio!$F$25"
+          }
+        },
+        "tables": {}
+      }
+    ],
+    "defined_names": {
+      "PMMe": "Mecanismo_Ajuste_Precios!$E$27"
+    }
+  }
+}

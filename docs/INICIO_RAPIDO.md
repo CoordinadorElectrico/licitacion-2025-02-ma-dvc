@@ -1,13 +1,13 @@
 # Inicio rápido para operadores
 
-Esta guía explica las dos interfaces soportadas de `MA/DVC v0.5.0`: la aplicación Windows portable y la CLI `ma-dvc`. Ambas consumen la misma `AppFacade`, escriben corridas inmutables en el mismo workspace y producen los mismos resultados económicos.
+Esta guía explica las dos interfaces soportadas de `MA/DVC v0.5.1`: la aplicación Windows portable y la CLI `ma-dvc`. Ambas consumen la misma `AppFacade`, escriben corridas inmutables en el mismo workspace y producen los mismos resultados económicos.
 
 ## 1. Carpetas que usa el producto
 
 | Concepto | Portable Windows | CLI desde repositorio o wheel |
 |---|---|---|
 | Producto | carpeta descomprimida que contiene `MA-DVC.exe` | instalación Python administrada con `uv` o wheel |
-| Raíz operacional | `%LOCALAPPDATA%\MA-DVC\runtime\0.5.0` | raíz indicada con `--root` |
+| Raíz operacional | `%LOCALAPPDATA%\MA-DVC\runtime\0.5.1` | raíz indicada con `--root` |
 | Corridas | `%LOCALAPPDATA%\MA-DVC\runs` | `%LOCALAPPDATA%\MA-DVC\runs` por defecto |
 | Packages | `%LOCALAPPDATA%\MA-DVC\packages\official` | misma convención o `--output-dir` |
 | Logs y exportaciones | workspace externo | workspace externo |
@@ -16,7 +16,7 @@ La carpeta portable se conserva intacta. Al primer inicio se materializa una ra�
 
 ## 2. Primera ejecución con la GUI portable
 
-1. Descomprima `MA-DVC-0.5.0-windows-x64.zip` en una carpeta de usuario.
+1. Descomprima `MA-DVC-0.5.1-windows-x64.zip` en una carpeta de usuario.
 2. Ejecute `MA-DVC.exe` con doble clic.
 3. Abra **Insumos**.
 4. Escriba el período, por ejemplo `2026-07`, y pulse **Actualizar inventario**.
@@ -43,7 +43,7 @@ set "PERIOD=2026-07"
 Para operar sobre los mismos archivos incorporados por la GUI portable, use en cambio:
 
 ```bat
-set "ROOT=%LOCALAPPDATA%\MA-DVC\runtime\0.5.0"
+set "ROOT=%LOCALAPPDATA%\MA-DVC\runtime\0.5.1"
 ```
 
 Sincronice el rango completo si ya dispone de una raíz canónica con el mismo layout:

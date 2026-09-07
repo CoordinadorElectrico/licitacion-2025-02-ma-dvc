@@ -65,7 +65,11 @@ def _png(width: int, height: int) -> bytes:
 
 
 @pytest.mark.unit
-def test_uat_bundle_sanitizes_and_requires_all_evidence(tmp_path: Path) -> None:
+def test_uat_bundle_sanitizes_and_requires_all_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # El fixture certifica el bundle histórico v0.5.0, no una metodología nueva.
+    monkeypatch.setattr("tools.uat.v050.__version__", "0.5.0")
     evidence = tmp_path / "evidence"
     evidence.mkdir()
     config = tmp_path / "uat.toml"

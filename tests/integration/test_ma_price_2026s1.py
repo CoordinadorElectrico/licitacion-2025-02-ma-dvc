@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -30,7 +31,10 @@ def test_indexed_price_2026s1(
     period: str,
     expected: Decimal,
 ) -> None:
-    project = load_project_configuration()
+    root = Path(__file__).resolve().parents[2]
+    project = load_project_configuration(
+        root, contract_path=root / "tests/golden/v0.5.0/contract.toml"
+    )
     result = calculate_indexed_energy_price(
         project.contract,
         project.cpi_observations(),

@@ -278,6 +278,7 @@ def validate_official_workbook(
     path: Path,
     *,
     expected_ma_intervals: dict[str, int],
+    parameter_number_format: str = PRICE_NUMBER_FORMAT,
 ) -> OfficialWorkbookValidation:
     """Valida que el libro sea publicable sin edición manual posterior."""
 
@@ -424,7 +425,7 @@ def validate_official_workbook(
 
     summary = _summary_value_cells(workbook_path)
     expected_formats = {
-        "Precio energía indexado": PRICE_NUMBER_FORMAT,
+        "Precio energía indexado": parameter_number_format,
         "DVC total": DVC_NUMBER_FORMAT,
         "Energía equivalente total": ENERGY_NUMBER_FORMAT,
         "Horas operacionales": HOURS_NUMBER_FORMAT,
@@ -469,8 +470,13 @@ def require_official_workbook(
     path: Path,
     *,
     expected_ma_intervals: dict[str, int],
+    parameter_number_format: str = PRICE_NUMBER_FORMAT,
 ) -> OfficialWorkbookValidation:
-    report = validate_official_workbook(path, expected_ma_intervals=expected_ma_intervals)
+    report = validate_official_workbook(
+        path,
+        expected_ma_intervals=expected_ma_intervals,
+        parameter_number_format=parameter_number_format,
+    )
     if not report.passed:
         failures = [check.to_dict() for check in report.checks if check.status == "FAIL"]
         raise DataContractError(
