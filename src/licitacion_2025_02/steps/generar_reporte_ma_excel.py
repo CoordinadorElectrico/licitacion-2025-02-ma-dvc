@@ -22,6 +22,8 @@ from licitacion_2025_02.application.project_configuration import (
     load_project_configuration,
 )
 from licitacion_2025_02.application.run_context import utc_now_iso
+from licitacion_2025_02.application.reporting.ma_parameters import synchronize_ma_template_copy
+from licitacion_2025_02.domain.rounding import PARAMETER_NUMBER_FORMAT, ROUNDING_NOTE
 from licitacion_2025_02.domain.artifacts import MAIntervalV2
 from licitacion_2025_02.domain.errors import DataContractError
 from licitacion_2025_02.domain.period import Period, parse_period
@@ -507,6 +509,15 @@ def add_python_parameters_sheet(
 
     for row in rows:
         sheet.append(row)
+    if project.contract.rounding.enabled:
+        parameter_names = {"P0", "Index_2(0)", "Index_2(m)", "PrecioEnergía(m)", "PMMe"}
+        for row in sheet.iter_rows(min_row=2):
+            if row[0].value in parameter_names or str(row[0].value).startswith("Umbral "):
+                row[1].number_format = PARAMETER_NUMBER_FORMAT
+        sheet.append(["Política numérica", project.contract.rounding.policy_id, ROUNDING_NOTE])
+        from openpyxl.styles import Alignment
+        sheet.cell(sheet.max_row, 3).alignment = Alignment(wrap_text=True, vertical="top")
+        sheet.row_dimensions[sheet.max_row].height = 150
 
     sheet.freeze_panes = "A2"
     sheet.column_dimensions["A"].width = 28
@@ -700,6 +711,7 @@ def main() -> None:
     workbook = load_workbook(template_path)
     configure_workbook_recalculation(workbook)
     set_report_month(workbook, period)
+    synchronize_ma_template_copy(workbook, project, period)
     add_python_parameters_sheet(
         workbook,
         price_result=price_result,
@@ -739,6 +751,18 @@ def main() -> None:
             mai_rows,
             source_name=zone,
         )
+
+        if project.contract.rounding.enabled:
+            for row in mai_rows:
+                expected_fields = {
+                    "precio_energia_indexado_usd_mwh": price_result.price_energy_usd_mwh,
+                    "limite_inferior_usd_mwh": project.contract.thresholds.lower_cap_usd_mwh,
+                    "limite_activacion_inferior_usd_mwh": project.contract.thresholds.lower_trigger_usd_mwh,
+                    "limite_activacion_superior_usd_mwh": project.contract.thresholds.upper_trigger_usd_mwh,
+                    "limite_superior_usd_mwh": project.contract.thresholds.upper_cap_usd_mwh,
+                }
+                if any(as_decimal(row[field]) != expected for field, expected in expected_fields.items()):
+                    raise DataContractError("El MA fuente usa precio o umbrales distintos al perfil numérico vigente.")
 
         sheet = create_sheet_from_base(
             workbook,

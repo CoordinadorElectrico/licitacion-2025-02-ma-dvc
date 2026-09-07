@@ -458,7 +458,22 @@ def write_table(ws, headers: List[str], rows: List[Dict[str, Any]]) -> None:
     ws.append([_styled_write_only_cell(ws, header) for header in headers])
 
     for row in rows:
-        ws.append([row.get(header, "") for header in headers])
+        cells = []
+        for header in headers:
+            value = row.get(header, "")
+            if header == "precio_energia_indexado_usd_mwh" and str(value).strip():
+                # Applied values come from the sealed MA CSV, not from this display layer.
+                from decimal import Decimal
+
+                applied = Decimal(str(value))
+                cell = WriteOnlyCell(ws, value=float(applied))
+                cell.number_format = (
+                    "#,##0.000" if applied.as_tuple().exponent == -3 else "#,##0.000000"
+                )
+                cells.append(cell)
+            else:
+                cells.append(value)
+        ws.append(cells)
 
 
 def write_key_value_sheet(ws, title: str, rows: List[Tuple[str, Any]]) -> None:

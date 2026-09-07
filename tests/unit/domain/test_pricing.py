@@ -165,7 +165,9 @@ def test_index_1_contribution_is_included_in_indexed_price() -> None:
     contribution_1 = Decimal("0.25") * Decimal("110") / Decimal("100")
     contribution_2 = Decimal("0.75") * result.index_2_current / result.index_2_base
     expected_factor = contribution_1 + contribution_2
-    assert result.price_energy_usd_mwh == contract.price_base_usd_mwh * expected_factor
+    assert result.price_energy_usd_mwh == contract.rounding.apply(
+        contract.price_base_usd_mwh * expected_factor
+    )
 
 
 @pytest.mark.unit

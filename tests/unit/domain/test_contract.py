@@ -30,10 +30,10 @@ def test_contract_parameters_and_derived_thresholds() -> None:
     assert contract.dvc.reference_sum_tolerance == Decimal("0.000001")
     assert contract.dvc.factor_tolerance == Decimal("0.000000001")
     assert contract.dvc.zero_energy_tolerance_mwh == Decimal("0.000000000001")
-    assert contract.thresholds.lower_cap_usd_mwh == Decimal("25.8216")
-    assert contract.thresholds.lower_trigger_usd_mwh == Decimal("43.0360")
-    assert contract.thresholds.upper_trigger_usd_mwh == Decimal("129.1080")
-    assert contract.thresholds.upper_cap_usd_mwh == Decimal("146.3224")
+    assert contract.thresholds.lower_cap_usd_mwh == Decimal("25.822")
+    assert contract.thresholds.lower_trigger_usd_mwh == Decimal("43.036")
+    assert contract.thresholds.upper_trigger_usd_mwh == Decimal("129.108")
+    assert contract.thresholds.upper_cap_usd_mwh == Decimal("146.322")
 
 
 def test_contract_offer_points_are_unambiguous() -> None:

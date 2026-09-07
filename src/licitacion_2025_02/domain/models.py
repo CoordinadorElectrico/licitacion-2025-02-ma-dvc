@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import StrEnum
 
 from .period import Period
+from .rounding import ParameterRoundingPolicy
 from .units import decimal_to_text
 
 
@@ -64,6 +65,8 @@ class IndexedEnergyPriceResult:
     index_2_base_window: IndexWindowResult
     index_2_current_window: IndexWindowResult
     price_energy_usd_mwh: Decimal
+    rounding_policy: ParameterRoundingPolicy = field(default_factory=ParameterRoundingPolicy)
+    unrounded_price_energy_usd_mwh: Decimal | None = None
 
     @property
     def index_2_ratio(self) -> Decimal:
@@ -74,7 +77,7 @@ class IndexedEnergyPriceResult:
     def as_dict(self) -> dict[str, object]:
         """Representación serializable y auditable."""
 
-        return {
+        result: dict[str, object] = {
             "period": self.period.iso,
             "price_base_usd_mwh": decimal_to_text(self.price_base_usd_mwh),
             "coefficient_a1": decimal_to_text(self.coefficient_a1),
@@ -92,6 +95,25 @@ class IndexedEnergyPriceResult:
             "index_2_current_window": self.index_2_current_window.as_dict(),
             "price_energy_usd_mwh": decimal_to_text(self.price_energy_usd_mwh),
         }
+        if self.rounding_policy.enabled:
+            result["rounding"] = {
+                **self.rounding_policy.model_dump(mode="json"),
+                "base_index_raw": decimal_to_text(self.index_2_base_window.average),
+                "current_index_raw": decimal_to_text(self.index_2_current_window.average),
+                "price_after_rounded_indices_before_final_rounding": (
+                    None
+                    if self.unrounded_price_energy_usd_mwh is None
+                    else decimal_to_text(self.unrounded_price_energy_usd_mwh)
+                ),
+                "operation_order": [
+                    "average",
+                    "round_indices",
+                    "multiply",
+                    "divide",
+                    "round_price",
+                ],
+            }
+        return result
 
 
 @dataclass(frozen=True, slots=True)

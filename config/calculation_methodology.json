@@ -2,7 +2,7 @@
   "methodology": {
     "methodology_id": "ma_dvc_15min_valoriza_luego_agrega",
     "methodology_extension_id": "calendario_operacional_v1",
-    "version_target": "v0.5.0",
+    "version_target": "v0.5.1",
     "status": "productive",
     "description": "Metodología productiva para calcular PrecioEnergía, PCi, MA y DVC con granularidad quinceminutal, motor contractual Python y consolidación posterior por hora operacional y mes.",
     "source_granularity": "15min",
@@ -12,7 +12,8 @@
     "hourly_consolidation_rule": "posterior_a_valorizacion_por_hora_operacional",
     "productive_methodology": "15min_operational_calendar",
     "primary_interval_key": "intervalo_operacional",
-    "timestamp_policy": "timestamp_intervalo_es_auxiliar_no_clave_primaria"
+    "timestamp_policy": "timestamp_intervalo_es_auxiliar_no_clave_primaria",
+    "numerical_policy_id": "cne_parameters_3dp_v1"
   },
   "operational_calendar": {
     "enabled": true,
@@ -93,7 +94,28 @@
     "calculation_engine": "python_decimal",
     "excel_required_for_calculation": false,
     "excel_role": "reporte_y_control_independiente_opcional",
-    "price_index_rule": "ventana_cpi_completa_6_meses_con_rezago_contractual"
+    "price_index_rule": "ventana_cpi_completa_6_meses_con_rezago_contractual",
+    "parameter_rounding": {
+      "policy_source": "contract.rounding",
+      "policy_id": "cne_parameters_3dp_v1",
+      "decimals": 3,
+      "mode": "ROUND_HALF_UP",
+      "applies_to": [
+        "Index_2(0)",
+        "Index_2(m)",
+        "PrecioEnergia(m)",
+        "PMMe multiplied by 0.3, 0.5, 1.0, 1.5, 1.7"
+      ],
+      "does_not_apply_to": [
+        "raw CPI observations",
+        "index ratio",
+        "CMg",
+        "MAi residual",
+        "energy",
+        "DVC aggregation"
+      ],
+      "legacy_snapshots": "missing contract.rounding selects legacy_full_precision_v1"
+    }
   },
   "dvc": {
     "calculation_granularity": "15min",

@@ -1,0 +1,161 @@
+{
+  "schema_version": "1.0.0",
+  "policy": "cne_parameters_3dp_v1",
+  "source": "CPI CSV del snapshot v0.5.0; cálculos esperados independientes del motor",
+  "rounding_mode": "ROUND_HALF_UP",
+  "periods": {
+    "202601": {
+      "window": [
+        "202505",
+        "202506",
+        "202507",
+        "202508",
+        "202509",
+        "202510"
+      ],
+      "index_base_raw": "322.7741666666666666666666667",
+      "index_base_applied": "322.774",
+      "index_current_raw": "323.4416666666666666666666667",
+      "index_current_applied": "323.442",
+      "price_energy_applied": "98.903",
+      "legacy_price": "98.90311045648531351899806109",
+      "price_delta": "-0.00011045648531351899806109"
+    },
+    "202602": {
+      "window": [
+        "202506",
+        "202507",
+        "202508",
+        "202509",
+        "202510",
+        "202511"
+      ],
+      "index_base_raw": "322.7741666666666666666666667",
+      "index_base_applied": "322.774",
+      "index_current_raw": "323.8845",
+      "index_current_applied": "323.885",
+      "price_energy_applied": "99.039",
+      "legacy_price": "99.03852156332213699464796077",
+      "price_delta": "0.00047843667786300535203923"
+    },
+    "202603": {
+      "window": [
+        "202507",
+        "202508",
+        "202509",
+        "202510",
+        "202511",
+        "202512"
+      ],
+      "index_base_raw": "322.7741666666666666666666667",
+      "index_base_applied": "322.774",
+      "index_current_raw": "324.1333333333333333333333333",
+      "index_current_applied": "324.133",
+      "price_energy_applied": "99.115",
+      "legacy_price": "99.11461067980967084829692584",
+      "price_delta": "0.00038932019032915170307416"
+    },
+    "202604": {
+      "window": [
+        "202508",
+        "202509",
+        "202510",
+        "202511",
+        "202512",
+        "202601"
+      ],
+      "index_base_raw": "322.7741666666666666666666667",
+      "index_base_applied": "322.774",
+      "index_current_raw": "324.5006666666666666666666667",
+      "index_current_applied": "324.501",
+      "price_energy_applied": "99.227",
+      "legacy_price": "99.22693513576313676486914226",
+      "price_delta": "0.00006486423686323513085774"
+    },
+    "202605": {
+      "window": [
+        "202509",
+        "202510",
+        "202511",
+        "202512",
+        "202601",
+        "202602"
+      ],
+      "index_base_raw": "322.7741666666666666666666667",
+      "index_base_applied": "322.774",
+      "index_current_raw": "324.9688333333333333333333333",
+      "index_current_applied": "324.969",
+      "price_energy_applied": "99.370",
+      "legacy_price": "99.37009275680364754511022926",
+      "price_delta": "-0.00009275680364754511022926"
+    },
+    "202606": {
+      "window": [
+        "202510",
+        "202511",
+        "202512",
+        "202601",
+        "202602",
+        "202603"
+      ],
+      "index_base_raw": "322.7741666666666666666666667",
+      "index_base_applied": "322.774",
+      "index_current_raw": "325.871",
+      "index_current_applied": "325.871",
+      "price_energy_applied": "99.646",
+      "legacy_price": "99.64596039749153820137402569",
+      "price_delta": "0.00003960250846179862597431"
+    },
+    "202607": {
+      "window": [
+        "202511",
+        "202512",
+        "202601",
+        "202602",
+        "202603",
+        "202604"
+      ],
+      "index_base_raw": "322.7741666666666666666666667",
+      "index_base_applied": "322.774",
+      "index_current_raw": "327.241",
+      "index_current_applied": "327.241",
+      "price_energy_applied": "100.065",
+      "legacy_price": "100.0648837314014700680816567",
+      "price_delta": "0.0001162685985299319183433"
+    },
+    "202608": {
+      "window": [
+        "202512",
+        "202601",
+        "202602",
+        "202603",
+        "202604",
+        "202605"
+      ],
+      "index_base_raw": "322.7741666666666666666666667",
+      "index_base_applied": "322.774",
+      "index_current_raw": "329.0745",
+      "index_current_applied": "329.075",
+      "price_energy_applied": "100.626",
+      "legacy_price": "100.6255376968933387378688402",
+      "price_delta": "0.0004623031066612621311598"
+    },
+    "202609": {
+      "window": [
+        "202601",
+        "202602",
+        "202603",
+        "202604",
+        "202605",
+        "202606"
+      ],
+      "index_base_raw": "322.7741666666666666666666667",
+      "index_base_applied": "322.774",
+      "index_current_raw": "330.7241666666666666666666667",
+      "index_current_applied": "330.724",
+      "price_energy_applied": "101.130",
+      "legacy_price": "101.1299784704992396644712893",
+      "price_delta": "0.0000215295007603355287107"
+    }
+  }
+}

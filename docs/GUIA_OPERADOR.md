@@ -407,3 +407,7 @@ exports    exportaciones solicitadas por el usuario
 `WARNING` permite continuar cuando no existe un `FAIL`; debe revisarse su impacto. `FAIL` bloquea la acción. `DIFERIDO` indica que el control se ejecuta después del sellado de la corrida, durante validación, performance, elegibilidad, publicación y package.
 
 Al terminar el cálculo, **Abrir reporte técnico** permite revisar resultados, pero ese Excel no es el entregable oficial. Para obtener el informe publicable se debe usar **Finalizar corrida**. Recién entonces se habilitan **Abrir informe oficial** y **Abrir package oficial**.
+
+## Parámetros desde v0.5.1
+
+Los promedios CPI, el precio indexado y los productos por PMMe se redondean antes de calcular; consulte [Redondeo v0.5.1](REDONDEO_V0.5.1.md). Un formato de tres decimales no redondea CMg, MAi, energía o DVC. Mantenga corridas históricas y nuevas separadas; no reanude intermedios antiguos.

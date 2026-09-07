@@ -270,13 +270,20 @@ Debe reconciliar:
 Σ DVC 15 min = Σ DVC hora = DVC mensual
 ```
 
-## 16. Política numérica
+## 16. Precisión y redondeo contractual
 
-- Parámetros, CPI, MA y DVC usan `Decimal` donde la exactitud contractual es crítica.
-- Los datos masivos pueden leerse como texto/float en fronteras controladas, pero se convierten antes de la valorización.
-- No se redondean resultados intermedios salvo regla explícita.
-- El formato de presentación no modifica los valores canónicos.
-- Las tolerancias se configuran y versionan; no se ajustan para hacer pasar una prueba.
+`v0.5.1` incorpora `cne_parameters_3dp_v1`, definido en `[rounding]` del contrato. Se usa `Decimal` y `ROUND_HALF_UP` a `0.001`, sin modificar el contexto global.
+
+Primero se promedian las seis observaciones completas de cada ventana; luego se redondean `Index_2(0)` e `Index_2(m)` a tres decimales. Con `a1=0`, `a2=1`, se calcula `P0 × Index_2(m) / Index_2(0)` usando esos índices y se redondea el precio resultante a tres decimales. No se redondea previamente el cociente.
+
+Los productos `0.3`, `0.5`, `1`, `1.5`, `1.7` por PMMe se calculan y redondean individualmente antes de aplicar las bandas. El valor `1×PMMe` no se reconstruye a partir de `0.5×PMMe` ya redondeado.
+
+CMg, PCi cuando toma CMg, MAi, energía equivalente, FR, modulación y DVC no reciben redondeos adicionales. Los resúmenes conservan los promedios originales como trazabilidad y distinguen los valores aplicados.
+
+Un contrato efectivo antiguo sin `[rounding]` conserva `legacy_full_precision_v1`. Las corridas históricas se validan con su snapshot, nunca con la política nueva por defecto. Los resultados nuevos deben compararse por impacto explicado; no tienen obligación de igualar los totales de v0.5.0.
+
+El detalle y los casos de control están en [Redondeo v0.5.1](REDONDEO_V0.5.1.md).
+
 
 ## 17. Unidades y signos
 

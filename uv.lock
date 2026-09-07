@@ -407,7 +407,7 @@ wheels = [
 
 [[package]]
 name = "licitacion-2025-02-ma-dvc"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "." }
 dependencies = [
     { name = "flet", extra = ["cli", "desktop"] },

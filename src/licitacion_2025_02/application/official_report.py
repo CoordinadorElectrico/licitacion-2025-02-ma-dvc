@@ -22,6 +22,7 @@ from openpyxl.utils import get_column_letter
 
 from ..domain.canonical_contract_codes import CANONICAL_CONTRACT_CODES, POLICY_ID
 from ..domain.errors import DataContractError
+from ..domain.rounding import ROUNDING_NOTE, ParameterRoundingPolicy
 from ..domain.runs import PublicationRecord, RunManifest
 from ..domain.validation import ValidationReport
 from ..infrastructure.config import write_json_atomic
@@ -32,7 +33,6 @@ from .reporting import (
     DVC_NUMBER_FORMAT,
     ENERGY_NUMBER_FORMAT,
     HOURS_NUMBER_FORMAT,
-    PRICE_NUMBER_FORMAT,
     AutoWidthTracker,
     aggregate_cne_block_rows,
     aggregate_distributor_rows,
@@ -47,6 +47,11 @@ from .reporting import (
     write_ma_interval_sheet,
 )
 from .reporting.official_workbook_validation import require_official_workbook
+from .reporting.rounding_presentation import (
+    has_parameter_rounding,
+    parameter_cell_format,
+    parameter_number_format,
+)
 
 _DELIMITER = ";"
 _MAX_DETAIL_ROWS = 1_000_000
@@ -541,6 +546,7 @@ def _write_table_sheet(
     rows: Iterable[Mapping[str, object]],
     *,
     widths: Mapping[int, float] | None = None,
+    rounded_parameters: bool = False,
 ) -> tuple[str, int]:
     materialized = [dict(row) for row in rows]
     tracker = AutoWidthTracker()
@@ -557,8 +563,25 @@ def _write_table_sheet(
         or {index: min(28, max(12, len(header) + 2)) for index, header in enumerate(headers, 1)},
     )
     sheet.append(_styled_row(sheet, headers, style="header"))
-    for row in materialized:
-        sheet.append([_cell(sheet, _number(row.get(header, ""))) for header in headers])
+    for row_number, row in enumerate(materialized, start=2):
+        is_rounding_note = rounded_parameters and row.get("parametro") == "nota_redondeo"
+        if is_rounding_note:
+            sheet.row_dimensions[row_number].height = 105
+        sheet.append(
+            [
+                _cell(
+                    sheet,
+                    _number(row.get(header, "")),
+                    style="note" if is_rounding_note else "body",
+                    number_format=(
+                        parameter_cell_format(row)
+                        if rounded_parameters and header == "valor"
+                        else None
+                    ),
+                )
+                for header in headers
+            ]
+        )
     count = len(materialized)
     sheet.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{count + 1}"
     return name, count
@@ -712,6 +735,10 @@ def _parameter_rows(
     if isinstance(thresholds, dict):
         for key, value in thresholds.items():
             add("MA", str(key), value, "US$/MWh", "mai_15min summary")
+    policy = ParameterRoundingPolicy.model_validate(contract.get("rounding", {}))
+    if has_parameter_rounding(ma_summary):
+        add("Metodología", "política_redondeo", policy.policy_id, source="contract.toml")
+        add("Metodología", "nota_redondeo", ROUNDING_NOTE, source="contract.toml")
     price = ma_summary.get("price_calculation", {})
     if isinstance(price, dict):
         for key in (
@@ -737,7 +764,11 @@ def _parameter_rows(
                 add(
                     label,
                     "promedio",
-                    window.get("average"),
+                    price.get(
+                        "index_2_base" if window_key == "index_2_base_window" else "index_2_current"
+                    )
+                    if has_parameter_rounding(ma_summary)
+                    else window.get("average"),
                     "índice",
                     "CPI CNE/BLS",
                 )
@@ -1041,6 +1072,8 @@ def _build_workbook(
         ]
     )
     cover.append([_cell(cover, DVC_INTERPRETATION_NOTE, style="note")])
+    if has_parameter_rounding(ma_summary):
+        cover.append([_cell(cover, ROUNDING_NOTE, style="note")])
 
     summary = workbook.create_sheet("Resumen")
     configure_sheet_view(summary)
@@ -1084,7 +1117,7 @@ def _build_workbook(
         value_cells: list[Any] = []
         for label, value, _unit in subset:
             if label == "Precio energía indexado":
-                number_format = PRICE_NUMBER_FORMAT
+                number_format = parameter_number_format(ma_summary)
             elif label.startswith("DVC"):
                 number_format = DVC_NUMBER_FORMAT
             elif label.startswith("Energía"):
@@ -1255,6 +1288,7 @@ def _build_workbook(
             zone=zone,
             rows=ma_interval_rows[zone],
             expected_intervals=expected_ma_intervals_by_zone[zone],
+            parameter_number_format=parameter_number_format(ma_summary),
         )
         sheet_names.append(name)
         row_counts[name] = count
@@ -1266,6 +1300,7 @@ def _build_workbook(
         ("seccion", "parametro", "valor", "unidad", "fuente"),
         parameters,
         widths={1: 22, 2: 35, 3: 48, 4: 14, 5: 32},
+        rounded_parameters=has_parameter_rounding(ma_summary),
     )
     sheet_names.append(name)
     row_counts[name] = count
@@ -1660,6 +1695,7 @@ def build_official_report(
     presentation = require_official_workbook(
         workbook,
         expected_ma_intervals=expected_ma_intervals_by_zone,
+        parameter_number_format=parameter_number_format(ma_summary),
     )
     presentation_validation_json = metadata_dir / f"presentacion_excel__{run.period}.json"
     presentation.write_json(presentation_validation_json)

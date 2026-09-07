@@ -1,0 +1,7 @@
+{
+  "schema_version": "1.0.0",
+  "release_tag": "v0.5.0",
+  "release_commit": "3bac8adb5c22bb5d6a4b96bb9f1e75c39a280984",
+  "binary_sha256": "50cbbd4d71ecfa51a2543a9e58378b7f1e465867466eda8341c91cacc40db2d3",
+  "semantic_sha256": "725f88756fc7dc4717f3b1657c77ea3fdfd1b6b401b5bf3a4f30ee081d4d60c1"
+}

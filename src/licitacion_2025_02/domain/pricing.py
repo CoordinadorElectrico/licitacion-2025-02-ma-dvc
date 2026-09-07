@@ -179,12 +179,20 @@ def calculate_indexed_energy_price(
             raise DataContractError("Index_1(0) no puede ser cero.")
         contribution_1 = indexation.coefficient_a1 * index_1_current / index_1_base
 
-    if base_window.average == 0:
+    base_index = contract.rounding.apply(base_window.average)
+    current_index = contract.rounding.apply(current_window.average)
+    if base_index == 0:
         raise DataContractError("Index_2(0) no puede ser cero.")
 
-    contribution_2 = indexation.coefficient_a2 * current_window.average / base_window.average
-
-    price = contract.price_base_usd_mwh * (contribution_1 + contribution_2)
+    contribution_2 = indexation.coefficient_a2 * current_index / base_index
+    if contract.rounding.enabled and indexation.coefficient_a1 == 0:
+        # P0 * indice_m / indice_0: multiply the finite numerator before division.
+        unrounded_price = (
+            contract.price_base_usd_mwh * indexation.coefficient_a2 * current_index / base_index
+        )
+    else:
+        unrounded_price = contract.price_base_usd_mwh * (contribution_1 + contribution_2)
+    price = contract.rounding.apply(unrounded_price)
 
     return IndexedEnergyPriceResult(
         period=parsed,
@@ -193,11 +201,13 @@ def calculate_indexed_energy_price(
         coefficient_a2=indexation.coefficient_a2,
         index_1_base=index_1_base,
         index_1_current=index_1_current,
-        index_2_base=base_window.average,
-        index_2_current=current_window.average,
+        index_2_base=base_index,
+        index_2_current=current_index,
         index_2_base_window=base_window,
         index_2_current_window=current_window,
         price_energy_usd_mwh=price,
+        rounding_policy=contract.rounding,
+        unrounded_price_energy_usd_mwh=unrounded_price,
     )
 
 
