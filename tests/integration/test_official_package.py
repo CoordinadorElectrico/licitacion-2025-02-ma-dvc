@@ -174,7 +174,7 @@ scan_text_for_personal_paths = true
     return wheel
 
 
-def _published_fixture(root: Path) -> tuple[Path, Path, str]:
+def _published_fixture(root: Path, *, rounding_profile: bool = False) -> tuple[Path, Path, str]:
     repository = RunRepository(root, root / "runs")
     run_id = "202606-20260810T120000Z-abcdef123456"
     paths = repository.create("licitacion_2025_02", "202606", run_id)
@@ -215,6 +215,8 @@ awarded_offer_ids = ["A_B", "C_B"]
             "hourly_consolidation_rule": "suma posterior por hora operacional",
         },
     }
+    if rounding_profile:
+        contract_text += '\n[rounding]\npolicy_id = "cne_parameters_3dp_v1"\ndecimal_places = 3\nrounding_mode = "ROUND_HALF_UP"\n'
     for base in (effective, source_config):
         (base / "contracts").mkdir(parents=True, exist_ok=True)
         (base / "tenders").mkdir(parents=True, exist_ok=True)
@@ -367,6 +369,10 @@ exclude = ["licitacion_2025_02.legacy*"]
             }
         },
     }
+    if rounding_profile:
+        pricing = cast(dict[str, object], ma_summary["price_calculation"])
+        pricing["rounding"] = {"policy_id": "cne_parameters_3dp_v1"}
+        pricing["index_2_current"] = "325.871"
     write_json_atomic(
         intermediate
         / "data"
@@ -1175,3 +1181,38 @@ def test_official_package_can_reuse_existing_verified_archive(tmp_path: Path) ->
     assert second.archive == first.archive
     assert second.archive_sha256 == first.archive_sha256
     assert second.verification.passed
+
+
+def test_official_package_renders_new_policy_parameters_to_three_decimals(tmp_path: Path) -> None:
+    tmp_path = _short_test_root(tmp_path)
+    root = tmp_path / "repo"
+    root.mkdir()
+    wheel = _write_project_files(root)
+    _, runs_root, run_id = _published_fixture(root, rounding_profile=True)
+    result = build_official_package(
+        _project(root),
+        "2026-06",
+        run_id,
+        runs_root=runs_root,
+        output_dir=tmp_path / "out",
+        wheel_path=wheel,
+    )
+    assert result.verification.passed
+    with zipfile.ZipFile(result.archive) as archive:
+        path = tmp_path / "official.xlsx"
+        path.write_bytes(
+            archive.read("reporte/Informe_Oficial_MA_DVC__licitacion_2025_02__202606.xlsx")
+        )
+    book = load_workbook(path, read_only=False, data_only=False)
+    try:
+        sheet = book["Parametros"]
+        parameters = {(row[0].value, row[1].value): row[2] for row in sheet.iter_rows(min_row=2)}
+        assert parameters[("Indexación CPI", "index_2_base")].value == 322.774
+        assert parameters[("Indexación CPI", "index_2_current")].value == 325.871
+        assert parameters[("Indexación CPI", "price_energy_usd_mwh")].number_format == "#,##0.000"
+        assert parameters[("Ventana CPI base", "promedio")].value == 322.774
+        assert parameters[("Ventana CPI mensual", "promedio")].value == 325.871
+        assert "3 decimales" in str(parameters[("Metodología", "nota_redondeo")].value)
+        assert book["MA_15min_Z2"]["J2"].number_format == "#,##0.000"
+    finally:
+        book.close()

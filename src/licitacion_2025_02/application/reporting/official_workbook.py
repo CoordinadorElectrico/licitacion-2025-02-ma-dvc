@@ -224,6 +224,7 @@ def write_ma_interval_sheet(
     zone: str,
     rows: Sequence[Mapping[str, str]],
     expected_intervals: int,
+    parameter_number_format: str = PRICE_NUMBER_FORMAT,
 ) -> tuple[str, int]:
     """Crea la hoja MA 15min con bandas contractuales y gráficos profesionales."""
 
@@ -262,11 +263,11 @@ def write_ma_interval_sheet(
         "Cuarto hora": COUNT_NUMBER_FORMAT,
         "Tensión [kV]": COUNT_NUMBER_FORMAT,
         "CMg [US$/MWh]": PRICE_NUMBER_FORMAT,
-        "Precio indexado [US$/MWh]": PRICE_NUMBER_FORMAT,
+        "Precio indexado [US$/MWh]": parameter_number_format,
         "PCi [US$/MWh]": PRICE_NUMBER_FORMAT,
         "MA [US$/MWh]": PRICE_NUMBER_FORMAT,
-        "PMMe [US$/MWh]": PRICE_NUMBER_FORMAT,
-        **{header: PRICE_NUMBER_FORMAT for header in MA_HELPER_HEADERS},
+        "PMMe [US$/MWh]": parameter_number_format,
+        **{header: parameter_number_format for header in MA_HELPER_HEADERS},
     }
     for row in display_rows:
         sheet.append(

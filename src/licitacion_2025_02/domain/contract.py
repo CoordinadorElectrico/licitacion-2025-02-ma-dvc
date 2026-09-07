@@ -5,10 +5,12 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
+from itertools import pairwise
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .errors import ConfigurationFormatError
+from .rounding import ParameterRoundingPolicy
 
 
 class ZoneId(StrEnum):
@@ -140,6 +142,7 @@ class MaThresholds(StrictModel):
     lower_trigger_usd_mwh: Decimal
     upper_trigger_usd_mwh: Decimal
     upper_cap_usd_mwh: Decimal
+    reference_usd_mwh: Decimal | None = None
 
     def as_labelled_mapping(self) -> dict[str, Decimal]:
         """Entrega los umbrales en el orden utilizado por reportes y manifests."""
@@ -147,7 +150,11 @@ class MaThresholds(StrictModel):
         return {
             "0.3x": self.lower_cap_usd_mwh,
             "0.5x": self.lower_trigger_usd_mwh,
-            "1.0x": (self.lower_trigger_usd_mwh / Decimal("0.5")),
+            "1.0x": (
+                self.reference_usd_mwh
+                if self.reference_usd_mwh is not None
+                else self.lower_trigger_usd_mwh / Decimal("0.5")
+            ),
             "1.5x": self.upper_trigger_usd_mwh,
             "1.7x": self.upper_cap_usd_mwh,
         }
@@ -223,6 +230,7 @@ class ContractConfig(StrictModel):
     references: ReferencePaths
     workflow: WorkflowConfig
     normative_sources: tuple[NormativeSource, ...] = ()
+    rounding: ParameterRoundingPolicy = Field(default_factory=ParameterRoundingPolicy)
 
     @model_validator(mode="after")
     def validate_contract(self) -> ContractConfig:
@@ -241,12 +249,23 @@ class ContractConfig(StrictModel):
 
         pmme = self.ma.pmme_usd_mwh
         multipliers = self.ma.multipliers
-        return MaThresholds(
-            lower_cap_usd_mwh=pmme * multipliers.lower_cap,
-            lower_trigger_usd_mwh=pmme * multipliers.lower_trigger,
-            upper_trigger_usd_mwh=pmme * multipliers.upper_trigger,
-            upper_cap_usd_mwh=pmme * multipliers.upper_cap,
+        apply = self.rounding.apply
+        thresholds = MaThresholds(
+            lower_cap_usd_mwh=apply(pmme * multipliers.lower_cap),
+            lower_trigger_usd_mwh=apply(pmme * multipliers.lower_trigger),
+            upper_trigger_usd_mwh=apply(pmme * multipliers.upper_trigger),
+            upper_cap_usd_mwh=apply(pmme * multipliers.upper_cap),
+            reference_usd_mwh=apply(pmme * Decimal("1")),
         )
+        values = (
+            thresholds.lower_cap_usd_mwh,
+            thresholds.lower_trigger_usd_mwh,
+            thresholds.upper_trigger_usd_mwh,
+            thresholds.upper_cap_usd_mwh,
+        )
+        if any(left >= right for left, right in pairwise(values)):
+            raise ConfigurationFormatError("Los umbrales MA efectivos deben ser crecientes.")
+        return thresholds
 
     def offer_point(self, zone: ZoneId | str) -> OfferPointConfig:
         """Obtiene el punto de oferta configurado para una zona."""

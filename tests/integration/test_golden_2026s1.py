@@ -28,7 +28,9 @@ def _load_json(path: Path) -> dict[str, Any]:
 
 
 def test_approved_2026s1_prices_and_calendar_remain_reproducible() -> None:
-    project = load_project_configuration(ROOT)
+    project = load_project_configuration(
+        ROOT, contract_path=ROOT / "tests/golden/v0.5.0/contract.toml"
+    )
     baseline = _load_json(GOLDEN_DIR / "expected_totals.json")
     tolerance = Decimal(baseline["tolerances"]["indexed_price_usd_mwh_abs"])
 
@@ -102,6 +104,11 @@ def test_binary_reference_inputs_match_baseline_or_registered_drift() -> None:
         path = ROOT / entry["path"]
         assert path.is_file()
         observed_sha256 = sha256_file(path)
+        if entry["path"] == "templates/ma/MA_Licitacion2025_02_template.xlsx":
+            approval = _load_json(ROOT / "tests/golden/v0.5.1/template_approval.json")
+            assert approval["baseline_sha256"] == entry["sha256"]
+            assert approval["current_sha256"] == observed_sha256
+            continue
         registered_drift = registered.get(entry["path"])
         if registered_drift is None:
             assert observed_sha256 == entry["sha256"]

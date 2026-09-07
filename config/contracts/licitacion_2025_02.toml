@@ -82,3 +82,10 @@ dvc_extract_withdrawals = "config/dvc_extract_retiros.json"
 dvc_transform_withdrawals = "config/dvc_transform_retiros.json"
 dvc_purchase_point = "config/dvc_pto_compra.json"
 dvc_report = "config/dvc_report_excel.json"
+
+# Política numérica de v0.5.1. La solicitud funcional CNE fue comunicada por el operador.
+# No atribuye número ni fecha a una instrucción formal no adjunta al repositorio.
+[rounding]
+policy_id = "cne_parameters_3dp_v1"
+decimal_places = 3
+rounding_mode = "ROUND_HALF_UP"

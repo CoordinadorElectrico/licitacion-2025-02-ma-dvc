@@ -4,7 +4,7 @@
 
 | Versión | Estado |
 |---|---|
-| `0.5.0` | release vigente para uso autorizado |
+| `0.5.1` | release vigente para uso autorizado |
 | `0.4.10` | release anterior; correcciones críticas según evaluación |
 | `0.3.1` | baseline histórico de regresión |
 | anteriores | sin soporte activo |

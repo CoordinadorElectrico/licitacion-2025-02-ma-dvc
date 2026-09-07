@@ -1,160 +1,56 @@
-# UAT y release de `v0.5.0`
+# UAT y publicación de releases
 
-## 1. Regla de salida
+## Política de aceptación
 
-`v0.5.0` solo se publica si la candidata funcional probada conserva el mismo código productivo que la versión final, la GUI y la CLI operan sobre el mismo núcleo, el baseline 2026S1 no cambia y tanto la candidata como el artefacto exacto del tag superan verificación, Microsoft Defender y smoke sin entorno de desarrollo. Authenticode se verifica cuando existen credenciales institucionales de firma.
+La versión final se publica desde un tag anotado y un commit de `main` con CI aprobado. El artefacto del tag debe superar integridad, provenance, Microsoft Defender y smoke autocontenido. Authenticode es opcional si no hay credenciales institucionales; no se fabrica una firma para satisfacer un control.
 
-La evidencia operacional completa permanece fuera de Git. El repositorio conserva solo la captura canónica y `docs/assets/UAT-v0.5.0-sanitizado.json`; el mismo JSON sanitizado se adjunta a la GitHub Release.
+## Matriz por versión
 
-## 2. Matriz mínima
+| Versión | Criterio económico | Evidencia |
+|---|---|---|
+| v0.5.0 | Conservación del baseline 2026S1, paridad GUI/CLI y rango enero–julio | UAT histórico ya versionado |
+| v0.5.1 | Nuevo redondeo aplicado, histórico preservado con su perfil y delta MA/DVC explicado | Controles de parámetros, comparación febrero/julio y revisión Excel |
 
-| Área | Aceptación |
-|---|---|
-| Baseline 2026S1 | enero–junio sin deriva contra golden y baseline liberado |
-| Julio 2026 | input inventory, preflight, corrida GUI, corrida CLI forzada y comparación |
-| MA | Z2/Z3 y gráficos presentes en Excel oficial |
-| DVC | total mensual y desglose CNE conciliados |
-| Historial | dos corridas de julio visibles, con `run_id` y manifests distintos |
-| Rango | secuencial, checkpoint y reanudación sin repetir meses completos |
-| Lifecycle | económica, performance, elegibilidad, publicación y package separados |
-| Windows | EXE portable, sin admin/Python/Git/uv/PowerShell externo |
-| Encoding | rutas, nombres y mensajes con espacios y acentos |
-| Autoría | todos los commits desde `v0.4.10` autorizados |
-| Release | wheel, sdist, ZIP portable, SBOM, provenance y checksums |
+El bundle histórico `tools.uat.v050` no certifica v0.5.1: utiliza los totales antiguos. No modificarlo para declarar igualdad artificial entre metodologías distintas.
 
-## 3. Evidencia local
+## UAT de v0.5.1
 
-```text
-C:\Trabajo\_uat-v050\
-├── evidence\gui-final\
-├── evidence\gui-live-run\
-├── evidence\gui-live-observation\
-├── evidence\cli\
-├── evidence\range\
-├── release-evidence\
-└── workspace-range\
-```
+Use un workspace externo y separado del operacional. La ejecución debe ser nueva y completa, sin reanudar intermedios calculados bajo otra política.
 
-No copie raw inputs ni runs completos al repositorio.
+Verifique:
 
-## 4. UAT GUI portable de julio
+1. índices y precio de febrero: `322.774`, `323.885`, `99.039`;
+2. índices y precio de julio: `322.774`, `327.241`, `100.065`;
+3. cinco productos PMMe: `25.822`, `43.036`, `86.072`, `129.108`, `146.322`;
+4. formatos de tres decimales en `Parametros`, resumen, MA y copia de `Precio`;
+5. nota limitada a estos parámetros y conservación de precisión de energía/DVC;
+6. equivalencia de contenido del template tras cambios visuales;
+7. delta económico mediante `tools.uat.rounding_v051`, no mediante el comparador de igualdad v0.5.0;
+8. GUI, informes, publicación y package dentro del workspace de prueba;
+9. ausencia de cambios en runs y publicaciones operacionales anteriores.
 
-1. Descargue el artifact Windows del SHA candidato.
-2. Consúmalo y verifíquelo con `tools.build.consume_ci_artifact`.
-3. Abra `MA-DVC.exe` una vez para materializar la raíz operacional escribible.
-4. Desde CMD sincronice enero–julio desde la raíz canónica de fuentes con `ma-dvc inputs sync`; en **Insumos**, seleccione `2026-07` y confirme los siete requisitos declarados.
-5. Confirme que el inventario indica `LISTO` y muestra SHA-256.
-6. Ejecute preflight y corrija cualquier bloqueo.
-7. Ejecute julio y espere el término de todas las etapas. Mantenga **Recalcular desde cero** desactivado en la primera corrida.
-8. Revise historial, resultados, DVC CNE, MA Z2/Z3 y Excel. Verifique también que **Recalcular desde cero** y **Reanudar rango** estén visibles y explicados.
-9. Finalice la corrida y verifique publicación y package.
-10. Capture el dashboard real para `docs/assets/gui-dashboard-v0.5.0.png`.
+La comparación técnica no autoriza republicación retroactiva. Confirme por separado alcance temporal y decisión operacional.
 
-## 5. UAT CLI de julio
+## Integración Git
 
-La CLI usa la misma raíz operacional y el mismo workspace. Primero identifique esas rutas en **Diagnóstico** o con `workspace show`.
+`feat/v0.5.1-redondeo-cne` nace de `dev`. Tras pruebas y revisión se integra por PR a `dev`; luego `release/v0.5.1` se abre hacia `main`. Use merge commit con el asunto predeterminado de GitHub `Merge pull request #... from ...`.
 
-```bat
-ma-dvc inputs sync "<raíz-fuente>" 2026-01 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
-ma-dvc inputs list 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
-ma-dvc plan 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
-ma-dvc runs list 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
-```
+No edite `main` directamente, no desactive hooks, no use force-push y no mueva tags publicados. Un commit nuevo invalida la correspondencia con un artefacto anterior: vuelva a verificar el artefacto del commit/tag nuevo.
 
-Cree una segunda corrida inmutable:
+La sincronización posterior `main → dev` se realiza mediante PR. Si GitHub agrega un merge commit, se exige igualdad de contenido y que el tag sea ancestro de `dev`, no igualdad artificial de SHA.
 
-```bat
-ma-dvc run 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02 --force
-```
+Auditoría acumulada: `uv run --locked python -m tools.git.check_authorship audit-range --base v0.4.0 --head HEAD --mode release --report _ci/authorship-release.json`.
 
-Compare ambas corridas con `tools.uat.v050 compare`. Se exige DVC total dentro de `0.01 US$`, `run_id` distintos y manifests distintos.
+## Portable y evidencias
 
-## 6. Histórico y rango
+El portable contiene runtime y referencias, no insumos mensuales de operación. Una instalación sin inputs puede consultar historial y fallar correctamente su preflight para una corrida nueva. No marque una ejecución nueva como aprobada sin inputs completos.
 
-```bat
-ma-dvc runs list --from 2026-01 --to 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
-ma-dvc run-range 2026-01 2026-07 --root "<raíz-operacional>" --contract licitacion_2025_02
-```
+Conserve evidencia cruda fuera de Git: logs, informes, comparaciones, run IDs y capturas. Publique solamente artefactos revisados/sanitizados, sin rutas personales ni datos mensuales crudos.
 
-La UAT ejecuta enero–julio en un workspace aislado y reanuda el mismo batch `COMPLETED`; el catálogo anterior y posterior debe conservar exactamente los siete `run_id`. Los fallos intermedios se cubren además con fixtures controlados.
+El artifact de Actions envuelve el ZIP del producto. No distribuya el wrapper como aplicación. El portable definitivo debe corresponder a `v0.5.1`, no al build provisional del PR.
 
-## 7. Branches y release
+## Cierre de la release
 
-```text
-features cerradas → PR a dev
-→ dev integrado
-→ release/v0.5.0
-→ UAT y promoción final
-→ PR release/v0.5.0 a main
-→ merge commit en main
-→ tag anotado v0.5.0
-→ artifacts exactos del tag
-→ GitHub Release
-→ fast-forward dev a main
-→ eliminación de release/v0.5.0
-```
+Antes del tag: CI, autoría acumulada, parámetros, baseline histórico, impacto, Excel y revisión manual aprobados. Después del tag: portable, wheel/sdist, SBOM, provenance, estado de firma, UAT, notas y checksums verificados.
 
-Los PR usan merge commit para preservar commits significativos y un punto explícito de integración.
-
-Audite la autoría acumulada antes del PR final:
-
-```bat
-uv run --locked python -m tools.git.check_authorship audit-range --base v0.4.10 --head HEAD --mode release --report _ci/authorship-release.json
-```
-
-## 8. Firma y antivirus
-
-La distribución de release exige Microsoft Defender en `PASS`, checksum externo, SBOM, provenance y smoke autocontenido.
-
-La firma Authenticode es una capacidad soportada, no un prerrequisito de `v0.5.0`. Si existen `WINDOWS_SIGNING_PFX_BASE64` y `WINDOWS_SIGNING_PFX_PASSWORD`, el pipeline firma el ejecutable y verifica la firma. Si no existen credenciales institucionales, `SIGNING.json` registra `NOT_CONFIGURED` y la release puede continuar siempre que el resto de los gates obligatorios permanezca en `PASS`.
-
-No se generan certificados autofirmados para aparentar una identidad institucional.
-
-## 9. Assets de GitHub Release
-
-```text
-MA-DVC-0.5.0-windows-x64.zip
-MA-DVC-0.5.0-windows-x64.zip.sha256.txt
-licitacion_2025_02_ma_dvc-0.5.0-py3-none-any.whl
-licitacion_2025_02_ma_dvc-0.5.0.tar.gz
-SBOM.spdx.json
-CHECKSUMS.sha256
-UAT-v0.5.0-sanitizado.json
-RELEASE-MANIFEST.json
-```
-
-Cree primero una release **draft**, adjunte todos los assets, verifique checksums y luego publíquela.
-
-## 10. Cierre
-
-La release queda cerrada cuando:
-
-1. UAT GUI y CLI de julio está en PASS;
-2. baseline 2026S1 sigue en PASS;
-3. DVC CNE, MA y Excel están aceptados;
-4. distribución, Microsoft Defender y smoke están en PASS; Authenticode se verifica cuando está configurado;
-5. CI de release, `dev` y `main` está verde;
-6. tag `v0.5.0` apunta al merge de `main`;
-7. GitHub Release contiene todos los assets y checksums;
-8. `dev`, `main` y el commit del tag están alineados;
-9. ramas feature y release fueron eliminadas;
-10. autoría acumulada desde `v0.4.10` está en PASS.
-
-## Aceptación de experiencia operacional
-
-Antes de promover una versión candidata se comprueba en la aplicación Windows:
-
-1. preflight visible con distinción entre `PASS`, `WARNING` y `FAIL`;
-2. etapas incrementales, incluida la modulación contractual;
-3. log resumido en tiempo real y log técnico persistente;
-4. `FAILED` cuando el núcleo falla, sin falsos `COMPLETED`;
-5. historial y resultados actualizados automáticamente;
-6. apertura real del reporte técnico, informe oficial y package;
-7. acciones oficiales deshabilitadas hasta completar el lifecycle;
-8. tema claro y oscuro legibles;
-9. versión, commit, rama y workspace visibles;
-10. workspace corto y presupuesto real de rutas Windows.
-
-La evidencia de una corrida publicada debe registrar cálculo `COMPLETED`,
-validación económica `PASS`, performance `PASS`, elegibilidad `ELIGIBLE`,
-publicación activa y package `VERIFIED`.
+La GitHub Release usa el tag existente y no se marca como prerelease. La limpieza usa `git branch -d` solo sobre ramas integradas. `main` conserva el commit del tag; `dev` puede tener un merge de sincronización sin diferencia de contenido.

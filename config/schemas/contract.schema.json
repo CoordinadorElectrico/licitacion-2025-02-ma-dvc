@@ -375,6 +375,35 @@
       "title": "OfferPointConfig",
       "type": "object"
     },
+    "ParameterRoundingPolicy": {
+      "additionalProperties": false,
+      "description": "Sin campo en un snapshot antiguo, se conserva la política histórica.",
+      "properties": {
+        "decimal_places": {
+          "const": 3,
+          "default": 3,
+          "title": "Decimal Places",
+          "type": "integer"
+        },
+        "policy_id": {
+          "default": "legacy_full_precision_v1",
+          "enum": [
+            "legacy_full_precision_v1",
+            "cne_parameters_3dp_v1"
+          ],
+          "title": "Policy Id",
+          "type": "string"
+        },
+        "rounding_mode": {
+          "const": "ROUND_HALF_UP",
+          "default": "ROUND_HALF_UP",
+          "title": "Rounding Mode",
+          "type": "string"
+        }
+      },
+      "title": "ParameterRoundingPolicy",
+      "type": "object"
+    },
     "ReferencePaths": {
       "additionalProperties": false,
       "description": "Rutas versionadas de datos de referencia y excepciones.",
@@ -533,6 +562,9 @@
     },
     "references": {
       "$ref": "#/$defs/ReferencePaths"
+    },
+    "rounding": {
+      "$ref": "#/$defs/ParameterRoundingPolicy"
     },
     "schema_version": {
       "pattern": "^\\d+\\.\\d+\\.\\d+$",

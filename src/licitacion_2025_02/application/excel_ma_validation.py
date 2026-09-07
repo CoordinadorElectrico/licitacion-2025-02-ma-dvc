@@ -27,6 +27,7 @@ from ..infrastructure.csv_io import (
 from ..infrastructure.excel import recalculate_workbook_with_excel
 from ..infrastructure.paths import resolve_path
 from .project_configuration import ProjectConfiguration
+from .reporting.ma_parameters import synchronize_ma_template_copy
 
 
 @dataclass(frozen=True, slots=True)
@@ -517,8 +518,8 @@ def validate_excel_ma(
     ) as temporary_dir:
         workbook_path = Path(temporary_dir) / f"excel_ma_validation__{parsed.yyyymm}.xlsx"
         workbook = load_workbook(template_path)
-
         try:
+            synchronize_ma_template_copy(workbook, project, parsed, formula_control=True)
             mechanism_sheet_name = "Mecanismo_Ajuste_Precios"
             base_sheet = "cmgYYMM_1h__BARRA"
 
