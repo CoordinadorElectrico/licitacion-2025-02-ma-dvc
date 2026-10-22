@@ -33,7 +33,7 @@
       "path": "inputs/annual/2026/dvc/perdidas_zonales/2026-ART-Perdidas Zonales.xlsx",
       "classification": "content_drift_governed_operational_extension",
       "baseline_sha256": "c64bc28c2755e2d36c258b5f7e8ee078166fc67c59d00b21341352a13f632db7",
-      "current_sha256": "a5ac1ce224c951b06a3f379ab5f3653ed3e587707b82da792f34a7b408adff9c",
+      "current_sha256": "036ceb8a8efe3bab7775b8f535523fb56c5780122f3fca85438ac05db650a0aa",
       "introduced_for_period": "202607",
       "reason": "El workbook anual validado fue reemplazado para incorporar 2026-07. Los factores de energía y potencia 2026-01..2026-06 permanecen idénticos a v0.4.10; el baseline histórico conserva su SHA-256 original."
     }
